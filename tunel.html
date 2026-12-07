@@ -62,7 +62,17 @@
   #cmpScroll{overflow-x:auto;border-radius:4px;background:#050506}
   #cmpc{display:block}
   .cmpl{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:11.5px;color:#8a8a82;margin-top:6px}
-  #art{left:16px} #drum{left:50%;transform:translateX(-50%)} #drumc{cursor:pointer;touch-action:none} #roll{right:16px;top:108px;bottom:auto} #tuner{right:16px;top:300px;bottom:auto;display:none}
+  /* vagas dos quadros: cada instrumento escolhe a sua (⚙ ou o seletor no rodapé do quadro); na mesma vaga eles ficam lado a lado */
+  .slot{position:fixed;display:flex;gap:10px;pointer-events:none;z-index:5}
+  .slot>.box{position:static;pointer-events:auto}
+  #slot-bc{left:50%;bottom:16px;transform:translateX(-50%);flex-direction:row;align-items:flex-end}
+  #slot-bl{left:16px;bottom:16px;flex-direction:row;align-items:flex-end}
+  #slot-br{right:16px;bottom:16px;flex-direction:row-reverse;align-items:flex-end}
+  #slot-tl{left:16px;top:108px;flex-direction:column;align-items:flex-start}
+  #slot-tr{right:16px;top:108px;flex-direction:column;align-items:flex-end}
+  #art{order:0} #roll{order:1} #drum{order:2} #fretBox{order:3} #tuner{order:9;display:none}
+  #drumc{cursor:pointer;touch-action:none}
+  .posSel{padding:1px 2px;font-size:11px;margin-left:4px}
   .rtabs button{padding:2px 9px;font-size:12px;margin-left:4px}
   .rtabs select{padding:2px 4px;font-size:11px;margin-left:4px}
 </style></head><body>
@@ -109,6 +119,7 @@
   <label><input type="checkbox" id="xBass" checked> baixo</label>
   <label><input type="checkbox" id="xChord" checked> notas do acorde</label>
   <label><input type="checkbox" id="xRing" checked> anéis / forma dos acordes</label>
+  <label><input type="checkbox" id="xDrum" checked> bateria (anéis no eixo)</label>
   <h2>cor</h2>
   <label><input type="radio" name="xCor" value="1" checked> colorido (cor da luz)</label>
   <label><input type="radio" name="xCor" value="0"> branco</label>
@@ -123,9 +134,11 @@
 </div>
 <div id="hud"><div class="n" id="hN"></div><div class="c" id="hC"></div><div class="g" id="hG"></div><div class="k" id="hK"></div></div>
 <div id="art" class="box"><canvas id="artc"></canvas><div class="cap"><span>teia da música</span><span><button id="artClr">limpar</button> <button id="artSave">⤓ png</button></span></div></div>
-<div id="drum" class="box" style="display:none"><canvas id="drumc"></canvas><div class="cap"><span>bateria · clique nas peças</span><span id="drumSrc"></span></div></div>
-<div id="roll" class="box"><canvas id="rollc"></canvas><canvas id="fretc" style="margin-top:6px"></canvas><div class="cap"><span id="rollTitle">piano roll</span><span class="rtabs"><select id="fretPos" title="onde a mão está no braço: automático (pelo som) ou travado numa casa"><option value="auto">posição: auto</option></select><button id="rtPiano" title="liga/desliga o piano roll">piano</button><button id="rtViolao" title="liga/desliga o braço do violão">violão</button></span></div></div>
+<div id="drum" class="box" style="display:none"><canvas id="drumc"></canvas><div class="cap"><span title="clique nas peças pra tocar">bateria</span><span class="rtabs"><span id="drumSrc"></span><select class="posSel" data-k="posBateria" title="onde fica este quadro"></select></span></div></div>
+<div id="roll" class="box"><canvas id="rollc"></canvas><div class="cap"><span>teclado</span><span class="rtabs"><select class="posSel" data-k="posTeclado" title="onde fica este quadro"></select></span></div></div>
+<div id="fretBox" class="box"><canvas id="fretc"></canvas><div class="cap"><span>guitarra · violão</span><span class="rtabs"><select id="fretPos" title="onde a mão está no braço: automático (pelo som) ou travado numa casa"><option value="auto">posição: auto</option></select><select class="posSel" data-k="posGuitarra" title="onde fica este quadro"></select></span></div></div>
 <div id="tuner" class="box"><canvas id="tunc"></canvas><div class="cap"><span>afinador</span><span id="tunInfo">A4 = 440 Hz</span></div></div>
+<div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 <div id="hint">arraste pra girar a câmera · ângulo = nota · raio = oitava · fio = duração · espessura e brilho = o som morrendo</div>
 <script src="tunel/midi-parse.js"></script>
 <script src="tunel/bateria.js"></script>
@@ -314,13 +327,30 @@ const CONE_SHORT={ouvido:'como o ouvido sente', kepler:'como as órbitas da seç
 const LAYERS=[
   ['fios',[['baixo','baixo'],['acorde','notas do acorde'],['melodia','melodia'],['contorno','contorno da melodia'],['pedal','pedal (sustenta até o fim do compasso)']]],
   ['acordes',[['poligono','forma do acorde agora'],['prisma','forma do acorde em 3D (prisma enquanto soa)'],['fatias','anel na troca de acorde'],['nomes','cifra no eixo'],['comp','composição (C E G)'],['grau','grau no tom (I7M)']]],
-  ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['roll','piano roll / braço do violão'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)'],['bateria','bateria vista de cima (quando a música tem)']]],
-  ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto']]],
+  ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
+  ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no eixo do tempo (anéis)']]],
 ];
-const DEF={afinador:true,bateria:true,rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
+const DEF={afinador:true,bateria:true,ritmo:true,posTeclado:'bc',posGuitarra:'off',posBateria:'bc',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 const saveL=()=>{ try{ localStorage.setItem('tunel-camadas',JSON.stringify(L)); }catch(e){} };
+// onde fica cada quadro de instrumento: nasce embaixo no centro; 'off' = escondido
+const POS_OPTS=[['bc','↓ centro'],['bl','↙ esquerda'],['br','↘ direita'],['tl','↖ topo esq.'],['tr','↗ topo dir.'],['off','✕ esconder']];
+const POS_BOXES=[['posTeclado','teclado'],['posGuitarra','guitarra'],['posBateria','bateria']];
+const POS_EL={posTeclado:'roll',posGuitarra:'fretBox',posBateria:'drum'};
+{ let sv=null; try{ sv=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); }catch(e){}   // preferência antiga: liga/desliga sem posição
+  if(sv && sv.posTeclado==null){ if(sv.rollPiano===false) L.posTeclado='off'; if(sv.rollFret) L.posGuitarra='bc'; if(sv.bateria===false) L.posBateria='off'; } }
+function syncPosFlags(){ L.rollPiano=L.posTeclado!=='off'; L.rollFret=L.posGuitarra!=='off'; L.bateria=L.posBateria!=='off'; L.roll=true; }
+function placeBoxes(){
+  POS_BOXES.forEach(([k])=>{ const el=document.getElementById(POS_EL[k]), slot=document.getElementById('slot-'+(L[k]==='off'?'bc':L[k])); if(el.parentNode!==slot) slot.appendChild(el); });
+  const art=document.getElementById('art'), tun=document.getElementById('tuner');
+  if(art.parentNode.id!=='slot-bl') document.getElementById('slot-bl').appendChild(art);
+  if(tun.parentNode.id!=='slot-tr') document.getElementById('slot-tr').appendChild(tun);
+}
+function wirePos(){ document.querySelectorAll('.posSel').forEach(sel=>{
+  if(!sel.options.length) POS_OPTS.forEach(([v,t])=>{ const o=document.createElement('option'); o.value=v; o.textContent=t; sel.appendChild(o); });
+  sel.value=L[sel.dataset.k];
+  sel.onchange=()=>{ L[sel.dataset.k]=sel.value; syncPosFlags(); saveL(); placeBoxes(); wirePos(); sel.blur(); }; }); }
 function buildPanel(){
   const p=document.getElementById('panel'); let h='';
   LAYERS.forEach(([title,items])=>{ h+=`<h2>${title}</h2>`; items.forEach(([k,lab])=>{ h+=`<label><input type="checkbox" data-k="${k}" ${L[k]?'checked':''}> ${lab}</label>`; }); });
@@ -336,6 +366,7 @@ function buildPanel(){
   h+=`<h2>tom</h2><select id="keySel"><option value="auto">automático</option>`;
   for(const md of ['maior','menor']) for(let t=0;t<12;t++) h+=`<option value="${t}:${md}">${SHARP[t]} ${md}</option>`;
   h+=`</select><h2>predefinições</h2><div class="presets"><button id="pClean">limpo</button><button id="pFull">completo</button></div>`;
+  h+=`<h2>quadros dos instrumentos</h2>`+POS_BOXES.map(([k,lab])=>`<label class="posRow">${lab} <select class="posSel" data-k="${k}"></select></label>`).join('');
   p.innerHTML=h;
   p.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>{ L[c.dataset.k]=c.checked; saveL(); if(c.dataset.k==='pedal'){ applyPedal(); } });
   const cs=document.getElementById('coneSel'), es=document.getElementById('escSel'), cq=document.getElementById('coneQ');
@@ -354,7 +385,8 @@ function buildPanel(){
   const ks=document.getElementById('keySel'); ks.value=keyAuto?'auto':KEY.tonic+':'+KEY.mode;
   ks.onchange=()=>{ if(ks.value==='auto'){ keyAuto=true; KEY=detectKey(); } else { keyAuto=false; const [t,md]=ks.value.split(':'); KEY={tonic:+t,mode:md}; } };
   document.getElementById('pClean').onclick=()=>{ Object.assign(L,{fatias:false,nomes:true,comp:false,grau:false,cabeca:false,eixo:false,brilho:false,hud:true,poligono:true}); saveL(); buildPanel(); };
-  document.getElementById('pFull').onclick=()=>{ L=Object.assign({},DEF,{corAcorde:L.corAcorde,pedal:L.pedal}); saveL(); buildPanel(); };
+  document.getElementById('pFull').onclick=()=>{ L=Object.assign({},DEF,{corAcorde:L.corAcorde,pedal:L.pedal,posTeclado:L.posTeclado,posGuitarra:L.posGuitarra,posBateria:L.posBateria}); syncPosFlags(); saveL(); buildPanel(); };
+  wirePos();
 }
 
 // ================= estado e controles =================
@@ -516,10 +548,8 @@ const BLACK=[1,3,6,8,10];
 function rrect(X,x,y,w,h,r){ if(h<=0||w<=0) return; X.beginPath(); if(X.roundRect) X.roundRect(x,y,w,h,Math.min(r,h/2)); else X.rect(x,y,w,h); X.fill(); }
 const rollW=()=>Math.round(Math.min(380,innerWidth*0.27));
 function drawRoll(NOW){
-  const on=L.roll&&(L.rollPiano||L.rollFret); document.getElementById('roll').style.display=on?'':'none'; if(!on) return;
-  rollc.style.display=L.rollPiano?'block':'none'; fretc.style.display=L.rollFret?'block':'none';
-  $('fretPos').style.display=L.rollFret?'':'none';
-  $('rollTitle').textContent=L.rollPiano&&L.rollFret?'piano · braço':L.rollFret?'braço do violão':'piano roll';
+  $('roll').style.display=L.rollPiano?'':'none'; $('fretBox').style.display=L.rollFret?'':'none';
+  { const br=document.getElementById('slot-br').getBoundingClientRect(); $('hud').style.bottom=(br.height>0?br.height+28:18)+'px'; }   // acorde do canto sobe se há quadro embaixo à direita
   if(L.rollPiano) drawPianoRoll(NOW);
   if(L.rollFret){ const w=rollW(), h=Math.round(Math.min(128,innerHeight*0.17)), dpr=1.5;
     if(fretc.width!==w*dpr||fretc.height!==h*dpr){ fretc.width=w*dpr; fretc.height=h*dpr; fretc.style.width=w+'px'; fretc.style.height=h+'px'; }
@@ -575,7 +605,7 @@ function download(name, data, type){
   const a=document.createElement('a'); a.download=name; a.href=url; document.body.appendChild(a); a.click(); a.remove();
   if(!url.startsWith('data:')) setTimeout(()=>URL.revokeObjectURL(url),4000);
 }
-function expOpts(){ return { mel:$('xMel').checked, bass:$('xBass').checked, chord:$('xChord').checked, ring:$('xRing').checked,
+function expOpts(){ return { mel:$('xMel').checked, bass:$('xBass').checked, chord:$('xChord').checked, ring:$('xRing').checked, drum:$('xDrum').checked,
   cor:document.querySelector('input[name=xCor]:checked').value==='1', bg:document.querySelector('input[name=xBg]:checked').value }; }
 const roleOn=(o,role)=>role==='melodia'?o.mel:role==='baixo'?o.bass:o.chord;
 const nCol=(o,m)=>o.cor?COL[((m%12)+12)%12]:[255,255,255];
@@ -662,9 +692,12 @@ function sculptOBJ(o){
     tube(pts,rads,nCol(o,m),false); });
   if(o.ring) TL.forEach(seg=>{ const ms=seg.ms.slice().sort((a,b)=>(a%12)-(b%12)); if(ms.length<2) return;
     const pts=ms.map(m=>pos(m,seg.t0)); tube(pts,pts.map(()=>0.18),cCol(o,seg.ci),true); });
+  if(o.drum) DRUMS.forEach(([m,s,v])=>{ const p=GM_KIT[m]; if(!p) return; const [R0,lw,c]=RING_STYLE[p], pts=[];   // bateria: anel em volta do eixo
+    for(let i=0;i<16;i++){ const a=i/16*2*Math.PI; pts.push([s*SXo, -R0*U*Math.sin(a), R0*U*Math.cos(a)]); }
+    tube(pts,pts.map(()=>0.06*lw*(0.6+0.6*v)),o.cor?c:[255,255,255],true); });
   const head=['# mscth · túnel do tempo · escultura de "'+SONG+'"',
     '# eixo x = tempo ('+SXo+' unidades por tempo) · ângulo em volta do eixo = nota (+ giro de '+st.omega+' volta/compasso) · distância ao eixo = altura, forma do cone "'+L.cone+'" (grave/agudo '+coneRatio().toFixed(1)+'×, escala '+L.escala+')',
-    '# tubo = nota (raio afina com o som morrendo) · anel fechado = forma do acorde na troca'+(o.cor?' · cor por vértice = cor da luz da nota':''),
+    '# tubo = nota (raio afina com o som morrendo) · anel fechado = forma do acorde na troca · anel em volta do eixo = batida da bateria'+(o.cor?' · cor por vértice = cor da luz da nota':''),
     'o '+slug(SONG)];
   download(slug(SONG)+'-escultura.obj', head.concat(V,F).join('\n')+'\n', 'text/plain');
 }
@@ -1124,11 +1157,8 @@ function drawFret(X,w,h,NOW){
     X.fillStyle='#050506'; X.font='bold 8px Menlo'; X.fillText(nm(pl.m%12).replace('♯','#').replace('♭','b'),x,y+3); });
   X.textAlign='left';
 }
-if(L.rollMode==='violao'){ L.rollFret=true; L.rollPiano=false; } delete L.rollMode;   // preferência antiga (aba única)
-const syncRollBtns=()=>{ $('rtPiano').classList.toggle('on',!!L.rollPiano); $('rtViolao').classList.toggle('on',!!L.rollFret); };
-$('rtPiano').onclick=()=>{ L.rollPiano=!L.rollPiano; if(!L.rollPiano&&!L.rollFret) L.rollFret=true; saveL(); syncRollBtns(); };
-$('rtViolao').onclick=()=>{ L.rollFret=!L.rollFret; if(!L.rollPiano&&!L.rollFret) L.rollPiano=true; saveL(); syncRollBtns(); };
-syncRollBtns();
+if(L.rollMode==='violao'){ L.posGuitarra='bc'; L.posTeclado='off'; } delete L.rollMode; syncPosFlags(); placeBoxes(); wirePos();   // preferência antiga (aba única)
+
 for(let f=1;f<=15;f++){ const o=document.createElement('option'); o.value=String(f); o.textContent='posição: casa '+f; $('fretPos').appendChild(o); }
 $('fretPos').onchange=()=>$('fretPos').blur();
 let fretDown=null;
@@ -1156,7 +1186,6 @@ const tunc=document.getElementById('tunc'), tctx=tunc.getContext('2d');
 function drawTuner(){
   const box=document.getElementById('tuner'), show=!!(mic && L.afinador && LIVE);
   box.style.display=show?'block':'none'; if(!show) return;
-  const rb=document.getElementById('roll').getBoundingClientRect(); box.style.top=(L.roll?rb.bottom+10:108)+'px';
   const w=rollW(), h=150, dpr=1.5;
   if(tunc.width!==w*dpr){ tunc.width=w*dpr; tunc.height=h*dpr; tunc.style.width=w+'px'; tunc.style.height=h+'px'; }
   const X=tctx; X.setTransform(dpr,0,0,dpr,0,0); X.fillStyle='#050506'; X.fillRect(0,0,w,h);
@@ -1388,6 +1417,15 @@ function frame(ts){
 
   if(L.eixo){ const a=P((from-NOW)*SX+headX,0,0), b=P(3*SX+headX,0,0);
     ctx.strokeStyle='rgba(255,255,255,0.16)'; ctx.lineWidth=1; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
+  // bateria no eixo do tempo: cada batida vira um anel em volta do eixo (raio pela peça, dentro do cone das notas) e vai ficando pra trás
+  if(L.ritmo && DRUMS.length){
+    drumsIn(from, NOW+1e-6).forEach(([m,S,v])=>{ const p=GM_KIT[m]; if(!p) return; const [R0,lw,c]=RING_STYLE[p];
+      const f=fadeAt(S), hot=Math.exp(-(NOW-S)*60/st.bpm/0.15), R=R0*(1+0.35*hot), x=(S-NOW)*SX+headX;
+      ctx.strokeStyle=rgba(c,Math.min(1,(0.15+0.6*f)*(0.55+0.45*v)+0.45*hot)); ctx.lineWidth=lw*(1+1.2*hot)*SC/0.7;
+      ctx.beginPath(); let ok=false;
+      for(let i=0;i<=28;i++){ const a=i/28*2*Math.PI, q=P(x,-R*Math.sin(a),R*Math.cos(a)); if(!isFinite(q[0])||near(q)){ ok=false; continue; } if(ok) ctx.lineTo(q[0],q[1]); else ctx.moveTo(q[0],q[1]); ok=true; }
+      ctx.stroke(); });
+  }
 
   // trocas de acorde dentro da janela
   const changes=[];

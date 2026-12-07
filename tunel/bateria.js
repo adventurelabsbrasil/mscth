@@ -18,6 +18,9 @@ const KIT = [
   {id:'snare', lab:'caixa',    x:.29, y:.74, r:.14,            gm:38},
   {id:'floor', lab:'surdo',    x:.75, y:.72, r:.17,            gm:41},
 ];
+// anel no eixo do tempo do túnel: [raio, espessura, cor] — tudo dentro do cone das notas (raio mínimo 42)
+const RING_STYLE = {kick:[30,2.6,[232,69,30]], snare:[20,1.7,[240,236,225]], tom1:[24,1.3,[236,130,70]], tom2:[25,1.3,[236,130,70]], floor:[27,1.4,[236,130,70]],
+  hh:[9,1,[240,192,64]], ride:[12,1,[240,192,64]], crash:[38,1.3,[240,192,64]]};
 const KIT_DECAY = {crash:.45, ride:.3, hh:.12, kick:.14, snare:.14, tom1:.16, tom2:.16, floor:.18};   // quanto o brilho dura (s)
 
 function setDrums(list){
@@ -79,7 +82,7 @@ function decodeDrumSamples(){
     .then(() => { SMP.state = 'ok'; SMP.raw = {}; drumSrcLabel(); }).catch(() => { SMP.state = 'fail'; drumSrcLabel(); });
 }
 function drumSrcLabel(){ const el = document.getElementById('drumSrc'); if(!el) return;
-  el.textContent = SMP.state === 'ok' ? 'som gravado · Virtuosity Drums (CC0)' : SMP.state === 'fail' ? 'som sintetizado (sem as amostras)' : 'carregando o som gravado…';
+  el.textContent = SMP.state === 'ok' ? 'som gravado' : SMP.state === 'fail' ? 'som sintetizado' : 'carregando…';
   el.title = SMP.state === 'ok' ? 'Virtuosity Drums, de Versilian Studios e Karoryfer Samples, domínio público (CC0)' : ''; }
 function drumSample(m, when, vel){
   const map = GM_SAMPLE[m]; if(!map || SMP.state !== 'ok') return false;
@@ -114,6 +117,7 @@ function drumHit(m, vel){
   if(ac && ac.state === 'suspended') ac.resume();
   drumVoice(m, ac.currentTime, vel);
   const p = GM_KIT[m]; if(p) DRUM_LIVE[p] = {t: performance.now() / 1000, v: vel == null ? 0.8 : vel};
+  if(LIVE) DRUMS.push([m, st.now, vel == null ? 0.8 : vel]);   // ao vivo: a batida fica no túnel (o som já saiu agora, não é reagendado)
   DRUM_SEEN = true;
 }
 let DRUM_SEEN = false;   // ao vivo, o quadro aparece na primeira batida
