@@ -102,6 +102,7 @@ function drawDrums(NOW){
       X.fillStyle = fillA; rrect(X, x, y, ww, hh, 5);
       X.strokeStyle = '#3a3a42'; X.lineWidth = 1; X.strokeRect(x + .5, y + .5, ww - 1, hh - 1);
       X.fillStyle = g > .5 ? '#0b0b0d' : '#8a8a82'; X.font = '11px ui-monospace,Menlo,monospace'; X.fillText(k.lab, x + ww / 2, y + 9);
+      if(LIVE && KBMODE === 'drum'){ X.fillStyle = g > .5 ? '#0b0b0d' : '#e8451e'; X.font = '9px ui-monospace,Menlo,monospace'; X.fillText(DRUM_KEYCAP[k.id], x + ww / 2, y + hh - 8); }
       return;
     }
     const x = k.x * w, y = k.y * h, r = k.r * h;
@@ -114,6 +115,7 @@ function drawDrums(NOW){
     else { X.strokeStyle = '#4a4a52'; X.lineWidth = 2.5; X.beginPath(); X.arc(x, y, r - 1.2, 0, 7); X.stroke();
       X.fillStyle = '#4a4a52'; for(let i = 0; i < 6; i++){ const a = i / 6 * 2 * Math.PI + .3; X.beginPath(); X.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, 1.8, 0, 7); X.fill(); } }
     X.fillStyle = g > .5 ? '#0b0b0d' : '#b9b9b2'; X.font = '11px ui-monospace,Menlo,monospace'; X.fillText(k.lab, x, y);
+    if(LIVE && KBMODE === 'drum'){ X.fillStyle = g > .5 ? '#0b0b0d' : '#e8451e'; X.font = '9px ui-monospace,Menlo,monospace'; X.fillText(DRUM_KEYCAP[k.id], x, y + 12); }
   });
 }
 function drumPick(px, py){
@@ -139,4 +141,18 @@ function grooveRock(){
     if(fill){ [[48, 2], [48, 2.25], [48, 2.5], [48, 2.75], [45, 3], [45, 3.25], [41, 3.5], [41, 3.75]].forEach(([m, s]) => hit(m, o + s, .85)); hit(36, o + 3, .8); }
   }
   return d;
+}
+
+// ---------- teclado do computador: modo piano ou modo bateria (Tab alterna, só ao vivo) ----------
+// no modo bateria as teclas imitam o kit, com as duas mãos na fileira do meio; o piano não muda no modo dele.
+let KBMODE = 'piano';
+const DRUM_KEYS = {Space:36, KeyF:38, KeyJ:38, KeyD:42, KeyE:46, KeyS:44, KeyG:48, KeyH:45, KeyK:41, KeyR:49, KeyU:51};
+const DRUM_KEYCAP = {kick:'espaço', snare:'F J', hh:'D · E · S', tom1:'G', tom2:'H', floor:'K', crash:'R', ride:'U'};
+const PIANO_HINT = 'toque: 1 … / são as brancas (T = dó central) · Caps Lock ou Shift = pretas · ↑↓ oitava · espaço = pedal · Tab = bateria';
+const DRUM_HINT = 'bateria: espaço = bumbo · F J = caixa · D = chimbal · E = aberto · S = pedal · G H = tons · K = surdo · R = crash · U = condução · Tab = piano';
+function setKbMode(mode){
+  KBMODE = mode;
+  const b = document.getElementById('kbMode'); if(b){ b.textContent = mode === 'drum' ? '🥁 teclado: bateria' : '🎹 teclado: piano'; b.classList.toggle('on', mode === 'drum'); }
+  if(mode === 'drum') DRUM_SEEN = true;   // o kit aparece já, pra ver onde bater
+  if(LIVE) document.getElementById('fname').textContent = mode === 'drum' ? DRUM_HINT : PIANO_HINT;
 }
