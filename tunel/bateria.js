@@ -22,6 +22,7 @@ const KIT_DECAY = {crash:.45, ride:.3, hh:.12, kick:.14, snare:.14, tom1:.16, to
 
 function setDrums(list){
   DRUMS = (list || []).map(d => [d.m, d.s, d.v]).sort((a, b) => a[1] - b[1]);
+  if(DRUMS.length) ensureDrumSamples();
   DRUM_MAXT = 0;
 }
 function drumsIn(a, b){   // batidas com início em [a, b), respeitando o loop
@@ -54,8 +55,49 @@ function dNoise(t, type, freq, q, dec, peak){
   s.buffer = noiseBuf(); f.type = type; f.frequency.value = freq; f.Q.value = q;
   dEnv(g, t, peak, dec); s.connect(f); f.connect(g); g.connect(drumBus()); s.start(t, Math.random() * 1.5); s.stop(t + dec + 0.05);
 }
+// ---------- amostras gravadas: Virtuosity Drums (Versilian Studios · Karoryfer Samples, CC0) ----------
+// microfone "mid", 2 a 3 camadas de força por peça, 2 gravações alternadas nas peças mais batidas; tom 2 = tom 1 reafinado.
+const SAMPLE_DIR = 'tunel/bateria/';
+const SAMPLE_SET = {kick:[['kick_1a','kick_1b'],['kick_2a','kick_2b'],['kick_3a','kick_3b']], snare:[['snare_1a','snare_1b'],['snare_2a','snare_2b'],['snare_3a','snare_3b']],
+  stick:[['stick_1a']], hhc:[['hhc_1a','hhc_1b'],['hhc_2a','hhc_2b'],['hhc_3a','hhc_3b']], hho:[['hho_1a'],['hho_2a']], hhp:[['hhp_1a']],
+  tom1:[['tom1_1a'],['tom1_2a']], floor:[['floor_1a'],['floor_2a']], crash:[['crash_1a'],['crash_2a']], ride:[['ride_1a'],['ride_2a']]};
+const GM_SAMPLE = {35:['kick',1],36:['kick',1],37:['stick',1],38:['snare',1],40:['snare',1],42:['hhc',1],44:['hhp',1],46:['hho',1],
+  48:['tom1',1],50:['tom1',1.06],45:['tom1',.84],47:['tom1',.9],41:['floor',.92],43:['floor',1],49:['crash',1],57:['crash',.94],52:['crash',.8],55:['crash',1.25],51:['ride',1],59:['ride',.96],53:['ride',1]};
+const SMP = {raw:{}, buf:{}, state:'idle', rr:{}};   // state: idle → loading → ok | fail
+let HH_OPEN = null;   // chimbal aberto que ainda soa: o fechado ou o pedal cortam
+function ensureDrumSamples(){
+  if(SMP.state === 'idle'){
+    SMP.state = 'loading'; drumSrcLabel();
+    const names = [].concat(...Object.values(SAMPLE_SET).map(l => [].concat(...l)));
+    Promise.all(names.map(n => fetch(SAMPLE_DIR + n + '.mp3').then(r => { if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => { SMP.raw[n] = b; })))
+      .then(() => { SMP.state = 'fetched'; decodeDrumSamples(); }).catch(() => { SMP.state = 'fail'; drumSrcLabel(); });
+  } else if(SMP.state === 'fetched') decodeDrumSamples();
+}
+function decodeDrumSamples(){
+  if(!ac || SMP.state !== 'fetched') return; SMP.state = 'decoding';
+  Promise.all(Object.keys(SMP.raw).map(n => ac.decodeAudioData(SMP.raw[n]).then(b => { SMP.buf[n] = b; })))
+    .then(() => { SMP.state = 'ok'; SMP.raw = {}; drumSrcLabel(); }).catch(() => { SMP.state = 'fail'; drumSrcLabel(); });
+}
+function drumSrcLabel(){ const el = document.getElementById('drumSrc'); if(!el) return;
+  el.textContent = SMP.state === 'ok' ? 'som gravado · Virtuosity Drums (CC0)' : SMP.state === 'fail' ? 'som sintetizado (sem as amostras)' : 'carregando o som gravado…';
+  el.title = SMP.state === 'ok' ? 'Virtuosity Drums, de Versilian Studios e Karoryfer Samples, domínio público (CC0)' : ''; }
+function drumSample(m, when, vel){
+  const map = GM_SAMPLE[m]; if(!map || SMP.state !== 'ok') return false;
+  const [piece, rate] = map, layers = SAMPLE_SET[piece], v = vel == null ? 0.8 : vel;
+  const li = Math.min(layers.length - 1, Math.floor(v * layers.length * 0.999)), alts = layers[li];
+  const k = piece + li; SMP.rr[k] = ((SMP.rr[k] || 0) + 1) % alts.length;
+  const src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = SMP.buf[alts[SMP.rr[k]]]; src.playbackRate.value = rate;
+  const pos = (v * layers.length) % 1;   // dentro da camada, a força ainda mexe um pouco no volume
+  g.gain.value = 0.62 * (0.75 + 0.25 * (li === layers.length - 1 ? v : pos));
+  src.connect(g); g.connect(drumBus()); src.start(when);
+  if(piece === 'hhc' || piece === 'hhp'){ if(HH_OPEN){ HH_OPEN.gain.cancelScheduledValues(when); HH_OPEN.gain.setTargetAtTime(0, when, 0.03); HH_OPEN = null; } }
+  if(piece === 'hho') HH_OPEN = g;
+  return true;
+}
 function drumVoice(m, when, vel){
   if(!ac || !st.sound) return;
+  ensureDrumSamples(); if(drumSample(m, when, vel)) return;
   const v = 0.35 + 0.65 * (vel == null ? 0.8 : vel), t = when, p = GM_KIT[m];
   if(p === 'kick'){ dTone(t, 160, 45, 0.42, 1.0 * v); dNoise(t, 'lowpass', 900, 0.7, 0.02, 0.25 * v); }
   else if(p === 'snare'){ dTone(t, 230, 170, 0.12, 0.45 * v, 'triangle'); dNoise(t, 'highpass', 1500, 0.7, m === 37 ? 0.05 : 0.2, (m === 37 ? 0.25 : 0.6) * v); }
@@ -153,6 +195,6 @@ const DRUM_HINT = 'bateria: espaço = bumbo · F J = caixa · D = chimbal · E =
 function setKbMode(mode){
   KBMODE = mode;
   const b = document.getElementById('kbMode'); if(b){ b.textContent = mode === 'drum' ? '🥁 teclado: bateria' : '🎹 teclado: piano'; b.classList.toggle('on', mode === 'drum'); }
-  if(mode === 'drum') DRUM_SEEN = true;   // o kit aparece já, pra ver onde bater
+  if(mode === 'drum'){ DRUM_SEEN = true; ensureDrumSamples(); }   // o kit aparece já, pra ver onde bater
   if(LIVE) document.getElementById('fname').textContent = mode === 'drum' ? DRUM_HINT : PIANO_HINT;
 }
