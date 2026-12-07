@@ -62,7 +62,7 @@
   #cmpScroll{overflow-x:auto;border-radius:4px;background:#050506}
   #cmpc{display:block}
   .cmpl{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:11.5px;color:#8a8a82;margin-top:6px}
-  #art{left:16px} #roll{right:16px;top:108px;bottom:auto} #tuner{right:16px;top:300px;bottom:auto;display:none}
+  #art{left:16px} #drum{left:50%;transform:translateX(-50%)} #drumc{cursor:pointer;touch-action:none} #roll{right:16px;top:108px;bottom:auto} #tuner{right:16px;top:300px;bottom:auto;display:none}
   .rtabs button{padding:2px 9px;font-size:12px;margin-left:4px}
   .rtabs select{padding:2px 4px;font-size:11px;margin-left:4px}
 </style></head><body>
@@ -77,7 +77,7 @@
   <button id="front">vista: lado</button>
   <button id="snd" class="on">som ligado</button>
   <button id="up">📂 subir MIDI</button><input id="file" type="file" accept=".mid,.midi,audio/midi" hidden>
-  <select id="song" title="música"><option value="live">🎹 tocar ao vivo</option><option value="bach">Prelúdio em Dó · Bach</option><option value="furelise">Für Elise · Beethoven</option><option value="jingle">Jingle Bells · Pierpont</option><option value="joyful">Joyful, Joyful, We Adore Thee · Beethoven</option><option value="demo">exemplo curto: C7M – Am – F – G7</option><option value="file" hidden>seu MIDI</option><option value="take" hidden>sua gravação</option></select>
+  <select id="song" title="música"><option value="live">🎹 tocar ao vivo</option><option value="bach">Prelúdio em Dó · Bach</option><option value="furelise">Für Elise · Beethoven</option><option value="jingle">Jingle Bells · Pierpont</option><option value="joyful">Joyful, Joyful, We Adore Thee · Beethoven</option><option value="demo">exemplo curto: C7M – Am – F – G7</option><option value="groove">🥁 groove de rock com bateria</option><option value="file" hidden>seu MIDI</option><option value="take" hidden>sua gravação</option></select>
   <button id="midiIn" hidden title="usar um teclado MIDI ligado no computador">🎹 conectar teclado MIDI</button>
   <button id="micIn" hidden title="ouvir um piano, violão ou voz pelo microfone e desenhar no túnel (aproximado)">🎤 microfone</button>
   <button id="recBtn" hidden title="grava um trecho do que você toca (microfone, teclado ou MIDI) pra ouvir depois em piano">⏺ gravar trecho</button>
@@ -122,10 +122,12 @@
 </div>
 <div id="hud"><div class="n" id="hN"></div><div class="c" id="hC"></div><div class="g" id="hG"></div><div class="k" id="hK"></div></div>
 <div id="art" class="box"><canvas id="artc"></canvas><div class="cap"><span>teia da música</span><span><button id="artClr">limpar</button> <button id="artSave">⤓ png</button></span></div></div>
+<div id="drum" class="box" style="display:none"><canvas id="drumc"></canvas><div class="cap"><span>bateria</span><span>clique nas peças</span></div></div>
 <div id="roll" class="box"><canvas id="rollc"></canvas><canvas id="fretc" style="margin-top:6px"></canvas><div class="cap"><span id="rollTitle">piano roll</span><span class="rtabs"><select id="fretPos" title="onde a mão está no braço: automático (pelo som) ou travado numa casa"><option value="auto">posição: auto</option></select><button id="rtPiano" title="liga/desliga o piano roll">piano</button><button id="rtViolao" title="liga/desliga o braço do violão">violão</button></span></div></div>
 <div id="tuner" class="box"><canvas id="tunc"></canvas><div class="cap"><span>afinador</span><span id="tunInfo">A4 = 440 Hz</span></div></div>
 <div id="hint">arraste pra girar a câmera · ângulo = nota · raio = oitava · fio = duração · espessura e brilho = o som morrendo</div>
 <script src="tunel/midi-parse.js"></script>
+<script src="tunel/bateria.js"></script>
 <script src="tunel/fur-elise.js"></script>
 <script src="tunel/bach-prelude.js"></script>
 <script src="tunel/jingle-bells.js"></script>
@@ -161,7 +163,7 @@ let LIVE=false;
 function applyPedal(){
   if(LIVE){ BASE=BASE_RAW; return; }
   BASE=BASE_RAW.map(n=>{ const c=n.slice(); if(L.pedal){ const k=Math.floor((n[1]-OFFSET)/BPB+1e-6); const barEnd=OFFSET+(k+1)*BPB; c[2]=Math.max(n[2],barEnd-n[1]); } return c; });
-  MAXD=Math.max(...BASE.map(n=>n[2]));
+  MAXD=Math.max(0.05,...BASE.map(n=>n[2]));
 }
 const DECAY={baixo:0.35,acorde:0.30,melodia:0.9};
 const BASE_RAW_DUR=n=>n[2];
@@ -311,10 +313,10 @@ const CONE_SHORT={ouvido:'como o ouvido sente', kepler:'como as órbitas da seç
 const LAYERS=[
   ['fios',[['baixo','baixo'],['acorde','notas do acorde'],['melodia','melodia'],['contorno','contorno da melodia'],['pedal','pedal (sustenta até o fim do compasso)']]],
   ['acordes',[['poligono','forma do acorde agora'],['prisma','forma do acorde em 3D (prisma enquanto soa)'],['fatias','anel na troca de acorde'],['nomes','cifra no eixo'],['comp','composição (C E G)'],['grau','grau no tom (I7M)']]],
-  ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['roll','piano roll / braço do violão'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
+  ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['roll','piano roll / braço do violão'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)'],['bateria','bateria vista de cima (quando a música tem)']]],
   ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto']]],
 ];
-const DEF={afinador:true,rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
+const DEF={afinador:true,bateria:true,rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 const saveL=()=>{ try{ localStorage.setItem('tunel-camadas',JSON.stringify(L)); }catch(e){} };
@@ -395,6 +397,7 @@ function scheduleAudio(){
   if(LIVE||!ac||!st.playing||!st.sound){ schedUntil=st.now; return; }
   const ahead=st.now+0.6; if(schedUntil<st.now) schedUntil=st.now;
   notesIn(schedUntil,ahead).forEach(([m,s,d,r,v])=>{ if(s>=schedUntil && s<ahead) voice(m,Math.max(ac.currentTime,ac.currentTime+(s-st.now)*60/st.bpm),d,r,v); });
+  drumsIn(schedUntil,ahead).forEach(([m,s,v])=>drumVoice(m,Math.max(ac.currentTime,ac.currentTime+(s-st.now)*60/st.bpm),v));
   schedUntil=ahead;
 }
 function setPlaying(on){ st.playing=on; $('play').textContent=on?'❚❚ pausar':'▶ tocar'; $('play').classList.toggle('on',on); schedUntil=st.now; }
@@ -411,7 +414,8 @@ function loadMidi(file){
   stopLive();
   return file.arrayBuffer().then(buf=>{
     const r=parseMidi(buf);
-    if(!r.notes.length) throw new Error('nenhuma nota encontrada (só bateria?)');
+    if(!r.notes.length && !r.drums.length) throw new Error('nenhuma nota encontrada');
+    setDrums(r.drums);
     // papel: com 2+ trilhas, a mais aguda é a melodia e a mais grave é o baixo; senão, pela altura
     const tr={}; r.notes.forEach(n=>{ (tr[n.tr]=tr[n.tr]||[]).push(n.m); });
     const means=Object.keys(tr).map(k=>[+k,tr[k].reduce((a,b)=>a+b)/tr[k].length]).sort((a,b)=>a[1]-b[1]);
@@ -421,12 +425,12 @@ function loadMidi(file){
     BPB=r.beatsPerBar; LOOP=Math.max(BPB,r.length);
     // anacruse: o compasso começa onde entra a primeira nota do baixo
     const fb=BASE_RAW.find(n=>n[3]==='baixo'); OFFSET=fb?((fb[1]%BPB)+BPB)%BPB:0;
-    MAXD=Math.max(...BASE.map(n=>n[2]));
+    MAXD=Math.max(0.05,...BASE.map(n=>n[2]));
     const ms=BASE.map(n=>n[0]); LOW=Math.min(36,Math.min(...ms)); HIGH=Math.max(84,Math.max(...ms));
     let peak=0; for(let t=0;t<LOOP;t+=0.5) peak=Math.max(peak,soundingAt(t).length); polyGain=Math.min(1,4/Math.max(1,peak));
     $('bpm').value=r.bpm; $('bpm').oninput();
     st.now=0; schedUntil=0; afterLoad();
-    $('fname').textContent=file.name+' · '+BASE.length+' notas · '+r.bpm+' bpm'; SONG=file.name;
+    $('fname').textContent=file.name+' · '+BASE.length+' notas'+(DRUMS.length?' · '+DRUMS.length+' batidas de bateria':'')+' · '+r.bpm+' bpm'; SONG=file.name;
   }).catch(e=>{ $('fname').textContent='erro: '+e.message; throw e; });
 }
 $('up').onclick=()=>$('file').click();
@@ -440,7 +444,7 @@ if(hm) fetch(hm).then(r=>r.arrayBuffer()).then(buf=>loadMidi({name:hm,arrayBuffe
 afterLoad();
 // músicas embutidas: o exemplo curto e Für Elise (Beethoven, WoO 59 · MIDI do Mutopia Project, domínio público)
 function loadDemo(){
-  stopLive();
+  stopLive(); setDrums([]);
   BASE_RAW=DEMO.map(n=>n.slice()); LOOP=16; BPB=4; OFFSET=0; LOW=36; HIGH=84; polyGain=1;
   $('bpm').value=84; $('bpm').oninput(); st.now=0; schedUntil=0; afterLoad(); $('fname').textContent=''; SONG='exemplo C7M-Am-F-G7';
 }
@@ -455,10 +459,12 @@ function loadExample(id){
   return loadMidi({name:ex.label,arrayBuffer:()=>Promise.resolve(u.buffer)}).then(()=>{ SONG=ex.slug; });
 }
 const loadFurElise=()=>loadExample('furelise');
+// groove: os acordes do exemplo curto com uma bateria de rock por baixo
+function loadGroove(){ loadDemo(); setDrums(grooveRock()); $('bpm').value=104; $('bpm').oninput(); SONG='groove-rock'; $('fname').textContent='groove de rock · '+DRUMS.length+' batidas · bateria acende em cima'; }
 $('song').onchange=()=>{ const v=$('song').value; $('song').blur();   // tira o foco: as letras viram notas, não trocam a opção
-  if(v==='live') startLive(); else if(v==='take') loadTake(); else if(EXAMPLES[v]) loadExample(v); else if(v==='demo') loadDemo(); };
-{ const want=/furelise|embed/.test(location.hash)?'furelise':/jingle/.test(location.hash)?'jingle':/joyful/.test(location.hash)?'joyful':/demo/.test(location.hash)?'demo':/aovivo/.test(location.hash)?'live':'bach';   // padrão: Bach
-  $('song').value=want; if(want==='live') setTimeout(startLive,0); else if(want==='demo') loadDemo(); else loadExample(want).then(()=>{ if(!isNaN(hashT)) st.now=hashT; }); }
+  if(v==='live') startLive(); else if(v==='take') loadTake(); else if(EXAMPLES[v]) loadExample(v); else if(v==='demo') loadDemo(); else if(v==='groove') loadGroove(); };
+{ const want=/furelise|embed/.test(location.hash)?'furelise':/jingle/.test(location.hash)?'jingle':/joyful/.test(location.hash)?'joyful':/groove/.test(location.hash)?'groove':/demo/.test(location.hash)?'demo':/aovivo/.test(location.hash)?'live':'bach';   // padrão: Bach
+  $('song').value=want; if(want==='live') setTimeout(startLive,0); else if(want==='demo') loadDemo(); else if(want==='groove') loadGroove(); else loadExample(want).then(()=>{ if(!isNaN(hashT)) st.now=hashT; }); }
 
 
 // ================= quadros 2D =================
@@ -691,7 +697,7 @@ function liveVoiceStart(m,vel){
 function liveVoiceStop(vc){ if(!vc||!ac) return; const t=ac.currentTime; vc.g.gain.cancelScheduledValues(t); vc.g.gain.setTargetAtTime(0,t,0.12); vc.o.stop(t+0.8); }
 function startLive(){
   initAudio(); if(ac.state==='suspended') ac.resume();
-  LIVE=true; BASE_RAW=[]; BASE=BASE_RAW; TL=[]; LOOP=1e9; BPB=4; OFFSET=0; LOW=36; HIGH=96; MAXD=0.05; polyGain=1;
+  LIVE=true; setDrums([]); DRUM_SEEN=false; BASE_RAW=[]; BASE=BASE_RAW; TL=[]; LOOP=1e9; BPB=4; OFFSET=0; LOW=36; HIGH=96; MAXD=0.05; polyGain=1;
   st.now=0; schedUntil=0; KEY={tonic:0,mode:'maior'}; THREADK={melodia:1,baixo:1}; SONG='improviso-ao-vivo';
   if(window.artReady) artClear(); buildPanel();
   $('midiIn').hidden=false; $('micIn').hidden=false; recUI(); $('fname').textContent='toque: 1 … / são as brancas (T = dó central) · Caps Lock ou Shift = pretas · ↑↓ oitava · espaço = pedal';
@@ -753,6 +759,7 @@ rollc.addEventListener('pointerup',()=>{ if(rollDown!=null){ liveOff(rollDown); 
 rollc.addEventListener('pointercancel',()=>{ if(rollDown!=null){ liveOff(rollDown); rollDown=null; } });
 // teclado MIDI de verdade (Web MIDI)
 function onMidiMsg(ev){ const [st0,d1,d2]=ev.data, t=st0&0xf0, ch=st0&0x0f;
+  if(ch===9){ if(t===0x90 && d2>0) drumHit(d1,d2/127); return; }   // bateria eletrônica (canal 10)
   if(L.violaoMidi && ch<=5 && (t===0x90||t===0x80)){ if(t===0x90&&d2>0) STRING_OF[d1]=5-ch; }   // canal 1 = Mi agudo … canal 6 = Mi grave
   if(t===0x90 && d2>0) liveOn(d1,d2/127); else if(t===0x80 || (t===0x90 && d2===0)) liveOff(d1);
   else if(t===0xB0 && d1===64) setSustain(d2>=64); }
@@ -921,7 +928,7 @@ $('instr').onchange=()=>{ setInstr($('instr').value); $('instr').blur(); };
 { let v=null; try{ v=localStorage.getItem('tunel-instr'); }catch(e){} st.instr=v==='piano'?'piano':'synth'; $('instr').value=st.instr; }
 
 function loadTake(){
-  const tk=REC.take; if(!tk) return; stopLive();
+  const tk=REC.take; if(!tk) return; stopLive(); setDrums([]);
   BASE_RAW=tk.notes.map(n=>n.slice()); BASE=BASE_RAW.map(n=>n.slice());
   BPB=4; OFFSET=0; LOOP=Math.max(BPB,Math.ceil((tk.len+0.5)/BPB)*BPB); MAXD=Math.max(...BASE.map(n=>n[2]));
   const ms=BASE.map(n=>n[0]); LOW=Math.min(36,...ms); HIGH=Math.max(84,...ms);
@@ -1369,7 +1376,7 @@ function frame(ts){
 
   ctx.globalCompositeOperation='source-over'; ctx.setLineDash([]);
   ctx.fillStyle='#0b0b0d'; ctx.fillRect(0,0,W,H);
-  if(st.view==='constelacao'){ const r=drawConst(NOW,dt); hudUpdate(r.live,r.cur,r.curC); drawArt(NOW,r.live,r.curC); drawRoll(NOW); drawTuner(); requestAnimationFrame(frame); return; }
+  if(st.view==='constelacao'){ const r=drawConst(NOW,dt); hudUpdate(r.live,r.cur,r.curC); drawArt(NOW,r.live,r.curC); drawRoll(NOW); drawDrums(NOW); drawTuner(); requestAnimationFrame(frame); return; }
 
   if(L.eixo){ const a=P((from-NOW)*SX+headX,0,0), b=P(3*SX+headX,0,0);
     ctx.strokeStyle='rgba(255,255,255,0.16)'; ctx.lineWidth=1; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
@@ -1511,8 +1518,9 @@ function frame(ts){
   ctx.globalCompositeOperation='source-over';
 
   hudUpdate(live,cur,curC);
-  drawArt(NOW, live, curC); drawRoll(NOW); drawTuner();
+  drawArt(NOW, live, curC); drawRoll(NOW); drawDrums(NOW); drawTuner();
   requestAnimationFrame(frame);
 }
+bindDrumPads();
 requestAnimationFrame(frame);
 </script></body></html>
