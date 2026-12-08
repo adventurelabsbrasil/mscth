@@ -1443,6 +1443,7 @@ function frame(ts){
   if(L.ritmo && DRUMS.length){
     drumsIn(from, NOW+1e-6).forEach(([m,S,v])=>{ const p=GM_KIT[m]; if(!p) return; const [R0,lw,c]=RING_STYLE[p];
       const f=fadeAt(S), hot=Math.exp(-(NOW-S)*60/st.bpm/0.15), R=R0*(1+0.35*hot), x=(S-NOW)*SX+headX;
+      if(drawCymbal(ctx,P,near,x,m,S,v,NOW-S,f,hot,c,SC)) return;   // prato: explosão metálica; tambor segue liso
       ctx.strokeStyle=rgba(c,Math.min(1,(0.15+0.6*f)*(0.55+0.45*v)+0.45*hot)); ctx.lineWidth=lw*(1+1.2*hot)*SC/0.7;
       ctx.beginPath(); let ok=false;
       for(let i=0;i<=28;i++){ const a=i/28*2*Math.PI, q=P(x,-R*Math.sin(a),R*Math.cos(a)); if(!isFinite(q[0])||near(q)){ ok=false; continue; } if(ok) ctx.lineTo(q[0],q[1]); else ctx.moveTo(q[0],q[1]); ok=true; }

@@ -202,3 +202,71 @@ function setKbMode(mode){
   if(mode === 'drum'){ DRUM_SEEN = true; ensureDrumSamples(); }   // o kit aparece já, pra ver onde bater
   if(LIVE) document.getElementById('fname').textContent = mode === 'drum' ? DRUM_HINT : PIANO_HINT;
 }
+
+// ── pratos no túnel: "explosão metálica" ───────────────────────────────────────
+// tambor = anel liso e sólido (pele); prato = muitos fios finos e irregulares tremendo + riscos e gotas que espirram na batida.
+// R raio · k fios · amp aspereza · sp gotas · ri riscos · dist alcance do espirro · life duração do espirro (tempos) · ping brilho no centro
+const CYM_FX = {
+  49:{R:40, k:11, amp:.17, sp:90, ri:34, dist:1.0, life:1.8},           // ataque: largo e longo
+  57:{R:40, k:11, amp:.17, sp:90, ri:34, dist:1.0, life:1.8},
+  52:{R:42, k:12,amp:.26, sp:110,ri:44, dist:1.2, life:1.5},           // china: o mais áspero
+  55:{R:30, k:9, amp:.17, sp:55, ri:20, dist:.8,  life:1.0},           // splash: menor e rápido
+  51:{R:16, k:4, amp:.07, sp:12, ri:3,  dist:.5,  life:.8, ping:1},    // condução: contido, com "ping" no centro
+  59:{R:16, k:4, amp:.07, sp:12, ri:3,  dist:.5,  life:.8, ping:1},
+  53:{R:15, k:3, amp:.05, sp:8,  ri:0,  dist:.4,  life:.6, ping:1.6},  // cúpula da condução
+  42:{R:10, k:3, amp:.10, sp:6,  ri:2,  dist:.5,  life:.35},           // chimbal fechado: seco
+  44:{R:9,  k:2, amp:.05, sp:0,  ri:0,  dist:0,   life:0},             // chimbal no pedal: quase liso
+  46:{R:11, k:7, amp:.24, sp:34, ri:12,  dist:.9,  life:1.0},           // chimbal aberto: chiado espalhado
+};
+const cymH = n => { n = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return n - Math.floor(n); };   // ruído fixo por batida
+// ruído suave em volta do círculo (fecha a volta): u em [0,1), freq pontos de controle
+function cymNoise(seed, u, freq){ const x = ((u % 1) + 1) % 1 * freq, i = Math.floor(x), f = x - i, w = f * f * (3 - 2 * f);
+  return cymH(seed + i) * (1 - w) + cymH(seed + (i + 1) % freq) * w - 0.5; }
+const CYM_SPARK = [255, 244, 214];
+// desenha o prato da batida (m, S, v) no ponto x do eixo; age em tempos desde a batida. false = não é prato (fica o anel liso)
+function drawCymbal(ctx, P, near, x, m, S, v, age, f, hot, c, SC){
+  const fx = CYM_FX[m]; if(!fx) return false;
+  const seed = m * 7.13 + S * 31.7, R = fx.R * (1 + 0.2 * hot), px = SC / 0.7;
+  const shake = Math.exp(-age / Math.max(0.3, fx.life)), drift = age * 0.35, N = 96;   // vibração amortecendo; a textura escorre devagar
+  const base = (0.16 + 0.55 * f) * (0.55 + 0.45 * v) + 0.6 * hot;
+  const col = [0, 1, 2].map(i => c[i] + (CYM_SPARK[i] - c[i]) * Math.min(1, hot * 1.3));   // na batida o metal fica branco-quente
+  const pt = (xx, r, a) => { const q = P(xx, -r * Math.sin(a), r * Math.cos(a)); return (!isFinite(q[0]) || near(q)) ? null : q; };
+  for(let j = 0; j < fx.k; j++){
+    const sj = seed + j * 101.3, off = (cymH(sj) - 0.5) * 0.12, amp = fx.amp * (0.4 + 0.6 * shake);
+    ctx.strokeStyle = rgba(col, Math.min(1, base * (0.35 + 0.65 * cymH(sj + 2.9))));
+    ctx.lineWidth = (0.4 + 0.9 * cymH(sj + 4.4) * cymH(sj + 5.5)) * (1 + 1.2 * hot) * px;
+    ctx.beginPath(); let ok = false;
+    for(let i = 0; i <= N; i++){
+      const u = i / N, a = u * 2 * Math.PI;
+      const n = 0.55 * cymNoise(sj, u + drift * 0.3, 7) + 0.3 * cymNoise(sj + 17, u - drift * 0.5, 19) + 0.15 * cymNoise(sj + 41, u + drift, 47) + 0.12 * (cymH(sj + (i % N) * 0.37) - 0.5) * (0.5 + shake);   // grão fino
+      const q = pt(x, R * (1 + off + amp * 2 * n), a);
+      if(!q){ ok = false; continue; } if(ok) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); ok = true;
+    }
+    ctx.stroke();
+  }
+  if(age < fx.life && (fx.sp || fx.ri)){
+    const life = age / fx.life, out = 1 - Math.exp(-age * 12 / fx.life), fade = (1 - life) * (0.45 + 0.55 * v);
+    // riscos: fios curtos que saem do anel pra fora, como respingo
+    ctx.strokeStyle = rgba(CYM_SPARK, fade * 0.8); ctx.lineWidth = (0.5 + 0.6 * (1 - life)) * px;
+    for(let k = 0; k < fx.ri; k++){
+      const a = cymH(seed + k * 9.7) * 6.283, len = (0.15 + 0.5 * cymH(seed + k * 4.1)) * fx.dist * out, r0 = R * (1 + 0.04 + len * 0.25);
+      const p0 = pt(x, r0, a), p1 = pt(x + (cymH(seed + k * 3.3) - 0.5) * R * 0.3 * out, R * (1 + len), a + (cymH(seed + k * 8.8) - 0.5) * 0.12);
+      if(p0 && p1){ ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); }
+    }
+    // gotas: espirram pra fora e um pouco pro lado do tempo, e somem
+    ctx.fillStyle = rgba(CYM_SPARK, fade);
+    const n = Math.round(fx.sp * (0.4 + 0.6 * v));
+    for(let k = 0; k < n; k++){
+      const a = cymH(seed + k * 2.3) * 6.283, spd = Math.pow(cymH(seed + k * 3.9), 1.6), r = R * (1 + 0.03 + fx.dist * spd * out);
+      const q = pt(x + (cymH(seed + k * 5.1) - 0.5) * R * 0.5 * out, r, a); if(!q) continue;
+      const s = (0.6 + 1.8 * cymH(seed + k * 6.7) * (1 - spd * 0.6)) * (1 - 0.6 * life) * px;
+      ctx.beginPath(); ctx.arc(q[0], q[1], s, 0, 6.283); ctx.fill();
+    }
+  }
+  if(fx.ping && hot > 0.03){   // condução: o "ping" brilha no centro
+    const q = P(x, 0, 0); if(isFinite(q[0]) && !near(q)){
+      ctx.fillStyle = rgba(CYM_SPARK, Math.min(1, hot * 0.8 * fx.ping));
+      ctx.beginPath(); ctx.arc(q[0], q[1], (2 + 3 * hot) * px, 0, 6.283); ctx.fill(); }
+  }
+  return true;
+}
