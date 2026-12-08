@@ -58,7 +58,7 @@ function applyParts(){   // depois de mudar mudo/solo: refiltra notas e bateria
 // ---------- quadro da banda ----------
 function renderBand(){
   const box = document.getElementById('band'); if(!box) return;
-  const show = new Set(PARTS.map(p => p.gm)).size >= 2 && L.posBanda !== 'off';   // só com instrumentos diferentes (piano a duas mãos não vira banda)
+  const show = new Set(PARTS.map(p => p.gm)).size >= 2 && L.posBanda !== 'off' && !(innerWidth <= 700 || innerHeight <= 500);   // no celular não cabe junto com teclado e bateria (mesma regra do PHONE, que ainda não existe na 1ª chamada)   // só com instrumentos diferentes (piano a duas mãos não vira banda)
   box.style.display = show ? '' : 'none'; if(!show) return;
   const list = document.getElementById('bandList'), anySolo = PARTS.some(p => p.solo);
   list.innerHTML = PARTS.map((p, i) => { const on = partOn(i), pal = L.tema === 'rock' ? PART_COL_ROCK : PART_COL, c = p.drums ? [232,69,30] : pal[i % pal.length];

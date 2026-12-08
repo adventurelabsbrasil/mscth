@@ -8,23 +8,31 @@
   html,body{margin:0;height:100%;background:#0b0b0d;color:#e9e9e4;font-family:ui-monospace,Menlo,monospace;overflow:hidden}
   canvas{display:block;width:100vw;height:100vh;cursor:grab}
   body.drop canvas{outline:3px dashed var(--accent);outline-offset:-12px}
-  #ui{position:fixed;left:16px;top:14px;right:16px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;font-size:13px;color:#b9b9b2;pointer-events:none}
+  #ui{position:fixed;left:16px;top:12px;right:16px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;font-size:13px;color:var(--ink2);pointer-events:none}
+  /* barra em 3 grupos: tocar (o foco) · música · aparência (linha de baixo, menor, com a dica) */
+  .grp{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}
+  .g-song{flex:1 1 0;min-width:340px}
+  .grp>button,.grp>select,.grp>label{white-space:nowrap;flex:0 0 auto}
+  .brk{flex-basis:100%;height:0}
+  .g-look button,.g-look select{font-size:12px;padding:4px 9px}
+  #play{font-weight:600;padding:6px 16px;border-color:var(--accent);color:#fff}
+  #play.on{background:color-mix(in srgb,var(--accent) 24%,#1a1a1e)}
   #ui > *{pointer-events:auto}
-  h1{font-size:17px;font-weight:500;color:#f1f1ea;margin:0 8px 0 0}
+  h1{font-size:15px;font-weight:500;color:#f1f1ea;margin:0 6px 0 0;white-space:nowrap}
   button,select{background:#1a1a1e;color:#f1f1ea;border:1px solid #3a3a40;border-radius:4px;padding:6px 11px;font:inherit;cursor:pointer}
   button.on{border-color:var(--accent);color:#fff}
   label{display:flex;gap:8px;align-items:center}
   input[type=range]{width:110px;accent-color:var(--ink3)}
   output{min-width:60px;color:#f1f1ea}
-  #fname{color:#f1f1ea;width:300px;flex:0 0 300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #fname{color:var(--ink);font-weight:500;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #fname:empty{display:none}
   /* textos que mudam a cada leitura (notas do microfone, cronômetro da gravação): largura fixa, a barra não pula */
   #micIn,#recBtn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;font-variant-numeric:tabular-nums}
   #micIn{width:27ch} #recBtn{width:26ch}
-  #panel{position:fixed;left:16px;top:108px;max-height:calc(100vh - 140px);overflow:auto;width:250px;background:#141418ee;border:1px solid #2e2e34;border-radius:8px;padding:14px;font-size:13px;color:#c9c9c2;display:none}
+  #panel{position:fixed;left:16px;top:var(--top,108px);max-height:calc(100vh - var(--top,108px) - 24px);overflow:auto;width:250px;background:#141418ee;border:1px solid #2e2e34;border-radius:8px;padding:14px;font-size:13px;color:#c9c9c2;display:none}
   #panel.open{display:block}
   #panel,#exp{z-index:20;box-shadow:0 8px 30px #000a}
-  #exp{position:fixed;left:16px;top:108px;width:260px;background:#141418ee;border:1px solid #2e2e34;border-radius:8px;padding:14px;font-size:13px;color:#c9c9c2;display:none;max-height:calc(100vh - 140px);overflow:auto}
+  #exp{position:fixed;left:16px;top:var(--top,108px);width:260px;background:#141418ee;border:1px solid #2e2e34;border-radius:8px;padding:14px;font-size:13px;color:#c9c9c2;display:none;max-height:calc(100vh - 140px);overflow:auto}
   #exp.open{display:block}
   #exp h2{font-size:12px;font-weight:500;color:#8a8a82;margin:12px 0 6px;text-transform:uppercase;letter-spacing:.06em}
   #exp h2:first-child{margin-top:0}
@@ -35,6 +43,18 @@
   .xnote{font-size:11.5px;color:#77776f;line-height:1.45;margin:10px 0 0}
   #panel h2{font-size:12px;font-weight:500;color:#8a8a82;margin:12px 0 6px;text-transform:uppercase;letter-spacing:.06em}
   #panel h2:first-child{margin-top:0}
+  .ptop{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+  .ptop select{flex:1 1 auto;min-width:96px;padding:5px 6px;font-size:12px}
+  .ptop .presets{gap:4px}
+  .ptop .presets button{flex:0 0 auto;padding:5px 8px;font-size:12px}
+  .ptabs{display:flex;gap:2px;border-bottom:1px solid var(--edge);margin:0 -14px 8px;padding:0 14px}
+  .ptabs button{background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;padding:6px 8px;color:var(--ink3);font-size:12px}
+  .ptabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
+  .ptabs button:hover{color:var(--ink2)}
+  #motionSlot label{justify-content:space-between}
+  #motionSlot input[type=range]{width:90px}
+  #motionSlot output{min-width:0;font-size:11.5px;color:var(--ink2);white-space:nowrap}
+  #song{max-width:280px;text-overflow:ellipsis}
   #panel label{padding:3px 0}
   #panel input[type=checkbox]{accent-color:var(--accent)}
   #panel select{width:100%;margin-top:2px}
@@ -50,7 +70,7 @@
   #hud .c{font-size:15px;color:#b9b9b2;margin-top:6px;letter-spacing:.08em}
   #hud .g{font-size:15px;color:var(--accent);margin-top:3px}
   #hud .k{font-size:12px;color:#77776f;margin-top:6px}
-  #hint{position:fixed;left:16px;top:96px;font-size:12px;color:#5f5f58}
+  #hint{flex:1 1 200px;min-width:0;font-size:11.5px;color:var(--ink4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .box{position:fixed;bottom:16px;background:#0e0e11ee;border:1px solid #2a2a30;border-radius:8px;padding:8px;font-size:12px;color:#8a8a82}
   .box canvas{display:block;border-radius:4px;background:#050506}
   .cap{display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px}
@@ -70,8 +90,8 @@
   #slot-bc{left:50%;bottom:16px;transform:translateX(-50%);flex-direction:row;align-items:flex-end}
   #slot-bl{left:16px;bottom:16px;flex-direction:row;align-items:flex-end}
   #slot-br{right:16px;bottom:16px;flex-direction:row-reverse;align-items:flex-end}
-  #slot-tl{left:16px;top:108px;flex-direction:column;align-items:flex-start}
-  #slot-tr{right:16px;top:108px;flex-direction:column;align-items:flex-end}
+  #slot-tl{left:16px;top:var(--top,108px);flex-direction:column;align-items:flex-start}
+  #slot-tr{right:16px;top:var(--top,108px);flex-direction:column;align-items:flex-end}
   #art{order:0} #roll{order:1} #drum{order:2} #fretBox{order:3} #tuner{order:9;display:none}
   #drumc{cursor:pointer;touch-action:none}
   /* quadro banda = mesa de som: um canal por instrumento — medidor que pisca quando ele toca, nome + instrumento, fader discreto, LEDs de mudo/solo */
@@ -110,9 +130,10 @@
     h1{font-size:14px;margin:0}
     input[type=range]{width:80px} output{min-width:0}
     #fname{flex:0 0 170px;width:170px}
-    #hint{display:none}
-    #panel,#exp{top:52px;left:8px;right:8px;width:auto;max-height:calc(100% - 70px)}
-    #slot-tl,#slot-tr{top:52px;right:8px}
+    #hint,.brk{display:none}
+    .grp{flex:0 0 auto}
+    #panel,#exp{left:8px;right:8px;width:auto}
+    #slot-tl,#slot-tr{right:8px}
     #slot-bc{left:8px;right:8px;bottom:8px;transform:none;justify-content:center}
     .box{padding:6px}
     #hud{top:50px;bottom:auto!important;right:10px}
@@ -122,29 +143,35 @@
 </style></head><body>
 <canvas id="cv"></canvas>
 <div id="ui">
-  <h1><a href="./" style="color:#8a8a82;text-decoration:none" title="voltar ao mscth">mscth ←</a> túnel do tempo</h1>
-  <button id="play">▶ tocar</button>
-  <label>giro <input id="giro" type="range" min="0" max="1" step="0.05" value="0.5"><output id="giroV"></output></label>
-  <label>memória <input id="mem" type="range" min="4" max="48" step="1" value="16"><output id="memV"></output></label>
-  <label>andamento <input id="bpm" type="range" min="40" max="240" step="1" value="84"><output id="bpmV"></output></label>
-  <button id="cam" class="on">câmera segue</button>
-  <button id="front">vista: lado</button>
-  <button id="snd" class="on">som ligado</button>
-  <button id="up">📂 subir MIDI</button><input id="file" type="file" accept=".mid,.midi,audio/midi" hidden>
-  <select id="song" title="música"><option value="live">🎹 tocar ao vivo</option><option value="bach">Prelúdio em Dó · Bach</option><option value="furelise">Für Elise · Beethoven</option><option value="jingle">Jingle Bells · Pierpont</option><option value="joyful">Joyful, Joyful, We Adore Thee · Beethoven</option><option value="demo">exemplo curto: C7M – Am – F – G7</option><option value="groove">🥁 groove de rock com bateria</option><option value="banda">🎸 banda de rock (instrumentos entrando aos poucos)</option><option value="kit">🥁 kit completo (contagem, aro, meia-lua, 2 ataques)</option><option value="file" hidden>seu MIDI</option><option value="take" hidden>sua gravação</option></select>
-  <button id="kbMode" hidden title="o teclado do computador toca piano ou bateria (Tab alterna)">🎹 teclado: piano</button>
-  <button id="midiIn" hidden title="usar um teclado MIDI ligado no computador">🎹 conectar teclado MIDI</button>
-  <button id="micIn" hidden title="ouvir um piano, violão ou voz pelo microfone e desenhar no túnel (aproximado)">🎤 microfone</button>
-  <button id="recBtn" hidden title="grava um trecho do que você toca (microfone, teclado ou MIDI) pra ouvir depois em piano">⏺ gravar trecho</button>
-  <button id="recPlay" hidden title="toca a gravação como MIDI, com som de piano">▶ ouvir no piano</button>
-  <button id="recMid" hidden title="baixa a gravação como arquivo .mid">⤓ .mid</button>
-  <button id="cmpBtn" hidden title="põe o áudio do violão e o MIDI lado a lado e mede o atraso">⇄ comparar</button>
-  <select id="temaTop" title="tema de cores"><option value="luz">tema: luz</option><option value="rock">tema: rock</option></select>
-  <select id="instr" title="timbre do som do app"><option value="synth">timbre: sintético</option><option value="piano">timbre: piano</option></select>
-  <span id="fname"></span>
-  <button id="gear">⚙ camadas</button>
-  <button id="expBtn">⤓ exportar</button>
-</div>
+  <div class="grp g-play">
+    <h1><a href="./" style="color:#8a8a82;text-decoration:none" title="voltar ao mscth">mscth ←</a> túnel do tempo</h1>
+    <button id="play">▶ tocar</button>
+    <label title="andamento">♩ <input id="bpm" type="range" min="40" max="240" step="1" value="84"><output id="bpmV"></output></label>
+  </div>
+  <div class="grp g-song">
+    <select id="song" title="música"><option value="live">🎹 tocar ao vivo</option><option value="bach">Prelúdio em Dó · Bach</option><option value="furelise">Für Elise · Beethoven</option><option value="jingle">Jingle Bells · Pierpont</option><option value="joyful">Joyful, Joyful, We Adore Thee · Beethoven</option><option value="demo">exemplo curto: C7M – Am – F – G7</option><option value="groove">🥁 groove de rock com bateria</option><option value="banda">🎸 banda de rock (instrumentos entrando aos poucos)</option><option value="kit">🥁 kit completo (contagem, aro, meia-lua, 2 ataques)</option><option value="file" hidden>seu MIDI</option><option value="take" hidden>sua gravação</option></select>
+    <button id="up">📂 subir MIDI</button><input id="file" type="file" accept=".mid,.midi,audio/midi" hidden>
+    <button id="kbMode" hidden title="o teclado do computador toca piano ou bateria (Tab alterna)">🎹 teclado: piano</button>
+    <button id="midiIn" hidden title="usar um teclado MIDI ligado no computador">🎹 conectar teclado MIDI</button>
+    <button id="micIn" hidden title="ouvir um piano, violão ou voz pelo microfone e desenhar no túnel (aproximado)">🎤 microfone</button>
+    <button id="recBtn" hidden title="grava um trecho do que você toca (microfone, teclado ou MIDI) pra ouvir depois em piano">⏺ gravar trecho</button>
+    <button id="recPlay" hidden title="toca a gravação como MIDI, com som de piano">▶ ouvir no piano</button>
+    <button id="recMid" hidden title="baixa a gravação como arquivo .mid">⤓ .mid</button>
+    <button id="cmpBtn" hidden title="põe o áudio do violão e o MIDI lado a lado e mede o atraso">⇄ comparar</button>
+    <span id="fname"></span>
+  </div>
+  <div class="brk"></div>
+  <div class="grp g-look">
+    <button id="front">vista: lado</button>
+    <button id="cam" class="on">câmera segue</button>
+    <button id="snd" class="on">som ligado</button>
+    <select id="temaTop" title="tema de cores"><option value="luz">tema: luz</option><option value="rock">tema: rock</option></select>
+    <select id="instr" title="timbre do som do app"><option value="synth">timbre: sintético</option><option value="piano">timbre: piano</option></select>
+    <button id="gear">⚙ camadas</button>
+    <button id="expBtn">⤓ exportar</button>
+  </div>
+  <div id="hint">arraste pra girar a câmera · ângulo = nota · raio = oitava · fio = duração · espessura e brilho = o som morrendo</div>
+  <div id="motionHold" hidden><label>giro <input id="giro" type="range" min="0" max="1" step="0.05" value="0.5"><output id="giroV"></output></label><label>memória <input id="mem" type="range" min="4" max="48" step="1" value="16"><output id="memV"></output></label></div></div>
 <div id="panel"></div>
 <div id="cmp">
   <div class="cmph"><b>comparar · violão × MIDI</b><button id="cmpX" title="fechar">✕</button></div>
@@ -185,7 +212,7 @@
 <div id="band" class="box" style="display:none"><div id="bandList"></div><div class="cap"><span title="cada trilha do MIDI com o seu instrumento · M cala · S ouve só ela">banda</span><span class="rtabs"><span id="bandSrc"></span><button id="bandAll" hidden title="volta a tocar todos">todos</button><select class="posSel" data-k="posBanda" title="onde fica este quadro"></select></span></div></div>
 <div id="tuner" class="box"><canvas id="tunc"></canvas><div class="cap"><span>afinador</span><span id="tunInfo">A4 = 440 Hz</span></div></div>
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
-<div id="hint">arraste pra girar a câmera · ângulo = nota · raio = oitava · fio = duração · espessura e brilho = o som morrendo</div>
+
 <script src="tunel/midi-parse.js"></script>
 <script src="tunel/bateria.js"></script>
 <script src="tunel/banda.js"></script>
@@ -407,26 +434,40 @@ function wirePos(){ document.querySelectorAll('.posSel').forEach(sel=>{
   sel.value=L[sel.dataset.k];
   sel.onchange=()=>{ L[sel.dataset.k]=sel.value; syncPosFlags(); saveL(); placeBoxes(); wirePos(); renderBand(); sel.blur(); }; }); }
 function buildPanel(){
-  const p=document.getElementById('panel'); let h='';
-  LAYERS.forEach(([title,items])=>{ h+=`<h2>${title}</h2>`; items.forEach(([k,lab])=>{ h+=`<label><input type="checkbox" data-k="${k}" ${L[k]?'checked':''}> ${lab}</label>`; }); });
-  h+=`<h2>forma do cone <button class="qbtn" id="coneQ" title="o que muda em cada forma">?</button></h2>
+  const p=document.getElementById('panel');
+  { const hold=document.getElementById('motionHold'); ['giro','mem'].forEach(id=>{ const lb=document.getElementById(id).closest('label'); if(lb.parentNode!==hold) hold.appendChild(lb); }); }   // giro/memória voltam pro guarda-volumes antes de refazer o painel
+  const ABA={fios:'des',acordes:'des',cena:'des','quadros 2D':'qua'}, tab={des:'',som:'',qua:''};
+  const box=(k,lab)=>`<label><input type="checkbox" data-k="${k}" ${L[k]?'checked':''}> ${lab}</label>`;
+  LAYERS.forEach(([title,items])=>{ const t=ABA[title]||'des'; const its=items.filter(([k])=>k!=='pedal'); tab[t]+=`<h2>${title}</h2>`+its.map(([k,lab])=>box(k,lab)).join(''); });
+  tab.des+=`<h2>movimento</h2><div id="motionSlot"></div>`;
+  tab.des+=`<h2>forma do cone <button class="qbtn" id="coneQ" title="o que muda em cada forma">?</button></h2>
       <select id="coneSel"><option value="ouvido">ouvido · igual a cada semitom</option><option value="kepler">Kepler · r ∝ f^−2/3</option><option value="ar">ar · comprimento de onda</option></select>
       <select id="escSel"><option value="piano">escala: piano inteiro (A0–C8)</option><option value="musica">escala: ajustar à música</option></select>
       <div class="cshort" id="coneShort"></div><div class="help" id="coneHelp" hidden></div>`;
-  h+=`<h2>constelação ✶ <button class="qbtn" id="constQ" title="de onde vem a posição de cada ponto">?</button></h2>
+  tab.des+=`<h2>constelação ✶ <button class="qbtn" id="constQ" title="de onde vem a posição de cada ponto">?</button></h2>
       <select id="constSel"><option value="teoria">posição: teoria · hélice de altura</option><option value="pca">posição: dados · PCA do cromagrama</option></select>
       <div class="help" id="constHelp" hidden></div>`;
-  h+=`<h2>som da bateria</h2><select id="somBatSel"><option value="rock">rock · soco no bumbo e na caixa, compressão e sala</option><option value="natural">natural · o kit como foi gravado</option></select>`;
-  h+=`<h2>bateria no túnel</h2><select id="ritmoSel"><option value="kit">lugar no kit, em volta da órbita (gira junto)</option><option value="eixo">anéis no eixo do tempo</option></select>
+  tab.des+=`<h2>bateria no túnel</h2><select id="ritmoSel"><option value="kit">lugar no kit, em volta da órbita (gira junto)</option><option value="eixo">anéis no eixo do tempo</option></select>
       <div class="cshort">no kit: ângulo = onde a peça fica na bateria · distância = frequência (grave por fora) · o bumbo segue no eixo, é o pulso</div>`;
-  h+=`<h2>tema</h2><select id="temaSel"><option value="luz">luz · cada nota uma cor</option><option value="rock">rock · prata e ouro</option></select>`;
-  h+=`<h2>cor do acorde</h2><select id="corAcorde">
+  tab.des+=`<h2>cor do acorde</h2><select id="corAcorde">
       <option value="fundamental">fundamental (menor puxa pra 3ª)</option><option value="mistura">mistura das notas</option><option value="branco">branco</option></select>`;
-  h+=`<h2>tom</h2><select id="keySel"><option value="auto">automático</option>`;
-  for(const md of ['maior','menor']) for(let t=0;t<12;t++) h+=`<option value="${t}:${md}">${SHARP[t]} ${md}</option>`;
-  h+=`</select><h2>predefinições</h2><div class="presets"><button id="pClean">limpo</button><button id="pFull">completo</button></div>`;
-  h+=`<h2>quadros dos instrumentos</h2>`+POS_BOXES.map(([k,lab])=>`<label class="posRow">${lab} <select class="posSel" data-k="${k}"></select></label>`).join('');
+  tab.des+=`<h2>tom</h2><select id="keySel"><option value="auto">automático</option>`;
+  for(const md of ['maior','menor']) for(let t=0;t<12;t++) tab.des+=`<option value="${t}:${md}">${SHARP[t]} ${md}</option>`;
+  tab.des+=`</select>`;
+  tab.som+=`<h2>bateria</h2><select id="somBatSel"><option value="rock">rock · soco no bumbo e na caixa, compressão e sala</option><option value="natural">natural · o kit como foi gravado</option></select>`;
+  tab.som+=`<h2>notas</h2>`+box('pedal','pedal (sustenta até o fim do compasso)');
+  tab.som+=`<div class="cshort">timbre na barra de cima · volume, mudo e solo de cada instrumento na mesa de som (quadro banda)</div>`;
+  tab.qua+=`<h2>quadros dos instrumentos</h2>`+POS_BOXES.map(([k,lab])=>`<label class="posRow">${lab} <select class="posSel" data-k="${k}"></select></label>`).join('');
+  const aba=L.aba||'des';
+  let h=`<div class="ptop"><select id="temaSel" title="tema de cores"><option value="luz">tema: luz</option><option value="rock">tema: rock</option></select>
+      <div class="presets"><button id="pClean" title="só o essencial">limpo</button><button id="pFull" title="tudo ligado">completo</button></div></div>
+    <div class="ptabs" role="tablist">`+[['des','desenho'],['som','som'],['qua','quadros']].map(([k,t])=>`<button role="tab" data-t="${k}" class="${aba===k?'on':''}" aria-selected="${aba===k}">${t}</button>`).join('')+`</div>`;
+  ['des','som','qua'].forEach(k=>{ h+=`<div class="pane" data-t="${k}" role="tabpanel"${aba===k?'':' hidden'}>${tab[k]}</div>`; });
   p.innerHTML=h;
+  { const slot=document.getElementById('motionSlot'); ['giro','mem'].forEach(id=>slot.appendChild(document.getElementById(id).closest('label'))); }
+  p.querySelectorAll('.ptabs button').forEach(b=>b.onclick=()=>{ L.aba=b.dataset.t; saveL();
+    p.querySelectorAll('.ptabs button').forEach(x=>{ const on=x===b; x.classList.toggle('on',on); x.setAttribute('aria-selected',on); });
+    p.querySelectorAll('.pane').forEach(x=>{ x.hidden=x.dataset.t!==L.aba; }); });
   p.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>{ L[c.dataset.k]=c.checked; saveL(); if(c.dataset.k==='pedal'){ applyPedal(); } });
   const cs=document.getElementById('coneSel'), es=document.getElementById('escSel'), cq=document.getElementById('coneQ');
   cs.value=L.cone; es.value=L.escala;
@@ -582,7 +623,7 @@ $('song').onchange=()=>{ const v=$('song').value; $('song').blur();   // tira o 
 // ================= quadros 2D =================
 // quadro dos acordes: cada acorde que soa vira um polígono (ângulo = nota, raio = oitava) numa tela que não apaga
 const artc=document.getElementById('artc'), actx=artc.getContext('2d'); let artStep='', artPrevNow=0;
-function artSize(){ const z=Math.round(Math.min(240,innerWidth*0.2,innerHeight*0.3)); artc.style.width=artc.style.height=z+'px'; if(artc.width!==z*2){ artc.width=artc.height=z*2; artClear(); } }
+function artSize(){ const z=Math.round(Math.min(240,innerWidth*0.16,innerHeight*0.3));   /* estreito o bastante pra não encostar no teclado em telas de ~1200 px */ artc.style.width=artc.style.height=z+'px'; if(artc.width!==z*2){ artc.width=artc.height=z*2; artClear(); } }
 function artClear(){ actx.globalCompositeOperation='source-over'; actx.fillStyle='#050506'; actx.fillRect(0,0,artc.width,artc.height); artStep=''; }
 window.artClear=artClear;
 document.getElementById('artClr').onclick=artClear;
@@ -1451,14 +1492,15 @@ cv.onpointermove=e=>{ if(!drag) return; st.yaw=drag[2]+(e.clientX-drag[0])*0.006
 cv.onpointerup=()=>{ drag=null; cv.style.cursor='grab'; };
 let W,H,DPR;
 function resize(){ DPR=Math.min(1.5,window.devicePixelRatio||1); W=innerWidth; H=innerHeight; cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
-addEventListener('resize',()=>{ resize(); placeBoxes(); }); resize();
+addEventListener('resize',()=>{ resize(); placeBoxes(); renderBand(); }); resize();
+{ const ui=document.getElementById('ui'), setTop=()=>document.documentElement.style.setProperty('--top',Math.round(ui.getBoundingClientRect().bottom+10)+'px'); new ResizeObserver(setTop).observe(ui); setTop(); }   // painéis e quadros de cima começam logo abaixo da barra, quantas linhas ela tiver
 
 // ================= desenho =================
 let hudLast='';
 // canto: cifra, composição, grau e tom
 function hudUpdate(live,cur,curC){
   const ci=cur&&cur.ci, lpc=[...new Set(live.map(n=>n[0]).concat(LIVE?Object.keys(HELD).map(Number):[]).map(m=>((m%12)+12)%12))].sort((a,b)=>a-b);
-  const key=(L.hud?1:0)+'|'+chordName(ci)+'|'+(ci?'':lpc.join())+'|'+L.comp+L.grau+L.corAcorde+KEY.tonic+KEY.mode;
+  const key=(L.hud?1:0)+'|'+chordName(ci)+'|'+(ci?'':lpc.join())+'|'+L.comp+L.grau+L.corAcorde+L.tema+KEY.tonic+KEY.mode;   // tema muda a cor da cifra
   if(key!==hudLast){ hudLast=key;
     $('hud').style.display=L.hud?'':'none';
     $('hN').textContent=chordName(ci); $('hN').style.color=L.corAcorde==='branco'?'#f1f1ea':rgba(mix(curC,[255,255,255],0.3),1);
