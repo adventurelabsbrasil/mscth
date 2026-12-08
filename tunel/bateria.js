@@ -388,7 +388,7 @@ function drawConstDrums(ctx, P, NOW, SC){
     const qc = P(0, (drumFreq(m, p) - 64.5) * 3.8, 0); let dx = q[0] - qc[0], dy = q[1] - qc[1]; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;   // "pra fora" = longe do eixo da hélice, na tela
     const at = (tb, yy, zz) => [q[0] + (zz + dx * tb * 3) * k * 0.5 * px, q[1] - (yy - dy * tb * 3) * k * 0.5 * px];   // sem eixo do tempo: o tempo vira distância pra fora, o leque escorre
     if(drawCymbalTrail(ctx, at, m, e.S, e.v, NOW, Math.max(0.3, f), c, SC, -dy, dx, 1)) return;
-    drawDrumSphere(ctx, q[0], q[1], R0 * 0.32 * (1 + 0.6 * hot) * k * px, c, Math.min(1, 0.35 + 0.3 * f + 0.4 * hot), hot, m === 40);
+    drawDrumBurst(ctx, q[0], q[1], R0 * 0.45 * k * px, c, age * 60 / st.bpm, e.v, m, p, e.S, Math.max(0.4, f), m === 40);
   });
 }
 
@@ -459,4 +459,51 @@ function drawDrumSphere(ctx, cx, cy, r, c, a, hot, rim){
   G.addColorStop(0, rgba(lit, a)); G.addColorStop(0.45, rgba(c, a)); G.addColorStop(1, rgba(dark, a * 0.9));
   ctx.fillStyle = G; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283); ctx.fill();
   if(rim){ ctx.strokeStyle = rgba([255, 255, 255], Math.min(1, a * (0.5 + hot))); ctx.lineWidth = Math.max(0.8, r * 0.12); ctx.stroke(); }   // rimshot: o aro acende
+}
+
+// ── tambor como bolha que estoura ─────────────────────────────────────────────────
+// no golpe a pele empurra o ar: uma bolha translúcida infla e estoura — a casca se parte em pedaços que voam pra fora
+// e somem, gotículas vão mais longe. Depois fica só um pontinho fantasma, pra o rastro do ritmo continuar legível.
+// in s pra inflar · life s do estouro · n pedaços da casca · drops gotículas · reach alcance (× raio)
+const BURST = {
+  kick:  {in:.05, life:.55, n:10, drops:14, reach:1.5},
+  floor: {in:.04, life:.45, n:9,  drops:14, reach:1.6},
+  floor2:{in:.045,life:.5,  n:9,  drops:14, reach:1.6},
+  tom1:  {in:.03, life:.35, n:8,  drops:12, reach:1.7},
+  tom2:  {in:.035,life:.38, n:8,  drops:12, reach:1.7},
+  snare: {in:.02, life:.3,  n:7,  drops:26, reach:2.1},   // esteira: muitas gotículas
+  clap:  {in:.015,life:.25, n:6,  drops:20, reach:1.9},
+  cow:   {in:.02, life:.3,  n:5,  drops:6,  reach:1.4},
+  sticks:{in:.01, life:.12, n:4,  drops:4,  reach:1.6},
+};
+const BURST_NOTE = {37:{in:.01, life:.15, n:4, drops:5, reach:1.5}};   // cross-stick: estalinho
+function drawDrumBurst(ctx, cx, cy, r, c, ageS, v, m, p, S, fade, rim){
+  const b = BURST_NOTE[m] || BURST[p] || BURST.tom1, seed = m * 7.13 + S * 31.7;
+  if(!(r > 0.3)) return;
+  const ghost = 0.22 * fade * (0.5 + 0.5 * v);   // depois do estouro: pontinho fantasma
+  if(ageS > b.in + b.life){ if(ghost > 0.02){ ctx.fillStyle = rgba(c, ghost); ctx.beginPath(); ctx.arc(cx, cy, Math.max(0.8, r * 0.14), 0, 6.283); ctx.fill(); } return; }
+  if(ageS < b.in){   // inflando: bolha de vidro
+    const k = ageS / b.in, R = r * (0.55 + 0.45 * k), a = 0.35 + 0.45 * v;
+    ctx.fillStyle = rgba(c, 0.16 * a); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = rgba(rim ? [255, 255, 255] : c, 0.8 * a); ctx.lineWidth = Math.max(0.7, R * 0.07); ctx.stroke();
+    ctx.strokeStyle = rgba([255, 255, 255], 0.55 * a); ctx.lineWidth = Math.max(0.6, R * 0.06);   // reflexo
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.7, -2.5, -1.7); ctx.stroke();
+    return;
+  }
+  const k = (ageS - b.in) / b.life, out = 1 - Math.pow(1 - k, 2.2), a = (1 - k) * (0.45 + 0.55 * v);   // estourando
+  if(k < 0.3){ const RR = r * (1.1 + 0.6 * k), G = ctx.createRadialGradient(cx, cy, 0, cx, cy, RR), al = (0.3 - k) / 0.3 * 0.45 * a;   // clarão do estouro: brilho suave, sem disco
+    G.addColorStop(0, rgba([255, 255, 255], al)); G.addColorStop(0.5, rgba(c, al * 0.35)); G.addColorStop(1, rgba(c, 0));
+    ctx.fillStyle = G; ctx.beginPath(); ctx.arc(cx, cy, RR, 0, 6.283); ctx.fill(); }
+  if(rim && k < 0.5){ ctx.strokeStyle = rgba([255, 255, 255], (0.5 - k) * 2 * a); ctx.lineWidth = Math.max(0.8, r * 0.1); ctx.beginPath(); ctx.arc(cx, cy, r * (1 + 0.8 * out), 0, 6.283); ctx.stroke(); }
+  ctx.strokeStyle = rgba(c, 0.85 * a); ctx.lineWidth = Math.max(0.6, r * 0.08 * (1 - 0.6 * k));   // casca em pedaços voando pra fora, encolhendo
+  for(let i = 0; i < b.n; i++){
+    const a0 = (i + cymH(seed + i * 1.9) * 0.6) / b.n * 6.283, span = (0.55 + 0.35 * cymH(seed + i * 2.7)) * 6.283 / b.n * (1 - 0.7 * k);
+    const R = r * (1 + (b.reach - 1) * out * (0.7 + 0.6 * cymH(seed + i * 3.3))), tw = (cymH(seed + i * 4.1) - 0.5) * 0.8 * out;
+    ctx.beginPath(); ctx.arc(cx, cy, R, a0 + tw, a0 + tw + span); ctx.stroke();
+  }
+  ctx.fillStyle = rgba(c.map(x => Math.min(255, x + 60)), 0.9 * a);   // gotículas
+  for(let i = 0; i < b.drops; i++){
+    const an = cymH(seed + i * 5.9) * 6.283, R = r * (1 + (b.reach * 1.3 - 1) * out * (0.4 + cymH(seed + i * 6.3)));
+    ctx.beginPath(); ctx.arc(cx + Math.cos(an) * R, cy + Math.sin(an) * R, Math.max(0.5, r * 0.06 * (1 - k) * (0.6 + cymH(seed + i * 7.1))), 0, 6.283); ctx.fill();
+  }
 }
