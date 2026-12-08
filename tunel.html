@@ -151,7 +151,7 @@
   <div class="grp g-song">
     <select id="song" title="música"><option value="live">🎹 tocar ao vivo</option><option value="bach">Prelúdio em Dó · Bach</option><option value="furelise">Für Elise · Beethoven</option><option value="jingle">Jingle Bells · Pierpont</option><option value="joyful">Joyful, Joyful, We Adore Thee · Beethoven</option><option value="demo">exemplo curto: C7M – Am – F – G7</option><option value="groove">🥁 groove de rock com bateria</option><option value="banda">🎸 banda de rock (instrumentos entrando aos poucos)</option><option value="kit">🥁 kit completo (contagem, aro, meia-lua, 2 ataques)</option><option value="file" hidden>seu MIDI</option><option value="take" hidden>sua gravação</option></select>
     <button id="up" title="arquivo MIDI (.mid) ou gravação (mp3, wav, m4a…) — a gravação abre o modo áudio">📂 subir MIDI ou áudio</button><input id="file" type="file" accept=".mid,.midi,audio/midi,audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
-    <button id="kbMode" hidden title="o teclado do computador toca piano ou bateria (Tab alterna)">🎹 teclado: piano</button>
+    <button id="kbMode" hidden title="o teclado do computador toca piano ou bateria (a tecla à esquerda do 1 alterna)">🎹 teclado: piano</button>
     <button id="midiIn" hidden title="usar um teclado MIDI ligado no computador">🎹 conectar teclado MIDI</button>
     <button id="micIn" hidden title="ouvir um piano, violão ou voz pelo microfone e desenhar no túnel (aproximado)">🎤 microfone</button>
     <button id="recBtn" hidden title="grava um trecho do que você toca (microfone, teclado ou MIDI) pra ouvir depois em piano">⏺ gravar trecho</button>
@@ -895,16 +895,16 @@ const KB_CODES=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','
   'KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma','Period','Slash'];
 const KB_STEPS=[0,2,4,5,7,9,11];
 const kbWhite=i=>{ const j=i+5; return 24+Math.floor(j/7)*12+KB_STEPS[j%7]; };   // índice 0 = A1 (5ª branca a partir de C1)
-const KEYNOTE={};
+const KEYNOTE={}; let kbSpacePedal=false;
 // troca piano ⇄ bateria: solta o que o piano estava segurando, pra nenhuma nota ficar presa
 function toggleKbMode(){ if(KBMODE==='piano'){ Object.keys(KEYNOTE).forEach(c=>{ liveOff(KEYNOTE[c]); delete KEYNOTE[c]; }); if(SUSTAIN) setSustain(false); }
   setKbMode(KBMODE==='piano'?'drum':'piano'); }
 $('kbMode').onclick=()=>{ toggleKbMode(); $('kbMode').blur(); };   // tecla → nota tocada (soltar acha a nota certa mesmo se a oitava mudou)
 addEventListener('keydown',e=>{
   if(!LIVE || e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-  if(e.code==='Tab'){ e.preventDefault(); if(!e.repeat) toggleKbMode(); return; }
+  if(e.code==='Backquote'){ e.preventDefault(); if(!e.repeat) toggleKbMode(); return; }   // tecla à esquerda do 1 (` no US, ' no ABNT2); Tab fica livre pra navegar
   if(KBMODE==='drum'){ const g=DRUM_KEYS[e.code]; if(g==null) return; e.preventDefault(); if(!e.repeat) drumHit(g,e.shiftKey?1:0.8); return; }   // Shift = mais forte
-  if(e.code==='Space'){ e.preventDefault(); if(!e.repeat) setSustain(true); return; }
+  if(e.code==='Space'){ e.preventDefault(); if(!e.repeat){ kbSpacePedal=true; setSustain(true); } return; }
   if(e.key==='ArrowUp'){ e.preventDefault(); kbOct=Math.min(2,kbOct+1); return; }
   if(e.key==='ArrowDown'){ e.preventDefault(); kbOct=Math.max(-2,kbOct-1); return; }
   const i=KB_CODES.indexOf(e.code); if(i<0||e.repeat||KEYNOTE[e.code]!=null) return;
@@ -916,9 +916,17 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{
   if(!LIVE) return;
   if(KBMODE==='drum' && KEYNOTE[e.code]==null) return;   // batida não tem soltura; nota de piano presa na troca ainda solta
-  if(e.code==='Space'){ setSustain(false); return; }
+  if(e.code==='Space'){ kbSpacePedal=false; setSustain(false); return; }
   if(KEYNOTE[e.code]!=null){ liveOff(KEYNOTE[e.code]); delete KEYNOTE[e.code]; }
 });
+// janela perdeu o foco: o keyup não chega, então solta as teclas e o pedal do teclado do computador
+// (o pedal de um teclado MIDI de verdade continua valendo: ele manda o próprio CC64)
+function kbReleaseComputerKeys(){
+  Object.keys(KEYNOTE).forEach(c=>{ liveOff(KEYNOTE[c]); delete KEYNOTE[c]; });
+  if(kbSpacePedal){ kbSpacePedal=false; setSustain(false); }
+}
+addEventListener('blur',kbReleaseComputerKeys);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) kbReleaseComputerKeys(); });
 // clique/toque no teclado do piano roll
 let rollDown=null;
 rollc.addEventListener('pointerdown',e=>{ if(!LIVE||!ROLLG) return; const r=rollc.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;

@@ -255,14 +255,14 @@ function grooveRock(){
   return d;
 }
 
-// ---------- teclado do computador: modo piano ou modo bateria (Tab alterna, só ao vivo) ----------
+// ---------- teclado do computador: modo piano ou modo bateria (a tecla à esquerda do 1 alterna, só ao vivo; Tab fica pra navegar) ----------
 // no modo bateria as teclas imitam o kit, com as duas mãos na fileira do meio; o piano não muda no modo dele.
 let KBMODE = 'piano';
 const DRUM_KEYS = {Space:36, KeyF:38, KeyJ:38, KeyV:37, KeyB:40, KeyD:42, KeyE:46, KeyA:90, KeyS:44, KeyG:48, KeyH:45, KeyK:43, KeyL:41,
   KeyQ:52, KeyR:49, KeyT:55, KeyY:57, KeyU:51, KeyI:53, KeyW:54, KeyC:56, KeyZ:31, KeyX:39};
 const DRUM_KEYCAP = {kick:'espaço', snare:'F J · V B', hh:'D E A S', tom1:'G', tom2:'H', floor:'K', floor2:'L', china:'Q', crash:'R', splash:'T', crash2:'Y', ride:'U · I', tamb:'W', cow:'C', sticks:'Z'};
-const PIANO_HINT = 'toque: 1 … / são as brancas (T = dó central) · Caps Lock ou Shift = pretas · ↑↓ oitava · espaço = pedal · Tab = bateria';
-const DRUM_HINT = 'bateria: espaço = bumbo · F J = caixa · V = no aro · B = rimshot · D E A S = chimbal fechado/aberto/meio/pé · G H K L = tons · R Y = ataques · T = splash · Q = china · U I = condução/cúpula · W = meia-lua · C = cowbell · Z = baquetas · X = palma · Tab = piano';
+const PIANO_HINT = 'toque: 1 … / são as brancas (T = dó central) · Caps Lock ou Shift = pretas · ↑↓ oitava · espaço = pedal · tecla à esquerda do 1 = bateria';
+const DRUM_HINT = 'bateria: espaço = bumbo · F J = caixa · V = no aro · B = rimshot · D E A S = chimbal fechado/aberto/meio/pé · G H K L = tons · R Y = ataques · T = splash · Q = china · U I = condução/cúpula · W = meia-lua · C = cowbell · Z = baquetas · X = palma · tecla à esquerda do 1 = piano';
 function setKbMode(mode){
   KBMODE = mode;
   const b = document.getElementById('kbMode'); if(b){ b.textContent = mode === 'drum' ? '🥁 teclado: bateria' : '🎹 teclado: piano'; b.classList.toggle('on', mode === 'drum'); }
