@@ -12,6 +12,7 @@ const GM_NAME = {0:'piano', 1:'piano brilhante', 2:'piano elétrico', 4:'piano e
 // distorção da guitarra (0 limpa → 1 saturada): é o que vai virar "raio" no desenho
 const GM_DRIVE = {24:0, 25:0, 26:.05, 27:.1, 28:.15, 29:.6, 30:1, 31:.25};
 const PART_COL = [[120,200,255],[255,170,80],[180,255,140],[255,120,200],[200,160,255],[255,230,120],[120,255,220],[255,140,120]];
+const PART_COL_ROCK = [[214,220,230],[236,196,100],[176,186,200],[226,172,70],[236,226,200],[205,145,62],[200,200,200],[240,214,150]];   // tema rock: metais
 
 let PARTS = [];          // [{id, name, prog, fam, drive, n, mute, solo, drums}]
 let DRUMS_SRC = [];      // batidas originais (a parte "bateria" calada esvazia DRUMS sem perder isso)
@@ -49,7 +50,7 @@ function renderBand(){
   const show = new Set(PARTS.map(p => p.gm)).size >= 2 && L.posBanda !== 'off';   // só com instrumentos diferentes (piano a duas mãos não vira banda)
   box.style.display = show ? '' : 'none'; if(!show) return;
   const list = document.getElementById('bandList'), anySolo = PARTS.some(p => p.solo);
-  list.innerHTML = PARTS.map((p, i) => { const on = partOn(i), c = p.drums ? [232,69,30] : PART_COL[i % PART_COL.length];
+  list.innerHTML = PARTS.map((p, i) => { const on = partOn(i), pal = L.tema === 'rock' ? PART_COL_ROCK : PART_COL, c = p.drums ? [232,69,30] : pal[i % pal.length];
     const tip = p.gm + (p.prog >= 0 ? ' · instrumento GM ' + (p.prog + 1) : '') + ' · ' + p.n + (p.drums ? ' batidas' : ' notas') + (p.fam === 'guitarra' ? ' · distorção ' + Math.round(p.drive * 100) + '%' : '');
     return `<div class="bandRow${on ? '' : ' off'}" title="${tip}"><span class="sw" style="background:rgb(${c})"></span><span class="bn">${p.name}</span>` +
       `<button class="bm${p.mute ? ' on' : ''}" data-i="${i}" data-a="mute" title="calar">M</button><button class="bs${p.solo ? ' on' : ''}" data-i="${i}" data-a="solo" title="ouvir só esta">S</button></div>`; }).join('');

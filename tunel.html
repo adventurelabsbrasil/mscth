@@ -181,6 +181,12 @@ function nmToRgb(nm){ let r=0,g=0,b=0;
   let k=1; if(nm<420) k=0.55+0.45*(nm-380)/40; else if(nm>650) k=0.5+0.5*(780-nm)/130;
   const c=x=>Math.round(255*Math.pow(Math.max(0,Math.min(1,x*k)),0.8)); return [c(r),c(g),c(b)]; }
 const COL=[]; for(let pc=0;pc<12;pc++) COL.push(nmToRgb(Math.max(380,Math.min(780,noteLightNm(pc)))));
+const COL_LUZ=COL.map(c=>c.slice());
+// tema rock: sem arco-íris — prata e ouro em tons diferentes, distribuídos pelo círculo de quintas (vizinhos na harmonia, tons vizinhos):
+// C G D A E B F# C# G# D# A# F = prata fria → platina → champanhe → ouro claro → ouro → ouro velho → bronze → ouro rosé → prata rosada → aço → prata escura → prata azulada
+const COL_ROCK=(()=>{ const byFifth=[[214,220,230],[226,228,226],[236,226,200],[240,214,150],[236,196,100],[226,172,70],[205,145,62],[215,165,110],[222,190,160],[200,200,200],[176,186,200],[196,206,220]];
+  const out=[]; for(let k=0;k<12;k++) out[(k*7)%12]=byFifth[k]; return out; })();
+function applyTheme(){ const src=L.tema==='rock'?COL_ROCK:COL_LUZ; for(let i=0;i<12;i++) COL[i]=src[i].slice(); if(window.artReady) artClear(); }
 const rgba=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
 const col=(m,a=1)=>rgba(COL[((m%12)+12)%12],a);
 const mix=(c1,c2,t)=>[c1[0]+(c2[0]-c1[0])*t, c1[1]+(c2[1]-c1[1])*t, c1[2]+(c2[2]-c1[2])*t];
@@ -356,7 +362,7 @@ const LAYERS=[
   ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
   ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação']]],
 ];
-const DEF={afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
+const DEF={tema:'luz',afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 const saveL=()=>{ try{ localStorage.setItem('tunel-camadas',JSON.stringify(L)); }catch(e){} };
@@ -389,6 +395,7 @@ function buildPanel(){
       <div class="help" id="constHelp" hidden></div>`;
   h+=`<h2>bateria no túnel</h2><select id="ritmoSel"><option value="kit">lugar no kit, em volta da órbita (gira junto)</option><option value="eixo">anéis no eixo do tempo</option></select>
       <div class="cshort">no kit: ângulo = onde a peça fica na bateria · distância = frequência (grave por fora) · o bumbo segue no eixo, é o pulso</div>`;
+  h+=`<h2>tema</h2><select id="temaSel"><option value="luz">luz · cada nota uma cor</option><option value="rock">rock · prata e ouro</option></select>`;
   h+=`<h2>cor do acorde</h2><select id="corAcorde">
       <option value="fundamental">fundamental (menor puxa pra 3ª)</option><option value="mistura">mistura das notas</option><option value="branco">branco</option></select>`;
   h+=`<h2>tom</h2><select id="keySel"><option value="auto">automático</option>`;
@@ -411,6 +418,7 @@ function buildPanel(){
   cst.onchange=()=>{ L.constPos=cst.value; saveL(); constText(); if(st.view!=='constelacao') setView('constelacao'); };
   cqq.onclick=()=>{ const hp=document.getElementById('constHelp'); hp.hidden=!hp.hidden; cqq.classList.toggle('on',!hp.hidden); };
   const ca=document.getElementById('corAcorde'); ca.value=L.corAcorde; ca.onchange=()=>{ L.corAcorde=ca.value; saveL(); };
+  const ts=document.getElementById('temaSel'); ts.value=L.tema||'luz'; ts.onchange=()=>{ L.tema=ts.value; saveL(); applyTheme(); renderBand(); ts.blur(); };
   const ks=document.getElementById('keySel'); ks.value=keyAuto?'auto':KEY.tonic+':'+KEY.mode;
   ks.onchange=()=>{ if(ks.value==='auto'){ keyAuto=true; KEY=detectKey(); } else { keyAuto=false; const [t,md]=ks.value.split(':'); KEY={tonic:+t,mode:md}; } };
   document.getElementById('pClean').onclick=()=>{ Object.assign(L,{fatias:false,nomes:true,comp:false,grau:false,cabeca:false,eixo:false,brilho:false,hud:true,poligono:true}); saveL(); buildPanel(); };
@@ -439,6 +447,8 @@ $('expBtn').onclick=()=>{ $('panel').classList.remove('open'); $('gear').classLi
 if(/pedal/.test(location.hash)){ L.pedal=true; }
 { const hc=(location.hash.match(/cone=(ouvido|kepler|ar)/)||[])[1]; if(hc) L.cone=hc; }
 { const hp=(location.hash.match(/pos=(teoria|pca)/)||[])[1]; if(hp) L.constPos=hp; }
+{ const ht=(location.hash.match(/tema=(luz|rock)/)||[])[1]; if(ht) L.tema=ht; }
+applyTheme();
 if(/panel/.test(location.hash)){ $('panel').classList.add('open'); $('gear').classList.add('on'); }
 
 // ================= áudio =================
