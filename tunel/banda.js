@@ -156,7 +156,7 @@ function instSample(part, m, when, durS, vel){
 // baixo = onda grossa e lenta (mais grave, ondula mais devagar), que vai assentando enquanto a nota soa.
 
 // espessura do fio por instrumento (multiplica a da nota)
-function partWidthK(part){ if(!part) return 1; if(part.fam === 'baixo') return 1.45; if(part.fam === 'guitarra') return part.drive >= 0.4 ? 0.45 : 0.7; return 1; }
+function partWidthK(part){ if(!part) return 1; if(part.fam === 'baixo') return 1.45; if(part.fam === 'guitarra') return part.drive >= 0.4 ? 0.8 : 0.7; return 1; }
 
 // baixo: desloca os pontos (já na tela) numa onda perpendicular ao fio
 function bassWave(w, HW){
@@ -238,6 +238,8 @@ function chordShock(ctx, lp, drv, live, NOW, SC, c, dash){
   const n = lp.length, px = SC / 0.7, tick = Math.floor(performance.now() / 50);
   const lastHit = Math.max(...live.map((x, i) => drv[i] > 0 ? x[1] : -1e9)), age = (NOW - lastHit) * 60 / st.bpm;   // ataque mais recente das guitarras (s)
   const boost = 1 + 1.4 * Math.exp(-age / 0.12);
+  if(age > 0.3){   // passou o golpe: volta o polígono calmo
+    ctx.setLineDash(dash); ctx.strokeStyle = rgba(c, 0.95); ctx.lineWidth = 1.8; ctx.beginPath(); lp.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]); return; }
   for(let i = 0; i < n; i++){ const j = (i + 1) % n; if(n === 2 && i === 1) break; const a = lp[i], b = lp[j];
     if(!isFinite(a[0] + b[0])) continue;
     if(drv[i] > 0 && drv[j] > 0) shockArc(ctx, a, b, Math.min(drv[i], drv[j]), i * 17.3 + tick * 0.731, px, c, boost);
@@ -249,4 +251,36 @@ function chordShock(ctx, lp, drv, live, NOW, SC, c, dash){
   lp.forEach((q, i) => { if(!(drv[i] > 0) || !isFinite(q[0])) return;   // faísca nas pontas
     for(let k = 0; k < 3; k++){ const an = cymH(i * 7.7 + k * 3.1 + tick * 0.53) * 6.283, r = (3 + 6 * cymH(i * 1.9 + k + tick * 0.29)) * px * boost;
       ctx.strokeStyle = rgba([255, 250, 230], 0.7); ctx.lineWidth = 0.7 * px; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0] + Math.cos(an) * r, q[1] + Math.sin(an) * r); ctx.stroke(); } });
+}
+
+// ── guitarra distorcida: raio é o agora, o rastro é áspero ───────────────────────────
+// o fio que fica pra trás é calmo e legível, com a borda serrilhada (mais distorção, mais áspera);
+// o raio só existe no presente: uma descarga curta no ataque (~0,25 s) e, nas notas longas, crepitando na ponta enquanto sustentam.
+function roughEdge(ctx, w, HW, NX, NY, A, drv, SC){
+  const N = w.pts.length; if(N < 2) return; const px = SC / 0.7, base = w.s * 31.7 + w.m * 7.13;
+  ctx.lineWidth = 0.6 * px; ctx.lineJoin = 'miter';
+  [-1, 1].forEach(side => { let prev = null;
+    for(let i = 0; i < N; i++){ const p = w.pts[i]; if(!isFinite(p[0])){ prev = null; continue; }
+      const sub = i < N - 1 ? 2 : 1;   // um ponto extra entre dois: dá o serrilhado fino
+      for(let k = 0; k < sub; k++){ const q = k ? w.pts[i + 1] : p; if(!q || !isFinite(q[0])) continue;
+        const x = k ? (p[0] + q[0]) / 2 : p[0], y = k ? (p[1] + q[1]) / 2 : p[1], h = HW[i] * (1 + 0.9 * drv * (cymH(base + side * 3.7 + i * 1.91 + k * 0.53) - 0.3));
+        const cur = [x + NX[i] * side * h, y + NY[i] * side * h];
+        if(prev && A[i] > 0.03){ ctx.strokeStyle = col(w.m, A[i] * 0.5); ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(cur[0], cur[1]); ctx.stroke(); }
+        prev = cur; } } });
+}
+function guitarNow(ctx, w, HW, NX, NY, A, drv, NOW, SC){
+  const N = w.pts.length; if(N < 2) return; const bps = st.bpm / 60, atkS = (NOW - w.s) / bps, px = SC / 0.7;
+  const slice = i0 => ({w:{...w, pts:w.pts.slice(i0), ts:w.ts.slice(i0)}, HW:HW.slice(i0), NX:NX.slice(i0), NY:NY.slice(i0), A:A.slice(i0)});
+  if(atkS < 0.25 && w.ts[0] <= w.s + 1e-6){   // ataque: descarga que estala e some
+    const k = 1 - atkS / 0.25, tick = Math.floor(performance.now() / 45), head = w.pts[N - 1]; if(!isFinite(head[0])) return;
+    drawBolt(ctx, w, HW, NX, NY, A.map(a => Math.min(1, a * (1 + k))), drv, NOW, SC);
+    const white = mix(COL[w.m % 12], [255, 255, 255], 0.7), nb = 3 + Math.round(4 * drv);
+    for(let b = 0; b < nb; b++){ const sd = w.s * 13.1 + b * 7.7 + tick * 0.41, an = cymH(sd) * 6.283, L = HW[N - 1] * (5 + 9 * drv) * (0.5 + cymH(sd + 1.3)) * (0.6 + 0.4 * k);
+      let x = head[0], y = head[1]; ctx.beginPath(); ctx.moveTo(x, y);
+      for(let j = 1; j <= 4; j++){ const a2 = an + (cymH(sd + j * 2.9) - 0.5) * 1.1; x += Math.cos(a2) * L / 4; y += Math.sin(a2) * L / 4; ctx.lineTo(x, y); }
+      ctx.strokeStyle = rgba(white, 0.9 * k); ctx.lineWidth = (0.6 + 0.8 * drv) * px * (0.5 + k); ctx.stroke(); }
+    return; }
+  if(w.live && w.d >= 1 && atkS >= 0.1){   // nota longa sustentando: crepita na ponta (o último meio tempo)
+    let i0 = N - 1; while(i0 > 0 && w.ts[i0 - 1] >= NOW - 0.5) i0--;
+    if(N - i0 >= 2){ const s = slice(i0); drawBolt(ctx, s.w, s.HW, s.NX, s.NY, s.A, drv * 0.8, NOW, SC); } }
 }

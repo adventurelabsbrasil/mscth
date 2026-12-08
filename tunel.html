@@ -1563,7 +1563,7 @@ function frame(ts){
     const a0=Math.max(s,from), end=Math.min(s+d,NOW); if(end<=a0) return;
     const n=Math.max(3,Math.min(120,Math.round((end-a0)*14))), pts=[], ts=[];
     for(let i=0;i<=n;i++){ const t=a0+(end-a0)*i/n; pts.push(pt(m,t)); ts.push(t); }
-    wires.push({m,s,role,v:v==null?0.8:v,pts,ts,live:s+d>NOW,depth:pts[n>>1][2],part:pi!=null?PARTS[pi]:null});
+    wires.push({m,s,d,role,v:v==null?0.8:v,pts,ts,live:s+d>NOW,depth:pts[n>>1][2],part:pi!=null?PARTS[pi]:null});
   });
   wires.sort((a,b)=>a.depth-b.depth);
   const baseW={melodia:4.2,baixo:4.6,acorde:3.2};
@@ -1598,7 +1598,7 @@ function frame(ts){
       if(ix===0 || !chunks[ix-1].ok){ if(glow) cap(k.c,3.2,k.al*0.16,true); cap(k.c,1,k.al,true); }
       if(ix===chunks.length-1 || !chunks[ix+1].ok){ if(glow) cap(k.e,3.2,k.al*0.16,false); cap(k.e,1,k.al,false); }
     });
-    if(drv>=0.3) drawBolt(ctx,w,HW,NX,NY,A,drv,NOW,SC);   // guitarra com distorção: raio por cima do fio
+    if(drv>=0.3){ roughEdge(ctx,w,HW,NX,NY,A,drv,SC); guitarNow(ctx,w,HW,NX,NY,A,drv,NOW,SC); }   // distorção: rastro áspero; raio só no ataque e na sustentação
     if(fam==='baixo') bassKickPulse(ctx,w,NOW,SC);
   });
 
