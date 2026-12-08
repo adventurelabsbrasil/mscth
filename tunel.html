@@ -228,7 +228,7 @@
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 
 <script src="tunel/midi-parse.js"></script>
-<script src="tunel/bateria.js?v=20261208b"></script>
+<script src="tunel/bateria.js?v=20261208d"></script>
 <script src="tunel/banda.js?v=20261208"></script>
 <!-- ?v= muda quando audio-analysis.js e audio.js mudam juntos: o cache do navegador não mistura versão nova com antiga -->
 <script src="tunel/audio-analysis.js?v=20261208"></script>
@@ -433,7 +433,7 @@ const LAYERS=[
   ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
   ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação']]],
 ];
-const DEF={tema:'luz',somBateria:'rock',afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
+const DEF={tema:'luz',somBateria:'rock',kitBateria:'estudio',afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 const saveL=()=>{ try{ localStorage.setItem('tunel-camadas',JSON.stringify(L)); }catch(e){} };
@@ -480,7 +480,7 @@ function buildPanel(){
   tab.des+=`<h2>tom</h2><select id="keySel"><option value="auto">automático</option>`;
   for(const md of ['maior','menor']) for(let t=0;t<12;t++) tab.des+=`<option value="${t}:${md}">${SHARP[t]} ${md}</option>`;
   tab.des+=`</select>`;
-  tab.som+=`<h2>bateria</h2><select id="somBatSel"><option value="rock">rock · soco no bumbo e na caixa, compressão e sala</option><option value="natural">natural · o kit como foi gravado</option></select>`;
+  tab.som+=`<h2>bateria</h2><select id="kitSel" title="qual bateria gravada toca"><option value="estudio">kit: estúdio · SM Drums (bumbo fundo, caixa estalada)</option><option value="jazz">kit: jazz · Virtuosity Drums (redondo, abafado)</option></select><select id="somBatSel"><option value="rock">rock · soco no bumbo e na caixa, compressão e sala</option><option value="natural">natural · o kit como foi gravado</option></select>`;
   tab.som+=`<h2>notas</h2>`+box('pedal','pedal (sustenta até o fim do compasso)');
   tab.som+=`<div class="cshort">timbre na barra de cima · volume, mudo e solo de cada instrumento na mesa de som (quadro banda)</div>`;
   tab.qua+=`<h2>quadros dos instrumentos</h2>`+POS_BOXES.map(([k,lab])=>`<label class="posRow">${lab} <select class="posSel" data-k="${k}"></select></label>`).join('');
@@ -504,6 +504,7 @@ function buildPanel(){
   es.onchange=()=>{ L.escala=es.value; saveL(); coneText(); if(window.artReady) artClear(); };
   { const iv=document.getElementById('invSel'); iv.value=L.inverter?'1':'0'; iv.onchange=()=>{ L.inverter=iv.value==='1'; saveL(); coneText(); if(window.artReady) artClear(); iv.blur(); }; }
   cq.onclick=()=>{ const hp=document.getElementById('coneHelp'); hp.hidden=!hp.hidden; cq.classList.toggle('on',!hp.hidden); };
+  { const ks=document.getElementById('kitSel'); ks.value=drumKitId(); ks.onchange=()=>{ setDrumKit(ks.value); saveL(); ks.blur(); }; }
   { const sb=document.getElementById('somBatSel'); sb.value=L.somBateria||'rock'; sb.onchange=()=>{ L.somBateria=sb.value; saveL(); applyDrumTone(); sb.blur(); }; }
   { const rs=document.getElementById('ritmoSel'); rs.value=L.ritmoPos||'kit'; rs.onchange=()=>{ L.ritmoPos=rs.value; saveL(); }; }
   const cst=document.getElementById('constSel'), cqq=document.getElementById('constQ'); cst.value=L.constPos;

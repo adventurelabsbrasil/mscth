@@ -76,19 +76,19 @@ function drumBus(){ if(!DRUM_BUS){ DRUM_BUS = ac.createGain(); DRUM_BUS.gain.val
   return DRUM_BUS; }
 function applyDrumTone(){ if(!DRUM_FX.par) return; const rock = drumRock();
   DRUM_FX.par.gain.value = rock ? 1.6 : 0; DRUM_FX.roomG.gain.value = rock ? 0.22 : 0; DRUM_FX.dry.gain.value = 1;
-  Object.keys(PIECE_BUS).forEach(k => PIECE_BUS[k].set(rock)); }
+  Object.keys(PIECE_BUS).forEach(k => PIECE_BUS[k].set(rock && drumKitId() === 'jazz')); }
 // EQ por peça (só bumbo e caixa; o resto vai direto)
 const PIECE_BUS = {};
 function pieceBus(piece){
   if(piece !== 'kick' && piece !== 'snare' && piece !== 'rim') return drumBus();
   const key = piece === 'rim' ? 'snare' : piece; if(PIECE_BUS[key]) return PIECE_BUS[key].in;
-  const f = key === 'kick' ? [['lowshelf', 100, 0, 6], ['peaking', 480, 1.4, -3], ['peaking', 4000, 1.4, 6]]   // grave (este bumbo é de jazz, afinado alto) + tira o "papelão" + clique
+  const f = key === 'kick' ? [['peaking', 86, 1.6, -4], ['peaking', 480, 1.4, -3], ['peaking', 4000, 1.4, 3]]   // segura o "bum" de jazz (86 Hz) + tira o "papelão"; o grave de rock vem da camada (kickLayer)
                            : [['peaking', 210, 1.1, 4], ['peaking', 900, 1.2, -2], ['highshelf', 5200, 0, 4]];   // corpo + estalo
   const nodes = f.map(([type, fr, q]) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = fr; if(q) b.Q.value = q; return b; });
   const out = ac.createGain(), boost = key === 'kick' ? 1.35 : 1.1;   // no rock o bumbo vem pra frente
   nodes.reduce((a, b) => (a.connect(b), b)); nodes[nodes.length - 1].connect(out); out.connect(drumBus());
   PIECE_BUS[key] = {in: nodes[0], set: rock => { nodes.forEach((b, i) => { b.gain.value = rock ? f[i][3] : 0; }); out.gain.value = rock ? boost : 1; }};
-  PIECE_BUS[key].set(drumRock()); return nodes[0];
+  PIECE_BUS[key].set(drumRock() && drumKitId() === 'jazz'); return nodes[0];
 }
 function noiseBuf(){
   if(NOISE_BUF) return NOISE_BUF;
@@ -107,14 +107,40 @@ function dNoise(t, type, freq, q, dec, peak){
   s.buffer = noiseBuf(); f.type = type; f.frequency.value = freq; f.Q.value = q;
   dEnv(g, t, peak, dec); s.connect(f); f.connect(g); g.connect(drumBus()); s.start(t, Math.random() * 1.5); s.stop(t + dec + 0.05);
 }
+// bumbo de rock em camadas: a gravação é um bumbo de jazz (fundamental ~85 Hz, quase nada abaixo de 80 Hz e sem clique —
+// medido nas 3 camadas). Equalizar não cria o que não está gravado, então no som "rock" somamos o que falta, como se faz em estúdio:
+// um soco grave (senoide que cai de 120 pra 52 Hz em ~45 ms, constante de queda 60 ms) e o clique da baqueta (ruído em 3,5 kHz, ~12 ms).
+function kickLayer(t, v){
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
+  o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.045);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * v, t + 0.004); g.gain.setTargetAtTime(0, t + 0.004, 0.06);
+  o.connect(g); g.connect(drumBus()); o.start(t); o.stop(t + 0.45);
+  dNoise(t, 'bandpass', 3500, 0.9, 0.012, 0.5 * v);
+  // calibrado simulando a soma: fundamental 84 → 52 Hz, energia abaixo de 80 Hz 3% → 55% (sobra 44% de corpo em 80–250 Hz), clique +7 dB
+}
 // ---------- amostras gravadas: Virtuosity Drums (Versilian Studios · Karoryfer Samples, CC0) ----------
 // microfone "mid", 2 a 3 camadas de força por peça, 2 gravações alternadas nas peças mais batidas; tom 2 = tom 1 reafinado.
 const SAMPLE_DIR = 'tunel/bateria/';
-const SAMPLE_SET = {kick:[['kick_1a','kick_1b'],['kick_2a','kick_2b'],['kick_3a','kick_3b']], snare:[['snare_1a','snare_1b'],['snare_2a','snare_2b'],['snare_3a','snare_3b']],
+const SAMPLE_SET_JAZZ = {kick:[['kick_1a','kick_1b'],['kick_2a','kick_2b'],['kick_3a','kick_3b']], snare:[['snare_1a','snare_1b'],['snare_2a','snare_2b'],['snare_3a','snare_3b']],
   stick:[['stick_0a'],['stick_1a']], hhc:[['hhc_1a','hhc_1b'],['hhc_2a','hhc_2b'],['hhc_3a','hhc_3b']], hho:[['hho_1a'],['hho_2a']], hhp:[['hhp_1a']],
   tom1:[['tom1_1a'],['tom1_2a']], floor:[['floor_1a'],['floor_2a']], crash:[['crash_1a'],['crash_2a']], ride:[['ride_1a'],['ride_2a']],
   rim:[['rim_1a'],['rim_2a'],['rim_3a']], hhh:[['hhh_1a','hhh_1b'],['hhh_2a']], bell:[['bell_1a'],['bell_2a']], crash2:[['crash2_1a'],['crash2_2a']],
   china:[['china_1a'],['china_2a']], tamb:[['tamb_1a','tamb_1b','tamb_1c']], cow:[['cow_1a'],['cow_2a']]};
+// kit "estúdio": SM Drums (Scott McLean, Tod Stillwell, Suleiman Ali; domínio público), em tunel/bateria/estudio/.
+// escolhido medindo o "Classic Drumset" do virtualdrumming como referência: bumbo fundo (83% abaixo de 80 Hz), caixa e chimbal
+// brilhantes (centro em 3,3 e 11,4 kHz) — o kit jazz fica em 3%, 0,9 e 4,2 kHz. meia-lua e cowbell vêm do kit jazz (o SM não tem).
+const SAMPLE_SET_ESTUDIO = {kick:[['kick_1a','kick_1b'],['kick_2a','kick_2b'],['kick_3a','kick_3b']], snare:[['snare_1a','snare_1b'],['snare_2a','snare_2b'],['snare_3a','snare_3b']],
+  stick:[['stick_1a'],['stick_2a']], hhc:[['hhc_1a','hhc_1b'],['hhc_2a','hhc_2b'],['hhc_3a','hhc_3b']], hho:[['hho_1a'],['hho_2a']], hhp:[['hhp_1a']],
+  tom1:[['tom1_1a'],['tom1_2a']], floor:[['floor_1a'],['floor_2a']], crash:[['crash_1a'],['crash_2a']], ride:[['ride_1a'],['ride_2a']],
+  rim:[['rim_1a'],['rim_2a'],['rim_3a']], hhh:[['hhh_1a'],['hhh_2a']], bell:[['bell_1a'],['bell_2a']], crash2:[['crash2_1a'],['crash2_2a']],
+  china:[['china_1a'],['china_2a']], tamb:[['../tamb_1a','../tamb_1b','../tamb_1c']], cow:[['../cow_1a'],['../cow_2a']]};
+const DRUM_KITS = {estudio:{dir:SAMPLE_DIR + 'estudio/', set:SAMPLE_SET_ESTUDIO, credit:'SM Drums, de Scott McLean, Tod Stillwell e Suleiman Ali, domínio público · meia-lua e cowbell: Virtuosity Drums (CC0)'},
+  jazz:{dir:SAMPLE_DIR, set:SAMPLE_SET_JAZZ, credit:'Virtuosity Drums, de Versilian Studios e Karoryfer Samples, domínio público (CC0)'}};
+function drumKitId(){ return (typeof L !== 'undefined' && DRUM_KITS[L.kitBateria]) ? L.kitBateria : 'estudio'; }
+let SAMPLE_SET = DRUM_KITS[drumKitId()].set;
+// trocar de kit: esquece as amostras do outro e carrega as novas (o ▶ seguinte já usa)
+function setDrumKit(id){ if(!DRUM_KITS[id]) return; L.kitBateria = id; SAMPLE_SET = DRUM_KITS[id].set;
+  Object.assign(SMP, {raw:{}, buf:{}, state:'idle', rr:{}, last:{}}); HH_OPEN = null; applyDrumTone(); ensureDrumSamples(); }
 // [amostra, velocidade de leitura]: os 6 tons do GM saem de 2 tons gravados, afinados; o splash é o ataque mais agudo;
 // o china é o "sizzle" (prato com rebites) um pouco mais grave — não é um china de verdade
 const GM_SAMPLE = {35:['kick',1],36:['kick',1],37:['stick',1],38:['snare',1],40:['rim',1],42:['hhc',1],44:['hhp',1],46:['hho',1],90:['hhh',1],
@@ -125,9 +151,10 @@ let HH_OPEN = null;   // chimbal aberto que ainda soa: o fechado ou o pedal cort
 function ensureDrumSamples(){
   if(SMP.state === 'idle'){
     SMP.state = 'loading'; drumSrcLabel();
+    const kit = drumKitId(), dir = DRUM_KITS[kit].dir; SMP.kit = kit; SAMPLE_SET = DRUM_KITS[kit].set;   // as preferências (L) chegam depois deste arquivo
     const names = [].concat(...Object.values(SAMPLE_SET).map(l => [].concat(...l)));
-    Promise.all(names.map(n => fetch(SAMPLE_DIR + n + '.mp3').then(r => { if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => { SMP.raw[n] = b; })))
-      .then(() => { SMP.state = 'fetched'; decodeDrumSamples(); }).catch(() => { SMP.state = 'fail'; drumSrcLabel(); });
+    Promise.all(names.map(n => fetch(dir + n + '.mp3').then(r => { if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => { SMP.raw[n] = b; })))
+      .then(() => { if(SMP.kit !== drumKitId()) return; SMP.state = 'fetched'; decodeDrumSamples(); }).catch(() => { if(SMP.kit === drumKitId()){ SMP.state = 'fail'; drumSrcLabel(); } });   // trocou de kit no meio: ignora
   } else if(SMP.state === 'fetched') decodeDrumSamples();
 }
 function decodeDrumSamples(){
@@ -137,7 +164,7 @@ function decodeDrumSamples(){
 }
 function drumSrcLabel(){ const el = document.getElementById('drumSrc'); if(!el) return;
   el.textContent = SMP.state === 'ok' ? 'som gravado' : SMP.state === 'fail' ? 'som sintetizado' : SMP.state === 'fetched' ? '' : 'carregando…';   // baixado e esperando o ▶: sem aviso
-  el.title = SMP.state === 'ok' ? 'Virtuosity Drums, de Versilian Studios e Karoryfer Samples, domínio público (CC0)' : ''; }
+  el.title = SMP.state === 'ok' ? DRUM_KITS[drumKitId()].credit : ''; }
 function drumSample(m, when, vel){
   const map = GM_SAMPLE[m]; if(!map || SMP.state !== 'ok') return false;
   const [piece, rate] = map, layers = SAMPLE_SET[piece], v = vel == null ? 0.8 : vel;
@@ -148,6 +175,7 @@ function drumSample(m, when, vel){
   const pos = (v * layers.length) % 1;   // dentro da camada, a força ainda mexe um pouco no volume
   g.gain.value = 0.62 * (0.75 + 0.25 * (li === layers.length - 1 ? v : pos));
   src.connect(g); g.connect(pieceBus(piece)); src.start(when);
+  if(piece === 'kick' && drumRock() && drumKitId() === 'jazz') kickLayer(when, 0.55 + 0.45 * v);   // só o kit jazz precisa do soco extra
   if(piece === 'hhc' || piece === 'hhp'){ if(HH_OPEN){ HH_OPEN.gain.cancelScheduledValues(when); HH_OPEN.gain.setTargetAtTime(0, when, 0.03); HH_OPEN = null; } }
   if(piece === 'hho' || piece === 'hhh') HH_OPEN = g;
   return true;
