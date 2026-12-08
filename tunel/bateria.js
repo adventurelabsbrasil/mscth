@@ -60,7 +60,9 @@ let DRUM_BUS = null, NOISE_BUF = null;
 // o soco das baterias de rock) e uma sala curta. "natural": só o kit como foi gravado (um kit de jazz, microfone de ambiente).
 const DRUM_FX = {};
 function drumRock(){ return (typeof L === 'undefined' || L.somBateria !== 'natural'); }
-function drumBus(){ if(!DRUM_BUS){ DRUM_BUS = ac.createGain(); DRUM_BUS.gain.value = 2.2;
+// nível da bateria na banda (volume do canal 10 no arquivo × o controle do quadro banda)
+function setDrumLevel(){ if(DRUM_BUS) DRUM_BUS.gain.value = 2.2 * (typeof drumLevel === 'function' ? drumLevel() : 1); }
+function drumBus(){ if(!DRUM_BUS){ DRUM_BUS = ac.createGain(); DRUM_BUS.gain.value = 2.2 * (typeof drumLevel === 'function' ? drumLevel() : 1);
   const lim = ac.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 3; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
   const dry = ac.createGain(), par = ac.createGain(), comp = ac.createDynamicsCompressor(), room = ac.createConvolver(), roomG = ac.createGain();
   comp.threshold.value = -34; comp.knee.value = 4; comp.ratio.value = 10; comp.attack.value = 0.003; comp.release.value = 0.1;

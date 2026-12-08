@@ -27,15 +27,24 @@ function buildParts(r){
       const nm = r.names && r.names[n.tr], gn = gmName(n.prog || 0);
       parts.push({id:k, name: nm && (nm.match(/[a-z0-9]/gi) || []).length >= 2 && !/^(control track|track ?\d*|untitled)$/i.test(nm) ? nm : gn, gm: gn, prog: n.prog || 0, fam: gmFam(n.prog || 0),
         drive: GM_DRIVE[n.prog] != null ? GM_DRIVE[n.prog] : 0, n: 0, mute: false, solo: false}); }
-    parts[idx[k]].n++; });
-  if(r.drums && r.drums.length) parts.push({id:'drums', name:'bateria', gm:'bateria', prog:-1, fam:'bateria', drive:0, n:r.drums.length, mute:false, solo:false, drums:true});
-  PARTS = parts; DRUMS_SRC = (r.drums || []).slice();
+    parts[idx[k]].n++; (parts[idx[k]].cvs = parts[idx[k]].cvs || []).push(n.cv == null ? 100 / 127 : n.cv); });
+  // volume de cada parte: o do canal no arquivo (mediana; curva GM ≈ quadrado, 100 = 1) e quantas notas ela toca junto (acorde de 3 não soa 3× mais alto)
+  const cvG = a => { const b = a.slice().sort((x, y) => x - y), m = b[b.length >> 1]; return Math.min(1.6, Math.pow(m / (100 / 127), 2)); };
+  parts.forEach((p, i) => { p.cv = cvG(p.cvs); delete p.cvs; p.vol = 1;
+    const ev = []; r.notes.forEach(n => { if(idx[key(n)] === i){ ev.push([n.s, 1]); ev.push([n.s + n.d, -1]); } }); ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let cur = 0, peak = 1; ev.forEach(e => { cur += e[1]; if(cur > peak) peak = cur; }); p.poly = Math.min(1, 2.2 / Math.sqrt(peak * 1.2)); });
+  if(r.drums && r.drums.length) parts.push({id:'drums', name:'bateria', gm:'bateria', prog:-1, fam:'bateria', drive:0, n:r.drums.length, mute:false, solo:false, drums:true,
+    cv: cvG(r.drums.map(d => d.cv == null ? 100 / 127 : d.cv)), vol:1, poly:1});
+  PARTS = parts; DRUMS_SRC = (r.drums || []).slice(); if(typeof setDrumLevel === 'function') setDrumLevel();
   parts.forEach(p => ensureInst(instTag(p)));   // já começa a baixar o som gravado de cada instrumento
   return n => idx[key(n)];
 }
-function clearParts(){ PARTS = []; DRUMS_SRC = []; renderBand(); }
+function clearParts(){ PARTS = []; DRUMS_SRC = []; if(typeof setDrumLevel === 'function') setDrumLevel(); renderBand(); }
 // a parte toca? (solo ganha de mudo: se alguém está em solo, só os solos tocam)
 function partOn(i){ if(i == null || !PARTS[i]) return true; const anySolo = PARTS.some(p => p.solo); return anySolo ? PARTS[i].solo : !PARTS[i].mute; }
+// quanto a parte soa: volume do arquivo × o seu controle × polifonia própria
+function partGain(part){ return part ? (part.cv == null ? 1 : part.cv) * (part.vol == null ? 1 : part.vol) * (part.poly == null ? 1 : part.poly) : 1; }
+function drumLevel(){ const p = PARTS.find(x => x.drums); return p ? (p.cv == null ? 1 : p.cv) * (p.vol == null ? 1 : p.vol) : 1; }
 function partOf(n){ return n && n[5] != null ? PARTS[n[5]] : null; }
 
 function applyParts(){   // depois de mudar mudo/solo: refiltra notas e bateria
@@ -53,8 +62,11 @@ function renderBand(){
   list.innerHTML = PARTS.map((p, i) => { const on = partOn(i), pal = L.tema === 'rock' ? PART_COL_ROCK : PART_COL, c = p.drums ? [232,69,30] : pal[i % pal.length];
     const tip = p.gm + (p.prog >= 0 ? ' · instrumento GM ' + (p.prog + 1) : '') + ' · ' + p.n + (p.drums ? ' batidas' : ' notas') + (p.fam === 'guitarra' ? ' · distorção ' + Math.round(p.drive * 100) + '%' : '');
     return `<div class="bandRow${on ? '' : ' off'}" title="${tip}"><span class="sw" style="background:rgb(${c})"></span><span class="bn">${p.name}</span>` +
+      `<input type="range" class="bv" min="0" max="150" step="5" value="${Math.round((p.vol == null ? 1 : p.vol) * 100)}" data-i="${i}" title="volume deste instrumento (${Math.round((p.vol == null ? 1 : p.vol) * 100)}%)">` +
       `<button class="bm${p.mute ? ' on' : ''}" data-i="${i}" data-a="mute" title="calar">M</button><button class="bs${p.solo ? ' on' : ''}" data-i="${i}" data-a="solo" title="ouvir só esta">S</button></div>`; }).join('');
   list.querySelectorAll('button').forEach(b => b.onclick = () => { const p = PARTS[+b.dataset.i]; p[b.dataset.a] = !p[b.dataset.a]; applyParts(); });
+  list.querySelectorAll('input.bv').forEach(r => { r.oninput = () => { const p = PARTS[+r.dataset.i]; p.vol = +r.value / 100; r.title = 'volume deste instrumento (' + r.value + '%)'; if(p.drums && typeof setDrumLevel === 'function') setDrumLevel(); };
+    r.onchange = () => r.blur(); });
   document.getElementById('bandAll').hidden = !(anySolo || PARTS.some(p => p.mute)); bandSrcLabel();
 }
 function bindBand(){ const a = document.getElementById('bandAll'); if(a) a.onclick = () => { PARTS.forEach(p => { p.mute = false; p.solo = false; }); applyParts(); }; }
@@ -71,7 +83,7 @@ function driveBus(){   // guitarra distorcida: ganho → saturação → corta o
 // devolve true se tocou com o timbre da família; false = deixa o timbre padrão
 function partVoice(part, m, when, durS, vel){
   if(!part || part.drums) return false;
-  const f = 440 * Math.pow(2, (m - 69) / 12), v = 0.3 + 0.9 * (vel == null ? 0.8 : vel), end = when + durS;
+  const f = 440 * Math.pow(2, (m - 69) / 12), v = (0.3 + 0.9 * (vel == null ? 0.8 : vel)) * partGain(part) / Math.max(0.05, polyGain), end = when + durS;
   const env = (g, peak, sus, rel) => { g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(peak, when + 0.006); g.gain.setTargetAtTime(peak * sus, when + 0.01, 0.25); g.gain.setTargetAtTime(0, end, rel); };
   if(part.fam === 'guitarra' && part.drive >= 0.4){   // distorcida: duas serras desafinadas na saturação
     const g = ac.createGain(); env(g, 0.18 * v * polyGain, 0.6, 0.06);
@@ -118,7 +130,8 @@ function bandDemo(){
 // uma nota a cada 3 semitons; as do meio saem da vizinha afinada. Só carrega o instrumento que a música usa.
 // tag: [arquivo, nota mais grave, mais aguda, ganho (os trechos vêm baixos: pico −14 a −18 dB)]
 const INST_DIR = 'tunel/banda/';
-const INST_SET = {gclean:[40, 88, 3.2], gdrive:[40, 88, 3.4], gdist:[40, 88, 3.4], bpick:[28, 67, 4.6], bfinger:[28, 67, 4.6]};
+// ganhos calibrados medindo a saída: acorde de 3 notas da guitarra distorcida ≈ bumbo; nota do baixo ≈ 2/3 do bumbo; limpa um pouco abaixo
+const INST_SET = {gclean:[40, 88, 3.8], gdrive:[40, 88, 4.8], gdist:[40, 88, 4.8], bpick:[28, 67, 6.9], bfinger:[28, 67, 6.9]};
 const PROG_INST = {26:'gclean', 27:'gclean', 28:'gclean', 29:'gdrive', 30:'gdist', 31:'gdist', 32:'bfinger', 33:'bfinger', 34:'bpick', 35:'bfinger', 36:'bfinger', 37:'bfinger'};
 const INST = {};   // tag → {state: loading | fetched | decoding | ok | fail, raw:{}, buf:{}}
 function instTag(part){ return part && PROG_INST[part.prog]; }
@@ -146,7 +159,7 @@ function instSample(part, m, when, durS, vel){
   const [lo, hi, gain] = INST_SET[tag], base = Math.max(lo, Math.min(hi, lo + Math.round((m - lo) / 3) * 3)), buf = s.buf[base]; if(!buf) return false;
   const src = ac.createBufferSource(), g = ac.createGain(), v = vel == null ? 0.8 : vel, end = when + Math.max(0.08, durS);
   src.buffer = buf; src.playbackRate.value = Math.pow(2, (m - base) / 12);
-  g.gain.setValueAtTime(gain * (0.25 + 0.75 * v) * polyGain, when); g.gain.setTargetAtTime(0, end, 0.06);   // soa até a nota acabar e solta
+  g.gain.setValueAtTime(gain * (0.25 + 0.75 * v) * partGain(part), when); g.gain.setTargetAtTime(0, end, 0.06);   // soa até a nota acabar e solta
   src.connect(g); g.connect(master); src.start(when); src.stop(end + 0.5);
   return true;
 }

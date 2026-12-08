@@ -79,6 +79,7 @@
   .bandRow .sw{width:9px;height:9px;border-radius:50%;flex:0 0 9px}
   .bandRow .bn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bandRow button{padding:0 6px;font-size:11px;line-height:17px}
+  .bandRow .bv{width:54px;height:12px;margin:0 2px;accent-color:#e8451e}
   .posSel{padding:1px 2px;font-size:11px;margin-left:4px}
   .rtabs button{padding:2px 9px;font-size:12px;margin-left:4px}
   .rtabs select{padding:2px 4px;font-size:11px;margin-left:4px}
@@ -119,6 +120,7 @@
   <button id="recPlay" hidden title="toca a gravação como MIDI, com som de piano">▶ ouvir no piano</button>
   <button id="recMid" hidden title="baixa a gravação como arquivo .mid">⤓ .mid</button>
   <button id="cmpBtn" hidden title="põe o áudio do violão e o MIDI lado a lado e mede o atraso">⇄ comparar</button>
+  <select id="temaTop" title="tema de cores"><option value="luz">tema: luz</option><option value="rock">tema: rock</option></select>
   <select id="instr" title="timbre do som do app"><option value="synth">timbre: sintético</option><option value="piano">timbre: piano</option></select>
   <span id="fname"></span>
   <button id="gear">⚙ camadas</button>
@@ -186,7 +188,8 @@ const COL_LUZ=COL.map(c=>c.slice());
 // C G D A E B F# C# G# D# A# F = prata fria → platina → champanhe → ouro claro → ouro → ouro velho → bronze → ouro rosé → prata rosada → aço → prata escura → prata azulada
 const COL_ROCK=(()=>{ const byFifth=[[214,220,230],[226,228,226],[236,226,200],[240,214,150],[236,196,100],[226,172,70],[205,145,62],[215,165,110],[222,190,160],[200,200,200],[176,186,200],[196,206,220]];
   const out=[]; for(let k=0;k<12;k++) out[(k*7)%12]=byFifth[k]; return out; })();
-function applyTheme(){ const src=L.tema==='rock'?COL_ROCK:COL_LUZ; for(let i=0;i<12;i++) COL[i]=src[i].slice(); if(window.artReady) artClear(); }
+function applyTheme(){ const src=L.tema==='rock'?COL_ROCK:COL_LUZ; for(let i=0;i<12;i++) COL[i]=src[i].slice(); if(window.artReady) artClear();
+  const tt=document.getElementById('temaTop'); if(tt) tt.value=L.tema||'luz'; const ts=document.getElementById('temaSel'); if(ts) ts.value=L.tema||'luz'; if(typeof renderBand==='function') renderBand(); }
 const rgba=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
 const col=(m,a=1)=>rgba(COL[((m%12)+12)%12],a);
 const mix=(c1,c2,t)=>[c1[0]+(c2[0]-c1[0])*t, c1[1]+(c2[1]-c1[1])*t, c1[2]+(c2[2]-c1[2])*t];
@@ -450,6 +453,7 @@ if(/pedal/.test(location.hash)){ L.pedal=true; }
 { const hc=(location.hash.match(/cone=(ouvido|kepler|ar)/)||[])[1]; if(hc) L.cone=hc; }
 { const hp=(location.hash.match(/pos=(teoria|pca)/)||[])[1]; if(hp) L.constPos=hp; }
 { const ht=(location.hash.match(/tema=(luz|rock)/)||[])[1]; if(ht) L.tema=ht; }
+$('temaTop').onchange=()=>{ L.tema=$('temaTop').value; saveL(); applyTheme(); $('temaTop').blur(); };
 applyTheme();
 if(/panel/.test(location.hash)){ $('panel').classList.add('open'); $('gear').classList.add('on'); }
 
@@ -459,10 +463,11 @@ function initAudio(){ if(ac) return; ac=new (window.AudioContext||window.webkitA
 function voice(m,when,dur,role,vel,part){
   if(part!=null && PARTS[part] && instSample(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // banda: instrumento com som gravado (guitarra, baixo) toca com ele
   if(st.instr!=='piano' && part!=null && partVoice(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // sem gravação: timbre sintético da família
-  if(st.instr==='piano'){ pianoVoice(m,when,dur*60/st.bpm,vel==null?0.8:vel); return; }
+  const pg=part!=null&&PARTS[part]?partGain(PARTS[part])/Math.max(0.05,polyGain):1;   // na banda, o volume é o da parte (não o da música inteira)
+  if(st.instr==='piano'){ pianoVoice(m,when,dur*60/st.bpm,Math.min(1.3,(vel==null?0.8:vel)*pg)); return; }
   const f=440*Math.pow(2,(m-69)/12), o=ac.createOscillator(), g=ac.createGain();
   o.type=role==='melodia'?'triangle':'sine'; o.frequency.value=f;
-  const peak=(role==='melodia'?0.5:(role==='baixo'?0.55:0.22))*(0.3+0.9*(vel==null?0.8:vel))*polyGain;
+  const peak=(role==='melodia'?0.5:(role==='baixo'?0.55:0.22))*(0.3+0.9*(vel==null?0.8:vel))*polyGain*pg;
   const end=when+dur*60/st.bpm;
   g.gain.setValueAtTime(0,when); g.gain.linearRampToValueAtTime(peak,when+0.01);
   g.gain.setTargetAtTime(peak*0.25,when+0.01,DECAY[role]>0.5?0.25:0.9);
