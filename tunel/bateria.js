@@ -395,7 +395,7 @@ function kitAngle(p){
   return KIT_ANG[p];
 }
 function drumFreq(m, p){ return NOTE_FREQ[m] != null ? NOTE_FREQ[m] : DRUM_FREQ[p] != null ? DRUM_FREQ[p] : 70; }
-function drumBand(m, p){ return Math.max(0, Math.min(1, (104 - drumFreq(m, p)) / 66)); }   // 0 = agudo (dentro) · 1 = grave (fora)
+function drumBand(m, p){ const b = Math.max(0, Math.min(1, (104 - drumFreq(m, p)) / 66)); return (typeof L !== 'undefined' && L.inverter) ? 1 - b : b; }   // 0 = dentro · 1 = fora; normal: grave fora, invertido: grave dentro (igual às notas)
 
 // constelação: cada peça é uma estrela fixa num cilindro em volta da hélice das notas (ângulo = lugar no kit, altura = frequência);
 // acende e explode na batida e fica acesa fraquinho enquanto a música usa. O bumbo é o chão: um disco embaixo da hélice.
