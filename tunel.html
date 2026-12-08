@@ -150,7 +150,7 @@
   </div>
   <div class="grp g-song">
     <select id="song" title="música"><option value="live">🎹 tocar ao vivo</option><option value="bach">Prelúdio em Dó · Bach</option><option value="furelise">Für Elise · Beethoven</option><option value="jingle">Jingle Bells · Pierpont</option><option value="joyful">Joyful, Joyful, We Adore Thee · Beethoven</option><option value="demo">exemplo curto: C7M – Am – F – G7</option><option value="groove">🥁 groove de rock com bateria</option><option value="banda">🎸 banda de rock (instrumentos entrando aos poucos)</option><option value="kit">🥁 kit completo (contagem, aro, meia-lua, 2 ataques)</option><option value="file" hidden>seu MIDI</option><option value="take" hidden>sua gravação</option></select>
-    <button id="up">📂 subir MIDI</button><input id="file" type="file" accept=".mid,.midi,audio/midi" hidden>
+    <button id="up" title="arquivo MIDI (.mid) ou gravação (mp3, wav, m4a…) — a gravação abre o modo áudio">📂 subir MIDI ou áudio</button><input id="file" type="file" accept=".mid,.midi,audio/midi,audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
     <button id="kbMode" hidden title="o teclado do computador toca piano ou bateria (Tab alterna)">🎹 teclado: piano</button>
     <button id="midiIn" hidden title="usar um teclado MIDI ligado no computador">🎹 conectar teclado MIDI</button>
     <button id="micIn" hidden title="ouvir um piano, violão ou voz pelo microfone e desenhar no túnel (aproximado)">🎤 microfone</button>
@@ -216,6 +216,7 @@
 <script src="tunel/midi-parse.js"></script>
 <script src="tunel/bateria.js"></script>
 <script src="tunel/banda.js"></script>
+<script src="tunel/audio.js"></script>
 <script src="tunel/fur-elise.js"></script>
 <script src="tunel/bach-prelude.js"></script>
 <script src="tunel/jingle-bells.js"></script>
@@ -544,7 +545,7 @@ function scheduleAudio(){
   schedUntil=ahead;
 }
 function setPlaying(on){ st.playing=on; $('play').textContent=on?'❚❚ pausar':'▶ tocar'; $('play').classList.toggle('on',on); schedUntil=st.now; }
-$('play').onclick=()=>{ initAudio(); if(ac.state==='suspended') ac.resume(); Object.keys(INST).forEach(ensureInst); setPlaying(!st.playing); };   // prepara já os sons gravados da banda: a 1ª nota não sai no timbre reserva
+$('play').onclick=()=>{ if(AUD.active){ audToggle(); return; } initAudio(); if(ac.state==='suspended') ac.resume(); Object.keys(INST).forEach(ensureInst); setPlaying(!st.playing); };   // prepara já os sons gravados da banda: a 1ª nota não sai no timbre reserva
 
 // ================= MIDI =================
 let THREADK={melodia:1,baixo:1};
@@ -559,7 +560,7 @@ function loadMidi(file){
 }
 // MIDI lido (de arquivo ou gerado aqui) → notas, partes da banda, bateria
 function loadParsed(r,label){
-    stopLive();
+    audExit(); stopLive();
     if(!r.notes.length && !r.drums.length) throw new Error('nenhuma nota encontrada');
     const partIx=buildParts(r);
     setDrums(r.drums);
@@ -582,17 +583,18 @@ function loadParsed(r,label){
     renderBand();
 }
 $('up').onclick=()=>$('file').click();
-$('file').onchange=e=>{ if(e.target.files[0]) $('song').value='file', loadMidi(e.target.files[0]).then(()=>{ if(!st.playing) $('play').onclick(); }); };
+$('file').onchange=e=>{ const f=e.target.files[0]; if(!f) return; if(isAudioFile(f)){ loadAudioFile(f); e.target.value=''; return; }   // gravação → modo áudio
+  $('song').value='file', loadMidi(f).then(()=>{ if(!st.playing) $('play').onclick(); }); e.target.value=''; };
 addEventListener('dragover',e=>{ e.preventDefault(); document.body.classList.add('drop'); });
 addEventListener('dragleave',()=>document.body.classList.remove('drop'));
-addEventListener('drop',e=>{ e.preventDefault(); document.body.classList.remove('drop'); if(e.dataTransfer.files[0]) $('song').value='file', loadMidi(e.dataTransfer.files[0]).then(()=>{ if(!st.playing) $('play').onclick(); }); });
+addEventListener('drop',e=>{ e.preventDefault(); document.body.classList.remove('drop'); const df=e.dataTransfer.files[0]; if(df && isAudioFile(df)){ loadAudioFile(df); return; } if(df) $('song').value='file', loadMidi(df).then(()=>{ if(!st.playing) $('play').onclick(); }); });
 // teste: #midi=arquivo.mid&t=10 (Chrome com --allow-file-access-from-files)
 const hm=(location.hash.match(/midi=([^&]+)/)||[])[1];
 if(hm) fetch(hm).then(r=>r.arrayBuffer()).then(buf=>loadMidi({name:hm,arrayBuffer:()=>Promise.resolve(buf)})).then(()=>{ if(!isNaN(hashT)) st.now=hashT; });
 afterLoad();
 // músicas embutidas: o exemplo curto e Für Elise (Beethoven, WoO 59 · MIDI do Mutopia Project, domínio público)
 function loadDemo(){
-  stopLive(); setDrums([]); clearParts();
+  audExit(); stopLive(); setDrums([]); clearParts();
   BASE_RAW=DEMO.map(n=>n.slice()); LOOP=16; BPB=4; OFFSET=0; LOW=36; HIGH=84; polyGain=1;
   $('bpm').value=84; $('bpm').oninput(); st.now=0; schedUntil=0; afterLoad(); $('fname').textContent=''; SONG='exemplo C7M-Am-F-G7';
 }
@@ -856,7 +858,7 @@ function liveVoiceStart(m,vel){
 function liveVoiceStop(vc){ if(!vc||!ac) return; const t=ac.currentTime; vc.g.gain.cancelScheduledValues(t); vc.g.gain.setTargetAtTime(0,t,0.12); vc.o.stop(t+0.8); }
 function startLive(){
   initAudio(); if(ac.state==='suspended') ac.resume();
-  LIVE=true; setDrums([]); clearParts(); DRUM_SEEN=false; BASE_RAW=[]; BASE=BASE_RAW; TL=[]; LOOP=1e9; BPB=4; OFFSET=0; LOW=36; HIGH=96; MAXD=0.05; polyGain=1;
+  audExit(); LIVE=true; setDrums([]); clearParts(); DRUM_SEEN=false; BASE_RAW=[]; BASE=BASE_RAW; TL=[]; LOOP=1e9; BPB=4; OFFSET=0; LOW=36; HIGH=96; MAXD=0.05; polyGain=1;
   st.now=0; schedUntil=0; KEY={tonic:0,mode:'maior'}; THREADK={melodia:1,baixo:1}; SONG='improviso-ao-vivo';
   if(window.artReady) artClear(); buildPanel();
   $('midiIn').hidden=false; $('micIn').hidden=false; $('kbMode').hidden=false; recUI(); setKbMode(KBMODE);
@@ -1093,7 +1095,7 @@ function setInstr(v){ st.instr=v; $('instr').value=v; try{ localStorage.setItem(
 $('instr').onchange=()=>{ setInstr($('instr').value); $('instr').blur(); };
 { let v=null; try{ v=localStorage.getItem('tunel-instr'); }catch(e){} st.instr=v==='piano'?'piano':'synth'; $('instr').value=st.instr; }
 
-function loadTake(){ clearParts();
+function loadTake(){ audExit(); clearParts();
   const tk=REC.take; if(!tk) return; stopLive(); setDrums([]);
   BASE_RAW=tk.notes.map(n=>n.slice()); BASE=BASE_RAW.map(n=>n.slice());
   BPB=4; OFFSET=0; LOOP=Math.max(BPB,Math.ceil((tk.len+0.5)/BPB)*BPB); MAXD=Math.max(...BASE.map(n=>n[2]));
@@ -1515,6 +1517,7 @@ function hudUpdate(live,cur,curC){
 function frame(ts){
   if(frame.last==null) frame.last=ts;
   const dt=Math.min(0.1,(ts-frame.last)/1000); frame.last=ts;
+  if(AUD.active){ drawAudio(ctx,W,H,dt,Math.min(W/1500,H/900)*1.25); requestAnimationFrame(frame); return; }   // modo áudio: a gravação vira um caminho no espaço da PCA
   if(st.playing) st.now+=dt*st.bpm/60;
   scheduleAudio();
   if(LIVE) liveUpdate(st.now);
