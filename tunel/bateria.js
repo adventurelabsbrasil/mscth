@@ -55,9 +55,39 @@ function drumsIn(a, b){   // batidas com início em [a, b), respeitando o loop
 // ---------- som ----------
 let DRUM_BUS = null, NOISE_BUF = null;
 // canal da bateria: ganho → limitador → saída. Bumbo + caixa + 2 pratos na mesma hora somam alto; o limitador segura o pico sem esmagar o resto
+// canal da bateria: peças → (bumbo e caixa com EQ próprio) → ganho → [seco + compressão em paralelo + sala] → limitador → saída.
+// "rock" (padrão): bumbo com grave e clique, caixa com corpo e estalo, compressão em paralelo (a cópia esmagada somada ao original,
+// o soco das baterias de rock) e uma sala curta. "natural": só o kit como foi gravado (um kit de jazz, microfone de ambiente).
+const DRUM_FX = {};
+function drumRock(){ return (typeof L === 'undefined' || L.somBateria !== 'natural'); }
 function drumBus(){ if(!DRUM_BUS){ DRUM_BUS = ac.createGain(); DRUM_BUS.gain.value = 2.2;
   const lim = ac.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 3; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
-  DRUM_BUS.connect(lim); lim.connect(master); } return DRUM_BUS; }
+  const dry = ac.createGain(), par = ac.createGain(), comp = ac.createDynamicsCompressor(), room = ac.createConvolver(), roomG = ac.createGain();
+  comp.threshold.value = -34; comp.knee.value = 4; comp.ratio.value = 10; comp.attack.value = 0.003; comp.release.value = 0.1;
+  { const n = Math.round(ac.sampleRate * 0.55), ir = ac.createBuffer(2, n, ac.sampleRate);   // sala curta: ruído que decai, mais escuro no fim
+    for(let c = 0; c < 2; c++){ const d = ir.getChannelData(c); let lp = 0; for(let i = 0; i < n; i++){ const t = i / n, k = 0.15 + 0.85 * (1 - t); lp += ((Math.random() * 2 - 1) - lp) * k; d[i] = lp * Math.pow(1 - t, 3.2) * (i < 40 ? i / 40 : 1); } }
+    room.buffer = ir; }
+  DRUM_BUS.connect(dry); dry.connect(lim);
+  DRUM_BUS.connect(comp); comp.connect(par); par.connect(lim);
+  DRUM_BUS.connect(room); room.connect(roomG); roomG.connect(lim);
+  lim.connect(master); Object.assign(DRUM_FX, {dry, par, roomG}); applyDrumTone(); }
+  return DRUM_BUS; }
+function applyDrumTone(){ if(!DRUM_FX.par) return; const rock = drumRock();
+  DRUM_FX.par.gain.value = rock ? 1.6 : 0; DRUM_FX.roomG.gain.value = rock ? 0.22 : 0; DRUM_FX.dry.gain.value = 1;
+  Object.keys(PIECE_BUS).forEach(k => PIECE_BUS[k].set(rock)); }
+// EQ por peça (só bumbo e caixa; o resto vai direto)
+const PIECE_BUS = {};
+function pieceBus(piece){
+  if(piece !== 'kick' && piece !== 'snare' && piece !== 'rim') return drumBus();
+  const key = piece === 'rim' ? 'snare' : piece; if(PIECE_BUS[key]) return PIECE_BUS[key].in;
+  const f = key === 'kick' ? [['lowshelf', 100, 0, 6], ['peaking', 480, 1.4, -3], ['peaking', 4000, 1.4, 6]]   // grave (este bumbo é de jazz, afinado alto) + tira o "papelão" + clique
+                           : [['peaking', 210, 1.1, 4], ['peaking', 900, 1.2, -2], ['highshelf', 5200, 0, 4]];   // corpo + estalo
+  const nodes = f.map(([type, fr, q]) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = fr; if(q) b.Q.value = q; return b; });
+  const out = ac.createGain(), boost = key === 'kick' ? 1.35 : 1.1;   // no rock o bumbo vem pra frente
+  nodes.reduce((a, b) => (a.connect(b), b)); nodes[nodes.length - 1].connect(out); out.connect(drumBus());
+  PIECE_BUS[key] = {in: nodes[0], set: rock => { nodes.forEach((b, i) => { b.gain.value = rock ? f[i][3] : 0; }); out.gain.value = rock ? boost : 1; }};
+  PIECE_BUS[key].set(drumRock()); return nodes[0];
+}
 function noiseBuf(){
   if(NOISE_BUF) return NOISE_BUF;
   const n = ac.sampleRate * 2, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
@@ -115,7 +145,7 @@ function drumSample(m, when, vel){
   src.buffer = SMP.buf[alts[SMP.rr[k]]]; src.playbackRate.value = rate;
   const pos = (v * layers.length) % 1;   // dentro da camada, a força ainda mexe um pouco no volume
   g.gain.value = 0.62 * (0.75 + 0.25 * (li === layers.length - 1 ? v : pos));
-  src.connect(g); g.connect(drumBus()); src.start(when);
+  src.connect(g); g.connect(pieceBus(piece)); src.start(when);
   if(piece === 'hhc' || piece === 'hhp'){ if(HH_OPEN){ HH_OPEN.gain.cancelScheduledValues(when); HH_OPEN.gain.setTargetAtTime(0, when, 0.03); HH_OPEN = null; } }
   if(piece === 'hho' || piece === 'hhh') HH_OPEN = g;
   return true;

@@ -362,7 +362,7 @@ const LAYERS=[
   ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
   ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação']]],
 ];
-const DEF={tema:'luz',afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
+const DEF={tema:'luz',somBateria:'rock',afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 const saveL=()=>{ try{ localStorage.setItem('tunel-camadas',JSON.stringify(L)); }catch(e){} };
@@ -393,6 +393,7 @@ function buildPanel(){
   h+=`<h2>constelação ✶ <button class="qbtn" id="constQ" title="de onde vem a posição de cada ponto">?</button></h2>
       <select id="constSel"><option value="teoria">posição: teoria · hélice de altura</option><option value="pca">posição: dados · PCA do cromagrama</option></select>
       <div class="help" id="constHelp" hidden></div>`;
+  h+=`<h2>som da bateria</h2><select id="somBatSel"><option value="rock">rock · soco no bumbo e na caixa, compressão e sala</option><option value="natural">natural · o kit como foi gravado</option></select>`;
   h+=`<h2>bateria no túnel</h2><select id="ritmoSel"><option value="kit">lugar no kit, em volta da órbita (gira junto)</option><option value="eixo">anéis no eixo do tempo</option></select>
       <div class="cshort">no kit: ângulo = onde a peça fica na bateria · distância = frequência (grave por fora) · o bumbo segue no eixo, é o pulso</div>`;
   h+=`<h2>tema</h2><select id="temaSel"><option value="luz">luz · cada nota uma cor</option><option value="rock">rock · prata e ouro</option></select>`;
@@ -412,6 +413,7 @@ function buildPanel(){
   cs.onchange=()=>{ L.cone=cs.value; saveL(); coneText(); if(window.artReady) artClear(); };
   es.onchange=()=>{ L.escala=es.value; saveL(); coneText(); if(window.artReady) artClear(); };
   cq.onclick=()=>{ const hp=document.getElementById('coneHelp'); hp.hidden=!hp.hidden; cq.classList.toggle('on',!hp.hidden); };
+  { const sb=document.getElementById('somBatSel'); sb.value=L.somBateria||'rock'; sb.onchange=()=>{ L.somBateria=sb.value; saveL(); applyDrumTone(); sb.blur(); }; }
   { const rs=document.getElementById('ritmoSel'); rs.value=L.ritmoPos||'kit'; rs.onchange=()=>{ L.ritmoPos=rs.value; saveL(); }; }
   const cst=document.getElementById('constSel'), cqq=document.getElementById('constQ'); cst.value=L.constPos;
   const constText=()=>{ document.getElementById('constHelp').innerHTML=CONST_HELP[L.constPos]; }; constText();
