@@ -748,6 +748,64 @@
   .leg-rp-out{background:var(--softer);border:1px solid var(--soft)}
   :root[data-theme="dark"] .notation-wrap{background:var(--softer)}
   :root[data-theme="dark"] .notation-wrap #scale-notation svg{filter:invert(1) hue-rotate(180deg)}
+  /* ===== v0.29 · estante + salas ===== */
+  :root{--estante-h:56px;--nav-h:0px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  .visitou header.hero,.pro header.hero{display:none}
+  .sec-label .num{display:none}
+  section[data-section-id]{scroll-margin-top:calc(var(--estante-h) + 56px)}
+  .estante{flex-wrap:wrap;row-gap:8px}
+  .estante-tom{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;flex:1 1 auto;min-width:0}
+  .estante-marca{font-size:14px;font-weight:700;letter-spacing:-0.01em;color:var(--ink);margin-right:6px}
+  .estante-sel select{font-family:inherit;font-size:14px;font-weight:600;color:var(--ink);background:var(--softer);border:1px solid var(--soft);border-radius:4px;padding:8px 10px;min-height:38px;max-width:11em;cursor:pointer}
+  .estante-sel select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .estante-notas{display:flex;gap:4px;list-style:none;margin:0 0 0 4px;padding:0}
+  .estante-notas li{font-size:13px;font-weight:600;min-width:30px;text-align:center;padding:5px 6px;border-radius:4px;background:var(--softer);color:var(--ink);letter-spacing:0}
+  .estante-notas li.tonica{background:var(--accent);color:#fff}
+  .estante .label{flex:0 1 auto}
+  @media(max-width:1023px){.estante .theme-btn,.estante .menu-txt{display:none}.estante-sel select{max-width:8.5em}}
+  @media(max-width:360px){.estante .estante-sel select{max-width:6em}.estante #audio-init-btn{padding:8px 6px;letter-spacing:0.02em}}
+  @media(max-width:1199px){.estante .label span:nth-child(2){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.estante-marca{display:none}}
+  .salas-nav{display:flex;position:sticky;top:var(--estante-h);z-index:15;background:var(--bg);border-bottom:1px solid var(--line)}
+  .salas-nav a{flex:1 1 0;display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 10px;font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;text-align:center;color:var(--mute);text-decoration:none;border-bottom:3px solid transparent}
+  .salas-nav a:hover{color:var(--ink)}
+  .salas-nav a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+  .salas-nav a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .salas-nav .salas-tunel{flex:0 0 auto;font-weight:500;text-transform:none;letter-spacing:0.02em}
+  .sala-head{padding:26px 22px 4px}
+  .sala-title{font-size:26px;font-weight:700;line-height:1.15;letter-spacing:-0.02em;text-transform:lowercase}
+  .sala-title:focus{outline:none}
+  .sala-q{font-size:14px;color:var(--mute);margin-top:6px}
+  @media(min-width:1200px){
+    body{max-width:1340px}
+    main#conteudo{display:grid;grid-template-columns:200px minmax(0,1fr);align-items:start}
+    .salas-nav{flex-direction:column;align-self:start;border-bottom:none;padding:18px 0}
+    .salas-nav a{flex:0 0 auto;justify-content:flex-start;text-align:left;padding:10px 20px;border-bottom:none;border-left:3px solid transparent}
+    .salas-nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--softer)}
+    .salas-nav .salas-tunel{margin-top:18px}
+    .salas{border-left:1px solid var(--soft);min-width:0}
+    section[data-section-id]{scroll-margin-top:calc(var(--estante-h) + 8px)}
+  }
+  @media(max-width:767px){
+    .estante-marca,.estante .label{display:none}
+    .estante-tom{display:contents}
+    .estante .actions{margin-left:auto}
+    .estante{justify-content:flex-start;column-gap:6px;padding:8px 10px}
+    .estante .actions{gap:6px}
+    .estante .menu-btn,.estante #audio-init-btn{padding:8px 9px}
+    .estante-sel select{max-width:8.5em;padding:8px 6px}
+    .estante-notas{flex-basis:100%;order:5;margin:0}
+    .estante-notas li{flex:1 1 0;min-width:0;padding:4px 0;font-size:12px}
+    .salas-nav{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:30;border-bottom:none;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+    .salas-nav a{font-size:10.5px;letter-spacing:0.04em;padding:6px 4px;border-bottom:none;border-top:3px solid transparent}
+    .salas-nav a[aria-current="page"]{border-top-color:var(--accent)}
+    .salas-nav .salas-tunel{display:none}
+    .keyboard-bar{bottom:var(--nav-h)}
+    body{padding-bottom:var(--nav-h)}
+    .sala-head{padding:18px 16px 0}
+    .sala-title{font-size:22px}
+    section[data-section-id]{scroll-margin-top:calc(var(--estante-h) + 8px)}
+  }
   @media (prefers-reduced-motion: reduce){
     *,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}
     .hero-spin{animation:none!important}
@@ -761,18 +819,30 @@
   }catch(e){ document.documentElement.dataset.theme = 'light'; }
   // modo músico: ?pro tira níveis, progresso, desafio e boas-vindas
   if(/[?&]pro\b/.test(location.search)) document.documentElement.classList.add('pro');
+  // boas-vindas (hero) só na primeira visita; depois o app abre direto na última sala
+  try{
+    if(localStorage.getItem('mscth.visitou') === '1') document.documentElement.classList.add('visitou');
+    else localStorage.setItem('mscth.visitou', '1');
+  }catch(e){}
 </script>
 </head>
 <body>
 
-<div class="audio-status" id="audio-status" data-state="pending">
+<div class="audio-status estante" id="audio-status" data-state="pending">
+  <div class="estante-tom" role="group" aria-label="tom atual">
+    <span class="estante-marca" aria-hidden="true">mscth</span>
+    <label class="estante-sel"><span class="sr-only">tônica</span><select id="estante-tonic"></select></label>
+    <label class="estante-sel"><span class="sr-only">modo</span><select id="estante-mode"></select></label>
+    <ol class="estante-notas" id="estante-notas" aria-label="notas da escala"></ol>
+  </div>
   <div class="label">
     <span class="dot"></span>
     <span><b id="audio-state-text">som desligado</b></span>
   </div>
   <div class="actions">
+    <button class="menu-btn" id="intro-btn" aria-label="como funciona" title="como funciona">?</button>
     <button class="menu-btn theme-btn" id="theme-btn" aria-label="alternar tema claro/escuro" title="tema claro / escuro">◐</button>
-    <button class="menu-btn" id="menu-btn" aria-label="abrir controles">≡ menu</button>
+    <button class="menu-btn" id="menu-btn" aria-label="abrir controles">≡<span class="menu-txt"> menu</span></button>
     <button id="audio-init-btn">ligar som</button>
   </div>
 </div>
@@ -782,7 +852,7 @@
   <div class="hero-text">
     <div class="hero-top">
       <h1>mscth</h1>
-      <span class="hero-ver">v0.28.0<button class="meta-intro-btn" id="intro-btn" aria-label="como funciona" title="como funciona">?</button></span>
+      <span class="hero-ver">v0.28.0</span>
     </div>
     <p class="hero-prop">teoria musical para ouvir e tocar. cada escala, acorde e cadência soa num piano e aparece desenhada enquanto soa.</p>
     <div class="hero-cta">
@@ -795,49 +865,16 @@
 </header>
 
 <main id="conteudo">
-<section data-section-id="tonic">
-  <div class="sec-head">
-    <span class="sec-label"><span class="num">01</span>tônica</span>
-    <div class="sec-actions">
-      <span class="sec-hint" id="tonic-hint">C</span>
-      <button class="level-btn" data-level="0" data-section="tonic" title="seu nível de entendimento">○</button>
-      <button class="help-btn" data-help="01" aria-label="ajuda">?</button>
-    </div>
-  </div>
-  <div class="tonic-grid" id="tonics"></div>
-</section>
-
-<section data-section-id="harmonic">
-  <div class="sec-head">
-    <span class="sec-label"><span class="num">02</span>série harmônica · timbre</span>
-    <div class="sec-actions">
-      <span class="sine-badge" title="esta seção soa em senoides de propósito: o assunto é montar o timbre parcial por parcial">senoide · didático</span>
-      <span class="sec-hint" id="harmonic-hint">fundamental: C3</span>
-      <button class="level-btn" data-level="0" data-section="harmonic" title="seu nível de entendimento">○</button>
-      <button class="help-btn" data-help="02" aria-label="ajuda">?</button>
-    </div>
-  </div>
-  <p class="sec-desc">cada nota natural contém uma série de <em>parciais</em> sobrepostos. clique nos quadrados ☐ pra ativar/desativar parciais individuais — ou use os <em>presets de timbre</em> (senoide = só fundamental; serra = todos com 1/n; órgão = drawbars do Hammond). depois <em>play timbre composto</em> toca a soma dos parciais ativos. é assim que a síntese aditiva funciona.</p>
-  <table class="harmonic-table">
-    <thead>
-      <tr><th class="h-num">#</th><th>nota</th><th>freq</th><th>cents off</th><th>+/− timbre</th></tr>
-    </thead>
-    <tbody id="harmonic-rows"></tbody>
-  </table>
-  <div class="tuning-row">
-    <span class="tuning-label">preset</span>
-    <button data-preset="sine" class="active">senoide</button>
-    <button data-preset="square">quadrada</button>
-    <button data-preset="saw">serra</button>
-    <button data-preset="organ">órgão</button>
-    <button data-preset="all">tudo</button>
-  </div>
-  <div class="actions">
-    <button id="harmonic-play">play timbre composto</button>
-    <button id="harmonic-arp" class="ghost">play série ↑</button>
-  </div>
-</section>
-
+<nav class="salas-nav" id="salas-nav" aria-label="salas">
+  <a href="#escala" data-sala="escala">escala e modo</a>
+  <a href="#harmonia" data-sala="harmonia">harmonia</a>
+  <a href="#mapas" data-sala="mapas">mapas</a>
+  <a href="#som" data-sala="som">som e física</a>
+  <a href="tunel.html" class="salas-tunel" title="o piano circular andando no tempo: Bach, Beethoven ou o seu MIDI">túnel do tempo ↗</a>
+</nav>
+<div class="salas">
+<div class="sala" id="sala-escala" data-sala="escala" role="region" aria-labelledby="sala-escala-t" hidden>
+<div class="sala-head"><h2 class="sala-title" id="sala-escala-t" tabindex="-1">escala e modo</h2><p class="sala-q">que notas eu tenho e como esse modo soa?</p></div>
 <section data-section-id="scale">
   <div class="sec-head">
     <span class="sec-label"><span class="num">03</span>escala</span>
@@ -858,7 +895,6 @@
     <div class="notation-hint">escala ascendente · 1 oitava · clave de sol · <span class="nh-tonic">tônica</span> · <span class="nh-char">nota característica</span></div>
   </div>
 </section>
-
 <section data-section-id="mode">
   <div class="sec-head">
     <span class="sec-label"><span class="num">04</span>modo</span>
@@ -871,7 +907,6 @@
   <div class="cat-tabs" id="cat-tabs"></div>
   <div class="mode-grid" id="modes"></div>
 </section>
-
 <section data-section-id="character">
   <div class="sec-head">
     <span class="sec-label"><span class="num">05</span>caráter do modo</span>
@@ -885,7 +920,6 @@
     <div class="info-body" id="info-body"></div>
   </div>
 </section>
-
 <section data-section-id="patterns">
   <div class="sec-head">
     <span class="sec-label"><span class="num">06</span>padrões melódicos</span>
@@ -915,7 +949,9 @@
     <button id="pattern-stop" class="ghost">stop</button>
   </div>
 </section>
-
+</div>
+<div class="sala" id="sala-harmonia" data-sala="harmonia" role="region" aria-labelledby="sala-harmonia-t" hidden>
+<div class="sala-head"><h2 class="sala-title" id="sala-harmonia-t" tabindex="-1">harmonia</h2><p class="sala-q">que acordes cabem aqui e como eles se encadeiam?</p></div>
 <section data-section-id="harmonic-field">
   <div class="sec-head">
     <span class="sec-label"><span class="num">07</span>campo harmônico</span>
@@ -935,7 +971,6 @@
   <div id="inversion-stack" class="inversion-stack"></div>
   <div id="compound-intervals" class="compound-intervals"></div>
 </section>
-
 <section data-section-id="cadences">
   <div class="sec-head">
     <span class="sec-label"><span class="num">08</span>cadências</span>
@@ -947,7 +982,9 @@
   </div>
   <div id="cadences-container"></div>
 </section>
-
+</div>
+<div class="sala" id="sala-mapas" data-sala="mapas" role="region" aria-labelledby="sala-mapas-t" hidden>
+<div class="sala-head"><h2 class="sala-title" id="sala-mapas-t" tabindex="-1">mapas</h2><p class="sala-q">onde este tom fica em relação aos outros?</p></div>
 <section data-section-id="circle">
   <div class="sec-head">
     <span class="sec-label"><span class="num">09</span>círculo das quintas</span>
@@ -971,7 +1008,6 @@
     </div>
   </div>
 </section>
-
 <section data-section-id="tonnetz">
   <div class="sec-head">
     <span class="sec-label"><span class="num">10</span>tonnetz · rede tonal</span>
@@ -1013,7 +1049,6 @@
     </div>
   </div>
 </section>
-
 <section data-section-id="radial-piano">
   <div class="sec-head">
     <span class="sec-label"><span class="num">11</span>piano circular · oitavas em anéis</span>
@@ -1067,7 +1102,39 @@
     </div>
   </div>
 </section>
-
+</div>
+<div class="sala" id="sala-som" data-sala="som" role="region" aria-labelledby="sala-som-t" hidden>
+<div class="sala-head"><h2 class="sala-title" id="sala-som-t" tabindex="-1">som e física</h2><p class="sala-q">por que um intervalo soa consonante?</p></div>
+<section data-section-id="harmonic">
+  <div class="sec-head">
+    <span class="sec-label"><span class="num">02</span>série harmônica · timbre</span>
+    <div class="sec-actions">
+      <span class="sine-badge" title="esta seção soa em senoides de propósito: o assunto é montar o timbre parcial por parcial">senoide · didático</span>
+      <span class="sec-hint" id="harmonic-hint">fundamental: C3</span>
+      <button class="level-btn" data-level="0" data-section="harmonic" title="seu nível de entendimento">○</button>
+      <button class="help-btn" data-help="02" aria-label="ajuda">?</button>
+    </div>
+  </div>
+  <p class="sec-desc">cada nota natural contém uma série de <em>parciais</em> sobrepostos. clique nos quadrados ☐ pra ativar/desativar parciais individuais — ou use os <em>presets de timbre</em> (senoide = só fundamental; serra = todos com 1/n; órgão = drawbars do Hammond). depois <em>play timbre composto</em> toca a soma dos parciais ativos. é assim que a síntese aditiva funciona.</p>
+  <table class="harmonic-table">
+    <thead>
+      <tr><th class="h-num">#</th><th>nota</th><th>freq</th><th>cents off</th><th>+/− timbre</th></tr>
+    </thead>
+    <tbody id="harmonic-rows"></tbody>
+  </table>
+  <div class="tuning-row">
+    <span class="tuning-label">preset</span>
+    <button data-preset="sine" class="active">senoide</button>
+    <button data-preset="square">quadrada</button>
+    <button data-preset="saw">serra</button>
+    <button data-preset="organ">órgão</button>
+    <button data-preset="all">tudo</button>
+  </div>
+  <div class="actions">
+    <button id="harmonic-play">play timbre composto</button>
+    <button id="harmonic-arp" class="ghost">play série ↑</button>
+  </div>
+</section>
 <section data-section-id="lissajous">
   <div class="sec-head">
     <span class="sec-label"><span class="num">12</span>lissajous · a forma de um intervalo</span>
@@ -1091,7 +1158,6 @@
     <button class="cs-chip" data-cs-open="tune">afinação <b data-cs-show="tune">igual · 12-TET</b> · mudar no console do piano</button>
   </div>
 </section>
-
 <section data-section-id="orbits">
   <div class="sec-head">
     <span class="sec-label"><span class="num">13</span>órbitas · o intervalo como sistema solar</span>
@@ -1110,7 +1176,6 @@
     <button class="cs-chip" data-cs-open="tune">afinação <b data-cs-show="tune">igual · 12-TET</b> · mudar no console do piano</button>
   </div>
 </section>
-
 <section data-section-id="chladni">
   <div class="sec-head">
     <span class="sec-label"><span class="num">14</span>chladni · o som desenhado na areia</span>
@@ -1135,6 +1200,8 @@
     </div>
   </div>
 </section>
+</div>
+</div>
 </main>
 
 <footer>
@@ -1513,29 +1580,19 @@ const MODAL_DOCS = {
 </div>
 
 <div class="welcome-journey">
-<b>a jornada — 14 seções em ordem pedagógica</b>
+<b>a jornada — 4 salas, do concreto ao abstrato</b>
 <ol>
-  <li><b>tônica</b> — a "casa" da escala</li>
-  <li><b>série harmônica · timbre</b> — de onde vem cada som</li>
-  <li><b>escala</b> — temperamento igual vs justa entonação</li>
-  <li><b>modo</b> — 17 escalas em 5 famílias</li>
-  <li><b>caráter do modo</b> — o que torna cada modo único</li>
-  <li><b>padrões melódicos</b> — escalas em movimento</li>
-  <li><b>campo harmônico</b> — acordes nativos do modo</li>
-  <li><b>cadências</b> — gestos harmônicos canônicos</li>
-  <li><b>círculo das quintas</b> — relações tonais</li>
-  <li><b>tonnetz</b> — geometria da harmonia</li>
-  <li><b>piano circular</b> — oitavas em anéis, croma e altura</li>
-  <li><b>lissajous</b> — a forma de um intervalo</li>
-  <li><b>órbitas</b> — o intervalo como sistema solar</li>
-  <li><b>chladni</b> — o som desenhado na areia</li>
+  <li><b>escala e modo</b> — escala e afinação, 17 modos em 5 famílias, o caráter de cada um, padrões melódicos</li>
+  <li><b>harmonia</b> — acordes nativos do modo e cadências</li>
+  <li><b>mapas</b> — círculo das quintas, tonnetz e piano circular</li>
+  <li><b>som e física</b> — série harmônica, lissajous, órbitas e chladni</li>
 </ol>
 </div>
 
-<p>iniciante? <b>role de cima pra baixo</b>. já sabe teoria? pula direto pra <em>cadências</em>, <em>campo harmônico</em> ou <em>tonnetz</em>. use o <code>≡ menu</code> pra trocar tônica/modo sem rolar. o som (timbre, tempo, diapasão, afinação, volume) fica no <em>console</em> logo acima do piano e vale para a página inteira. quem já toca pode abrir com <code>?pro</code> no fim do endereço: sem níveis nem desafio.</p>
+<p>iniciante? <b>siga as salas na ordem</b>. já sabe teoria? vá direto à sala que interessa. a tônica e o modo ficam na <em>estante</em>, no topo, e valem para todas as salas. o som (timbre, tempo, diapasão, afinação, volume) fica no <em>console</em> logo acima do piano e vale para a página inteira. quem já toca pode abrir com <code>?pro</code> no fim do endereço: sem níveis nem desafio.</p>
 
 <div class="welcome-cta">
-  <span class="wc-aside">essa intro fica em <code>como funciona</code>, no topo</span>
+  <span class="wc-aside">essa intro fica no <code>?</code> da estante, no topo</span>
   <button id="welcome-start">começar a explorar →</button>
 </div>
 ` },
@@ -1630,7 +1687,7 @@ const MODAL_DOCS = {
 <p><b>em quartas</b> — <code>1-4-2-5-3-6-4-7-5-8</code>. mais aberto, mais "moderno" — o som de <em>mccoy tyner</em>, pianista de coltrane em "a love supreme", que popularizou acordes e linhas em quartas. ("giant steps" é outra ideia: tonalidades que andam por terças maiores.)</p>
 <p><b>tetracordes</b> — grupos de 4 notas adjacentes que rodam pela escala: <code>1234-2345-3456-...</code>. estudo essencial de articulação em jazz, clássico, e técnica de instrumentos.</p>
 <p>caso especial: a <em>melódica menor</em> tradicional tem versão diferente subindo (com 6M e 7M, como aqui) e descendo (com 6m e 7m, voltando ao eólio). essa "dupla face" é a justificativa histórica do nome — "melódica" porque seu uso melódico ascendente cria linhas mais fluidas que a harmônica menor. a versão moderna (jazz minor) usa as mesmas notas nos dois sentidos.</p>
-<p><b>BPM</b> = batidas por minuto, uma nota por batida. <code>60</code> = lento contemplativo (largo), <code>90</code> = andante, <code>120</code> = allegro confortável, <code>160</code> = rápido (jazz uptempo). o tempo fica no <em>console do piano</em> (<code>♩</code>, de 40 a 220, ou <code>tap</code> no ritmo) e vale para a página toda: aqui é uma nota por tempo, no <em>play scale</em> da seção 03 são colcheias, e nas cadências cada acorde dura 2 tempos.</p>
+<p><b>BPM</b> = batidas por minuto, uma nota por batida. <code>60</code> = lento contemplativo (largo), <code>90</code> = andante, <code>120</code> = allegro confortável, <code>160</code> = rápido (jazz uptempo). o tempo fica no <em>console do piano</em> (<code>♩</code>, de 40 a 220, ou <code>tap</code> no ritmo) e vale para a página toda: aqui é uma nota por tempo, no <em>play scale</em> da sala escala e modo são colcheias, e nas cadências cada acorde dura 2 tempos.</p>
 ` },
   '08': { title:'08 · cadências', body:`
 <p>uma <b>cadência</b> é uma sequência de acordes que cria sentido harmônico — uma frase com início, meio e fim. cada cadência tem uma função expressiva específica, refinada por séculos de prática musical.</p>
@@ -1686,12 +1743,12 @@ const MODAL_DOCS = {
 • se ele é um <b>grau do campo harmônico</b> atual (mostra numeral romano, ex: <code>V7</code>);<br>
 • se as notas estão <b>dentro ou fora do modo</b> selecionado.</p>
 <p><b>sincronização cross-section</b> — quando você toca o piano, todas as outras seções da página acendem em laranja para mostrar onde aquela nota aparece:</p>
-<p>• <b>série harmônica (seção 02)</b> — parciais cuja nota mais próxima é a tocada;<br>
-• <b>escala (seção 03)</b> — célula da nota tocada acende e pulsa;<br>
-• <b>campo harmônico (seção 07)</b> — acordes cuja fundamental você tá tocando acendem;<br>
-• <b>círculo das quintas (seção 09)</b> — nodes externos (maior) e internos (menor) com a nota tocada;<br>
-• <b>tonnetz (seção 10)</b> — nodes da nota tocada + triângulos das tríades reconhecidas;<br>
-• <b>piano circular (seção 11)</b> — as teclas tocadas acendem e o acorde ganha forma.</p>
+<p>• <b>série harmônica (som e física)</b> — parciais cuja nota mais próxima é a tocada;<br>
+• <b>escala (escala e modo)</b> — célula da nota tocada acende e pulsa;<br>
+• <b>campo harmônico (harmonia)</b> — acordes cuja fundamental você tá tocando acendem;<br>
+• <b>círculo das quintas (mapas)</b> — nodes externos (maior) e internos (menor) com a nota tocada;<br>
+• <b>tonnetz (mapas)</b> — nodes da nota tocada + triângulos das tríades reconhecidas;<br>
+• <b>piano circular (mapas)</b> — as teclas tocadas acendem e o acorde ganha forma.</p>
 <p>É o sistema completo se mostrando: você toca um <code>C-E-G</code> e *vê* simultaneamente as três notas no Tonnetz, no círculo, na escala. A página inteira pulsa junto.</p>
 <p><b>console de som</b> — a faixa logo acima das teclas vale para a página inteira: <code>som</code> (piano ou sintético), <code>♩</code> tempo (com <code>tap</code>), <code>A4</code> diapasão (415–466 Hz), afinação <code>igual</code>/<code>justa</code>, <code>vol</code>, o modo do teclado, <code>transpor</code> e <code>oitava</code>. no celular ela fica fechada em <code>⋯ console de som</code>. as seções mostram o valor atual num chip tracejado: clique nele para ir direto ao controle.</p>
 <p><b>três modos de operação:</b></p>
@@ -1733,7 +1790,7 @@ const MODAL_DOCS = {
 ` },
   '12': { title:'12 · lissajous · a forma de um intervalo', body:`
 <p>uma nota é uma oscilação. ponha uma nota pra mover um ponto na <b>horizontal</b> e outra pra mover o mesmo ponto na <b>vertical</b>: o rastro do ponto é uma <b>figura de Lissajous</b> (Jules Lissajous, 1857, com espelhos presos em diapasões).</p>
-<p><b>razão simples = figura fechada</b> — se as frequências estão numa razão de números pequenos, o desenho se fecha e se repete: uníssono 1:1 é uma linha/elipse, oitava 2:1 um oito, quinta 3:2 um laço de três lóbulos, quarta 4:3, terça maior 5:4… quanto maiores os números, mais complexa a figura — e mais "tensa" a consonância. é a mesma hierarquia da série harmônica (seção 02), agora vista.</p>
+<p><b>razão simples = figura fechada</b> — se as frequências estão numa razão de números pequenos, o desenho se fecha e se repete: uníssono 1:1 é uma linha/elipse, oitava 2:1 um oito, quinta 3:2 um laço de três lóbulos, quarta 4:3, terça maior 5:4… quanto maiores os números, mais complexa a figura — e mais "tensa" a consonância. é a mesma hierarquia da série harmônica (nesta mesma sala), agora vista.</p>
 <p><b>batimento = figura girando</b> — no <em>temperamento igual</em> nenhum intervalo além da oitava é uma razão exata: a quinta temperada é 1,4983, não 1,5. a diferença faz a figura <em>girar devagar</em>, no ritmo do <b>batimento</b> |q·f₂ − p·f₁|: a forma volta a ser a mesma a cada <b>um</b> batimento. quando o batimento passa de ~3 Hz o olho não acompanha, e o painel mostra a figura em câmera lenta (<em>×1/N</em>). troque para <em>afinação justa</em> e a figura congela.</p>
 <p><b>a quinta do lobo</b> — a afinação justa do app é <em>relativa à tônica</em>: cada nota é uma razão pura em relação a ela, não às outras. por isso, em dó justo, C–G é 3:2 exato, mas D–A sai 40:27 (21,5¢ mais estreita) e a figura revela isso. não existe afinação em que todos os intervalos sejam puros ao mesmo tempo — é esse o problema que o temperamento resolve dividindo o erro.</p>
 <p><b>ouvir o batimento</b> — o batimento de uma 5ª, 4ª, 3ª ou 8ª acontece entre <em>harmônicos</em> das duas notas (o 3º da grave com o 2º da aguda, na 5ª). o timbre sintetizado é triangular, só com harmônicos ímpares, então esse batimento quase não se ouve; com o <em>piano de cauda</em> ele aparece.</p>
@@ -1744,7 +1801,7 @@ const MODAL_DOCS = {
 <p><b>frequência = velocidade angular</b> — uma nota de 440 Hz é algo que dá 440 voltas por segundo. um planeta é algo que dá uma volta por ano. a matemática é a mesma; muda só a escala de tempo. aqui cada nota vira um planeta orbitando a tônica, e o giro é desacelerado até o olho acompanhar.</p>
 <p><b>a distância é de Kepler</b> — pela 3ª lei de Kepler (1619) o quadrado do período é proporcional ao cubo do raio da órbita: <em>r ∝ f<sup>−2/3</sup></em>. a nota grave, mais lenta, fica por fora; a aguda, mais rápida, por dentro. uma oitava acima fica 2<sup>2/3</sup> ≈ 1,59 vez mais perto do sol.</p>
 <p><b>razão p:q = ressonância</b> — se as frequências estão em p:q, depois de <em>q</em> voltas do planeta de fora e <em>p</em> do de dentro os dois voltam juntos ao ponto de partida: a figura fecha. no caminho eles se alinham com o sol <b>p − q</b> vezes, em pontos igualmente espaçados — as <em>conjunções</em>. quinta 3:2 = 1 conjunção por ciclo; 13:8 = 5, um pentágono.</p>
-<p><b>temperamento = precessão</b> — no temperamento igual a quinta não é 3:2 exato. as conjunções escorregam um pouco a cada ciclo e a rosa inteira gira; ela volta à mesma forma a cada <b>um batimento</b> |q·f₂ − p·f₁|, o mesmo batimento da seção 12. acima de ~3 Hz o painel mostra em câmera lenta (<em>×1/N</em>). em afinação justa, parada.</p>
+<p><b>temperamento = precessão</b> — no temperamento igual a quinta não é 3:2 exato. as conjunções escorregam um pouco a cada ciclo e a rosa inteira gira; ela volta à mesma forma a cada <b>um batimento</b> |q·f₂ − p·f₁|, o mesmo batimento do lissajous. acima de ~3 Hz o painel mostra em câmera lenta (<em>×1/N</em>). em afinação justa, parada.</p>
 <p><b>o céu de verdade</b> — a segunda linha usa a razão <em>medida</em> dos períodos orbitais, que nunca é exata:</p>
 <p>· <b>Netuno · Plutão</b> — 3:2, uma <b>quinta justa</b>. Plutão dá 2 voltas enquanto Netuno dá 3, e por isso os dois nunca se aproximam, embora as órbitas se cruzem.<br>
 · <b>Io · Europa</b> — 2:1, uma <b>oitava</b>. com Ganimedes formam a cadeia 1:2:4 (ressonância de Laplace): duas oitavas empilhadas.<br>
@@ -1756,27 +1813,17 @@ const MODAL_DOCS = {
 <p><b>o experimento</b> — em 1787 Ernst Chladni espalhou areia numa placa de metal presa pelo centro e passou um arco de violino na borda. a placa vibrou e a areia correu para algumas linhas, formando desenhos simétricos. cada nota que a placa "cantava" tinha o seu desenho.</p>
 <p><b>linhas nodais</b> — a placa vibra como uma onda parada: em alguns lugares sobe e desce muito (ventres), em outros fica parada (nós). a areia é jogada para fora dos ventres e se acumula nos nós. o desenho é o <em>mapa do que não vibra</em>. aqui cada grão leva um chute aleatório proporcional à vibração no ponto onde está, e é só isso que forma a figura.</p>
 <p><b>modo (n,m)</b> — numa placa quadrada idealizada, cada modo é a soma de duas ondas paradas cruzadas: cos(nπx)·cos(mπy) ± cos(mπx)·cos(nπy). n e m contam as meias-ondas em cada direção; o sinal escolhe entre as duas combinações (por isso há (1,2)+ e (1,2)−, de mesma frequência e desenhos diferentes).</p>
-<p><b>a série da placa não é a série harmônica</b> — numa corda ou num tubo os modos vibram em 1, 2, 3, 4, 5… vezes a fundamental (seção 02): por isso a nota soa "afinada" e os harmônicos formam oitava, quinta e terça. numa placa a frequência cresce com <b>n² + m²</b>: 1, 2, 4, 5, 8, 9, 10, 13… o 3 não existe, então não existe a quinta; os modos caem entre as teclas. é por isso que sino, prato, gongo e a própria placa soam <em>metálicos</em> e de altura ambígua: os parciais são <em>inarmônicos</em>. a lei n² + m² é a de uma placa apoiada nas bordas; a placa livre de Chladni tem números um pouco diferentes, igualmente inarmônicos.</p>
+<p><b>a série da placa não é a série harmônica</b> — numa corda ou num tubo os modos vibram em 1, 2, 3, 4, 5… vezes a fundamental (série harmônica, nesta mesma sala): por isso a nota soa "afinada" e os harmônicos formam oitava, quinta e terça. numa placa a frequência cresce com <b>n² + m²</b>: 1, 2, 4, 5, 8, 9, 10, 13… o 3 não existe, então não existe a quinta; os modos caem entre as teclas. é por isso que sino, prato, gongo e a própria placa soam <em>metálicos</em> e de altura ambígua: os parciais são <em>inarmônicos</em>. a lei n² + m² é a de uma placa apoiada nas bordas; a placa livre de Chladni tem números um pouco diferentes, igualmente inarmônicos.</p>
 <p><b>ressonância</b> — a placa só desenha quando a frequência que a excita bate num modo. use <em>varrer frequência</em>: uma senoide sobe e para em cada modo até a areia formar a figura; entre um modo e outro a areia fica parada. toque uma nota no piano de baixo: o painel mostra o modo mais próximo e a quantos cents ele está.</p>
-<p><b>aba intervalo (didática)</b> — aqui a razão do intervalo p:q escolhe o modo (p,q). não é o que uma placa real faria com duas notas (com várias frequências ao mesmo tempo a areia não assenta), mas mostra a mesma hierarquia das seções 12 e 13: números pequenos, figuras simples.</p>
+<p><b>aba intervalo (didática)</b> — aqui a razão do intervalo p:q escolhe o modo (p,q). não é o que uma placa real faria com duas notas (com várias frequências ao mesmo tempo a areia não assenta), mas mostra a mesma hierarquia do lissajous e das órbitas: números pequenos, figuras simples.</p>
 <p><b>a história</b> — Chladni mostrou as figuras a Napoleão em 1808, que mandou a Academia de Paris oferecer um prêmio a quem explicasse a matemática. Sophie Germain ganhou em 1816, a primeira mulher premiada pela Academia; a teoria completa veio com Kirchhoff em 1850. hoje o mesmo método é usado para afinar o tampo de violões e violinos.</p>
 ` },
   'progress': { title:'progresso · ordem de aprendizado', body:`
-<p>a página está organizada em <b>ordem pedagógica</b> — do concreto ao abstrato, do isolado ao integrado. cada seção depende cognitivamente das anteriores:</p>
-<p><b>01 tônica</b> — o ponto de referência. uma nota apenas.<br>
-<b>02 série harmônica</b> — <em>por que</em> as notas existem. a física do som que justifica tudo o que vem.<br>
-<b>03 escala</b> — sequência de notas e afinação (temperamento igual × justa).<br>
-<b>04 modo</b> — o padrão de intervalos que dá o caráter.<br>
-<b>05 caráter do modo</b> — a nota característica e como o modo soa.<br>
-<b>06 padrões melódicos</b> — exercícios práticos para internalizar o modo.<br>
-<b>07 campo harmônico</b> — empilhar terças. transição da melodia para harmonia.<br>
-<b>08 cadências</b> — sequências de acordes. composição harmônica básica.<br>
-<b>09 círculo das quintas</b> — relações entre tonalidades. modulação.<br>
-<b>10 tonnetz</b> — geometria das relações harmônicas.<br>
-<b>11 piano circular</b> — a mesma geometria aplicada ao teclado: croma no ângulo, oitava no raio.<br>
-<b>12 lissajous</b> — o intervalo como forma: razões simples, batimento, afinação.<br>
-<b>13 órbitas</b> — o intervalo como sistema solar: ressonância, conjunções, Kepler.<br>
-<b>14 chladni</b> — o som desenhado na areia: modos, ressonância, por que o metal soa inarmônico.</p>
+<p>as salas seguem uma <b>ordem pedagógica</b> — do concreto ao abstrato, do isolado ao integrado. a <b>tônica</b>, o ponto de referência, fica na estante, no topo, e vale para todas.</p>
+<p><b>escala e modo</b> — a escala e a afinação (temperamento igual × justa); o modo, padrão de intervalos que dá o caráter; a nota característica; padrões melódicos para internalizar o modo.<br>
+<b>harmonia</b> — campo harmônico (empilhar terças, da melodia para a harmonia) e cadências.<br>
+<b>mapas</b> — círculo das quintas (relações entre tonalidades), tonnetz (geometria da harmonia) e piano circular (croma no ângulo, oitava no raio).<br>
+<b>som e física</b> — série harmônica (<em>por que</em> as notas existem), lissajous (o intervalo como forma), órbitas (o intervalo como sistema solar) e chladni (o som desenhado na areia).</p>
 <p>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</p>
 <p><b>marque seu nível de entendimento</b> em cada seção clicando no círculo ao lado do <em>?</em>. quatro níveis:</p>
 <p><b>○</b> · não vi ainda — seção sem progresso.<br>
@@ -2342,7 +2389,6 @@ function renderTonics(){
       el.appendChild(b);
     });
   });
-  document.getElementById('tonic-hint').textContent = tonicName();
 }
 
 function renderCatTabs(){
@@ -5535,7 +5581,7 @@ function syncCrossSectionHighlights(){
 }
 
 // ============ PROGRESS / LEVEL SYSTEM ============
-const SECTION_IDS = ['tonic','harmonic','scale','mode','character','patterns','harmonic-field','cadences','circle','tonnetz','radial-piano','lissajous','orbits','chladni'];
+const SECTION_IDS = ['harmonic','scale','mode','character','patterns','harmonic-field','cadences','circle','tonnetz','radial-piano','lissajous','orbits','chladni'];
 const LEVEL_GLYPHS = ['○', '◔', '◕', '●'];
 const LEVEL_TIPS = ['não vi ainda', 'explorei', 'entendi', 'domino'];
 let levels = {}; // section_id -> level (0..3)
@@ -5805,16 +5851,20 @@ function applyHashToState(){
   return touched;
 }
 let _hashUpdateLock = false;
-function writeHashFromState(){
-  if(_hashUpdateLock) return;
-  const parts = [];
+function hashFor(sala){
+  const parts = [sala];
   parts.push('t=' + NOTES[tonic]);
   if(MODES[modeIdx] && MODES[modeIdx].en) parts.push('m=' + MODES[modeIdx].en);
   if(voicing && voicing !== 'triad') parts.push('v=' + voicing);
   if(inversion > 0) parts.push('i=' + inversion);
   if(tuningMode === 'just') parts.push('u=j');
   if(a4Hz !== 440) parts.push('a=' + a4Hz);
-  const newHash = '#' + parts.join('&');
+  return '#' + parts.join('&');
+}
+function writeHashFromState(){
+  document.querySelectorAll('#salas-nav a[data-sala]').forEach(function(a){ a.setAttribute('href', hashFor(a.dataset.sala)); });
+  if(_hashUpdateLock) return;
+  const newHash = hashFor(salaAtual);
   if(window.location.hash !== newHash){
     try{ history.replaceState(null, '', newHash); }catch(e){}
   }
@@ -5824,9 +5874,125 @@ window.addEventListener('hashchange', function(){
   _hashUpdateLock = true;
   if(applyHashToState()) renderAll();
   _hashUpdateLock = false;
+  // link antigo (#t=C&m=dorian, sem sala) abre em escala e modo
+  const s = salaDoHash() || (window.location.hash.length > 1 ? 'escala' : salaAtual);
+  if(s !== salaAtual) setSala(s);
+  else writeHashFromState();
 });
 
+// ============ SALAS ============
+// a página é dividida em 4 salas; só uma aparece por vez. o endereço guarda a sala na frente:
+// #harmonia&t=C&m=dorian. sem hash, abre na última sala usada (localStorage).
+var SALAS = ['escala','harmonia','mapas','som'];
+var salaAtual = 'escala';
+function salaDoHash(){
+  const h = window.location.hash.slice(1).split('&')[0];
+  return SALAS.indexOf(h) >= 0 ? h : null;
+}
+function setSala(id, opts){
+  opts = opts || {};
+  if(SALAS.indexOf(id) < 0) id = 'escala';
+  const mudou = id !== salaAtual;
+  salaAtual = id;
+  document.querySelectorAll('.sala').forEach(function(el){ el.hidden = el.dataset.sala !== id; });
+  document.querySelectorAll('#salas-nav a[data-sala]').forEach(function(a){
+    if(a.dataset.sala === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  try{ localStorage.setItem('mscth.sala', id); }catch(e){}
+  if(opts.push && mudou){ try{ history.pushState(null, '', hashFor(id)); }catch(e){} }
+  writeHashFromState();
+  if(opts.foco){
+    window.scrollTo(0, 0);
+    const t = document.getElementById('sala-' + id + '-t');
+    if(t) t.focus({ preventScroll:true });
+  }
+  // desenhos que medem o próprio tamanho (pentagrama, canvas) refazem a conta agora que a sala apareceu
+  window.dispatchEvent(new Event('resize'));
+}
+document.querySelectorAll('#salas-nav a[data-sala]').forEach(function(a){
+  a.addEventListener('click', function(e){
+    if(e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; // nova aba: deixa o link seguir
+    e.preventDefault();
+    setSala(a.dataset.sala, { push:true, foco:true });
+  });
+});
+
+// alturas da estante e da barra de salas (celular) viram variáveis de CSS: o resto gruda embaixo delas
+(function(){
+  const est = document.getElementById('audio-status');
+  const nav = document.getElementById('salas-nav');
+  const root = document.documentElement;
+  function medir(){
+    root.style.setProperty('--estante-h', est.offsetHeight + 'px');
+    const fixo = getComputedStyle(nav).position === 'fixed';
+    root.style.setProperty('--nav-h', fixo ? nav.offsetHeight + 'px' : '0px');
+  }
+  medir();
+  if('ResizeObserver' in window){ const ro = new ResizeObserver(medir); ro.observe(est); ro.observe(nav); }
+  window.addEventListener('resize', medir);
+})();
+
+// ============ ESTANTE ============
+// faixa fixa do topo: tônica, modo e as notas da escala. é onde se troca o tom.
+function renderEstante(){
+  const ts = document.getElementById('estante-tonic');
+  const ms = document.getElementById('estante-mode');
+  const ol = document.getElementById('estante-notas');
+  if(ts){
+    ts.innerHTML = '';
+    NOTES.forEach(function(n, i){
+      const o = document.createElement('option');
+      o.value = i; o.textContent = tonicNameFor(i, currentMode());
+      ts.appendChild(o);
+    });
+    ts.value = String(tonic);
+  }
+  if(ms){
+    ms.innerHTML = '';
+    CATEGORIES.forEach(function(c){
+      const list = modesInCategory(c.id);
+      if(!list.length) return;
+      const g = document.createElement('optgroup');
+      g.label = c.label;
+      list.forEach(function(x){
+        const o = document.createElement('option');
+        o.value = x.i; o.textContent = x.m.pt;
+        g.appendChild(o);
+      });
+      ms.appendChild(g);
+    });
+    ms.value = String(modeIdx);
+  }
+  if(ol){
+    ol.innerHTML = '';
+    getCurrentScale().forEach(function(n, i){
+      const li = document.createElement('li');
+      li.textContent = n.name;
+      if(i === 0) li.className = 'tonica';
+      ol.appendChild(li);
+    });
+  }
+}
+(function(){
+  const ts = document.getElementById('estante-tonic');
+  const ms = document.getElementById('estante-mode');
+  if(ts) ts.addEventListener('change', function(){
+    tonic = parseInt(ts.value, 10) % 12;
+    renderAll();
+    playPitch(0, 0, 0.02, 0.4, 0.16);
+    pianoEchoMidiList([60 + tonic], 500);
+    logTonalNote(tonic, tonicName());
+  });
+  if(ms) ms.addEventListener('change', function(){
+    const i = parseInt(ms.value, 10);
+    if(!MODES[i]) return;
+    modeIdx = i; categoryId = MODES[i].cat;
+    renderAll();
+  });
+})();
+
 function renderAll(){
+  renderEstante();
   renderTonics();
   if(typeof heroBuild === 'function') heroBuild();
   renderCatTabs();
@@ -6217,7 +6383,7 @@ function renderDailyBanner(){
       modeIdx = c.mode;
       categoryId = MODES[c.mode].cat;
       renderAll();
-      // scroll pra cadências (se a seção existir)
+      setSala('harmonia', { push:true });
       const sec = document.querySelector('section[data-section-id="cadence"], section[data-section-id="cadences"]');
       if(sec) sec.scrollIntoView({ behavior: REDUCED_MOTION ? 'auto' : 'smooth', block: 'start' });
       closeDrawer();
@@ -6546,7 +6712,11 @@ document.addEventListener('keydown', function(e){
 const PRO_MODE = document.documentElement.classList.contains('pro');
 if(!PRO_MODE) loadLevels();
 applyHashToState();
+salaAtual = salaDoHash() || (window.location.hash.length > 1 ? 'escala' : null) || (function(){
+  try{ const v = localStorage.getItem('mscth.sala'); return SALAS.indexOf(v) >= 0 ? v : null; }catch(e){ return null; }
+})() || 'escala';
 renderAll();
+setSala(salaAtual);
 if(!PRO_MODE) applyLevels();
 renderDailyBanner();
 maybeShowWelcome();

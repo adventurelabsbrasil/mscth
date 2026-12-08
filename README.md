@@ -10,7 +10,7 @@
 
 ## escopo
 
-14 seções interativas em **ordem pedagógica** (do concreto ao abstrato), com piano sticky no rodapé. O **console de som** acima das teclas vale para a página inteira: timbre (piano · sintético), tempo com tap, metrônomo (2/4 · 3/4 · 4/4), diapasão A4 (415–466 Hz), afinação igual/justa, volume, modo do teclado, transpor e oitava. `?pro` no endereço abre o **modo músico** (sem níveis, progresso nem desafio).
+14 seções interativas em **4 salas** — *escala e modo*, *harmonia*, *mapas* e *som e física* — em ordem pedagógica (do concreto ao abstrato), com piano sticky no rodapé. A **estante**, fixa no topo, mostra a tônica, o modo e as notas da escala, e é onde se troca o tom. O endereço guarda a sala e o tom (`#harmonia&t=D&m=dorian`); links antigos sem sala (`#t=D&m=dorian`) abrem em *escala e modo*. Sem endereço, o app abre na última sala usada; a apresentação do topo só aparece na primeira visita. O **console de som** acima das teclas vale para a página inteira: timbre (piano · sintético), tempo com tap, metrônomo (2/4 · 3/4 · 4/4), diapasão A4 (415–466 Hz), afinação igual/justa, volume, modo do teclado, transpor e oitava. `?pro` no endereço abre o **modo músico** (sem níveis, progresso nem desafio).
 
 1. **tônica** — 12 notas cromáticas, transposição completa
 2. **série harmônica · timbre** — 16 parciais com cents off, presets (senoide, quadrada, serra, órgão), síntese aditiva clicável e ativável parcial-a-parcial
@@ -35,7 +35,7 @@
 
 Cada seção tem botão `?` que abre modal explicativo com profundidade teórica em pt-br — incluindo referências históricas (Bach, Fourier, Helmholtz, Euler, Riemann, Tymoczko, Wagner, Coltrane, Beatles, Bacharach, Jobim, Stevie Wonder).
 
-**Drawer lateral** (`≡ menu`) duplica todos os controles para mudança rápida sem rolar a tela.
+**Drawer lateral** (`≡ menu`) reúne progresso, desafio do dia, voicing, inversão, tema, cores e o link de compartilhar.
 
 ---
 
