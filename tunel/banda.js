@@ -7,7 +7,7 @@ const GM_FAM = ['piano', 'percussão cromática', 'órgão', 'guitarra', 'baixo'
 const GM_NAME = {0:'piano', 1:'piano brilhante', 2:'piano elétrico', 4:'piano elétrico', 5:'piano elétrico', 6:'cravo', 11:'vibrafone', 16:'órgão', 19:'órgão de tubos',
   24:'violão nylon', 25:'violão aço', 26:'guitarra jazz', 27:'guitarra limpa', 28:'guitarra abafada', 29:'guitarra overdrive', 30:'guitarra distorcida', 31:'guitarra harmônicos',
   32:'baixo acústico', 33:'baixo (dedo)', 34:'baixo (palheta)', 35:'baixo fretless', 36:'baixo slap', 37:'baixo slap', 38:'baixo synth', 39:'baixo synth',
-  40:'violino', 41:'viola', 42:'violoncelo', 43:'contrabaixo', 48:'cordas', 49:'cordas', 52:'coro', 56:'trompete', 57:'trombone', 60:'trompa', 61:'metais',
+  40:'violino', 41:'viola', 42:'violoncelo', 43:'contrabaixo', 48:'cordas', 49:'cordas', 52:'coro', 53:'voz (ooh)', 54:'voz sintética', 85:'voz solo (synth)', 56:'trompete', 57:'trombone', 60:'trompa', 61:'metais',
   65:'sax alto', 66:'sax tenor', 71:'clarinete', 73:'flauta', 80:'synth solo', 81:'synth solo', 88:'synth pad'};
 // distorção da guitarra (0 limpa → 1 saturada): é o que vai virar "raio" no desenho
 const GM_DRIVE = {24:0, 25:0, 26:.05, 27:.1, 28:.15, 29:.6, 30:1, 31:.25};
@@ -26,7 +26,9 @@ function buildParts(r){
   r.notes.forEach(n => { const k = key(n); if(idx[k] == null){ idx[k] = parts.length;
       const nm = r.names && r.names[n.tr], gn = gmName(n.prog || 0);
       parts.push({id:k, name: nm && (nm.match(/[a-z0-9]/gi) || []).length >= 2 && !/^(control track|track ?\d*|untitled)$/i.test(nm) ? nm : gn, gm: gn, prog: n.prog || 0, fam: gmFam(n.prog || 0),
-        drive: GM_DRIVE[n.prog] != null ? GM_DRIVE[n.prog] : 0, n: 0, mute: false, solo: false}); }
+        drive: GM_DRIVE[n.prog] != null ? GM_DRIVE[n.prog] : 0, n: 0, mute: false, solo: false});
+      const P = parts[parts.length - 1];   // voz: pelo nome da trilha (vocal, voice, voz, canto…) ou pelos instrumentos de voz do GM
+      if(/voc|voice|vox|voz|canto|sing|lyric|lead ?vox/i.test(nm || '') || [52, 53, 54, 85].includes(n.prog)){ P.fam = 'voz'; P.vocal = true; if(!nm) P.name = 'voz'; } }
     parts[idx[k]].n++; (parts[idx[k]].cvs = parts[idx[k]].cvs || []).push(n.cv == null ? 100 / 127 : n.cv); });
   // volume de cada parte: o do canal no arquivo (mediana; curva GM ≈ quadrado, 100 = 1) e quantas notas ela toca junto (acorde de 3 não soa 3× mais alto)
   const cvG = a => { const b = a.slice().sort((x, y) => x - y), m = b[b.length >> 1]; return Math.min(1.6, Math.pow(m / (100 / 127), 2)); };
@@ -203,7 +205,7 @@ function drawBolt(ctx, w, HW, NX, NY, A, drv, NOW, SC){
   // raio = um passeio aleatório (serpenteia em curvas grandes) + quinas pequenas por cima; pula pontos pra os trechos ficarem retos e longos
   const P = [], step = Math.max(1, Math.round(N / Math.max(3, (w.ts[N - 1] - w.ts[0]) * 12))); let walk = 0;
   for(let i = 0; i < N; i += step){ const p = w.pts[i]; if(!isFinite(p[0])){ P.push(null); walk = 0; continue; }
-    const sd = base + i * 1.37 + (crackle(i) ? tick * 0.913 : 0), J = HW[i] * (1.2 + 3 * drv);
+    const sd = base + i * 1.37 + (crackle(i) ? tick * 0.913 : 0), J = HW[i] * (0.7 + 1.6 * drv);
     walk = walk * 0.5 + (cymH(sd) - 0.5) * 2 * J; const jag = (cymH(sd + 0.29) - 0.5) * J * 0.4;
     P.push([p[0] + NX[i] * (walk + jag), p[1] + NY[i] * (walk + jag), A[i]]); }
   { const p = w.pts[N - 1]; if(isFinite(p[0]) && (N - 1) % step) P.push([p[0], p[1], A[N - 1]]); }
@@ -219,7 +221,7 @@ function drawBolt(ctx, w, HW, NX, NY, A, drv, NOW, SC){
   for(let k = 0; k < nb; k++){
     const sd = base + k * 5.3 + (w.live ? tick * 0.37 : 0), i = Math.max(0, Math.min(P.length - 2, Math.floor(cymH(sd) * (P.length - 1)))), a = P[i], b = P[i + 1]; if(!a || !b) continue;
     let tx = b[0] - a[0], ty = b[1] - a[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
-    const side = cymH(sd + 1.1) < 0.5 ? -1 : 1, rot = side * (0.5 + 0.6 * cymH(sd + 2.2)), L = HW[Math.min(N - 1, i * step)] * (3 + 6 * drv) * (0.5 + cymH(sd + 3.3));
+    const side = cymH(sd + 1.1) < 0.5 ? -1 : 1, rot = side * (0.5 + 0.6 * cymH(sd + 2.2)), L = HW[Math.min(N - 1, i * step)] * (2 + 3.5 * drv) * (0.5 + cymH(sd + 3.3));
     let dx = tx * Math.cos(rot) - ty * Math.sin(rot), dy = tx * Math.sin(rot) + ty * Math.cos(rot); const br = [[a[0], a[1], a[2] * 0.8]];
     for(let j = 1; j <= 3; j++){ const last = br[j - 1], jit = (cymH(sd + j * 4.4) - 0.5) * 0.9; const ddx = dx * Math.cos(jit) - dy * Math.sin(jit), ddy = dx * Math.sin(jit) + dy * Math.cos(jit);
       br.push([last[0] + ddx * L / 3, last[1] + ddy * L / 3, a[2] * 0.8 * (1 - j / 4)]); }
@@ -288,8 +290,8 @@ function guitarNow(ctx, w, HW, NX, NY, A, drv, NOW, SC){
   if(atkS < 0.25 && w.ts[0] <= w.s + 1e-6){   // ataque: descarga que estala e some
     const k = 1 - atkS / 0.25, tick = Math.floor(performance.now() / 45), head = w.pts[N - 1]; if(!isFinite(head[0])) return;
     drawBolt(ctx, w, HW, NX, NY, A.map(a => Math.min(1, a * (1 + k))), drv, NOW, SC);
-    const white = mix(COL[w.m % 12], [255, 255, 255], 0.7), nb = 3 + Math.round(4 * drv);
-    for(let b = 0; b < nb; b++){ const sd = w.s * 13.1 + b * 7.7 + tick * 0.41, an = cymH(sd) * 6.283, L = HW[N - 1] * (5 + 9 * drv) * (0.5 + cymH(sd + 1.3)) * (0.6 + 0.4 * k);
+    const white = mix(COL[w.m % 12], [255, 255, 255], 0.7), nb = 2 + Math.round(3 * drv);
+    for(let b = 0; b < nb; b++){ const sd = w.s * 13.1 + b * 7.7 + tick * 0.41, an = cymH(sd) * 6.283, L = HW[N - 1] * (3 + 5 * drv) * (0.5 + cymH(sd + 1.3)) * (0.6 + 0.4 * k);
       let x = head[0], y = head[1]; ctx.beginPath(); ctx.moveTo(x, y);
       for(let j = 1; j <= 4; j++){ const a2 = an + (cymH(sd + j * 2.9) - 0.5) * 1.1; x += Math.cos(a2) * L / 4; y += Math.sin(a2) * L / 4; ctx.lineTo(x, y); }
       ctx.strokeStyle = rgba(white, 0.9 * k); ctx.lineWidth = (0.6 + 0.8 * drv) * px * (0.5 + k); ctx.stroke(); }
@@ -297,4 +299,35 @@ function guitarNow(ctx, w, HW, NX, NY, A, drv, NOW, SC){
   if(w.live && w.d >= 1 && atkS >= 0.1){   // nota longa sustentando: crepita na ponta (o último meio tempo)
     let i0 = N - 1; while(i0 > 0 && w.ts[i0 - 1] >= NOW - 0.5) i0--;
     if(N - i0 >= 2){ const s = slice(i0); drawBolt(ctx, s.w, s.HW, s.NX, s.NY, s.A, drv * 0.8, NOW, SC); } }
+}
+
+// ── voz: véu de respiração ───────────────────────────────────────────────────────
+// a voz é o único instrumento feito de ar: fita translúcida sem núcleo duro, vibrato nas notas longas,
+// deslizando de uma nota pra outra dentro da frase (portamento) e um sopro de luz no começo de cada frase (a inspiração).
+const VOX_VIB_HZ = 5.5;
+function vocalVibrato(w, HW){
+  const N = w.pts.length; if(N < 3) return; const cpb = VOX_VIB_HZ * 60 / st.bpm;   // ondas por tempo
+  let nx = 0, ny = -1; const out = [];
+  for(let i = 0; i < N; i++){ const a = w.pts[Math.max(0, i - 1)], b = w.pts[Math.min(N - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+    if(l > 1e-6 && isFinite(l)){ nx = -dy / l; ny = dx / l; }
+    const t = w.ts[i] - w.s, ramp = Math.max(0, Math.min(1, (t - 0.35) / 0.5)), o = HW[i] * 0.8 * ramp * Math.sin(2 * Math.PI * cpb * t), p = w.pts[i];   // o vibrato entra depois do ataque
+    out.push([p[0] + nx * o, p[1] + ny * o, p[2]]); }
+  w.pts = out;
+}
+// sopro no começo da frase: brilho macio que se abre e some (~0,45 s)
+function vocalBreath(ctx, q, m, ageS, SC){
+  if(ageS < 0 || ageS > 0.45 || !isFinite(q[0])) return; const k = ageS / 0.45, R = (10 + 30 * k) * SC / 0.7;
+  const G = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], R); G.addColorStop(0, col(m, 0.35 * (1 - k))); G.addColorStop(1, col(m, 0));
+  ctx.fillStyle = G; ctx.beginPath(); ctx.arc(q[0], q[1], R, 0, 6.283); ctx.fill();
+}
+// som: um "ah" feito pelas vogais (formantes) sobre uma serra, com vibrato que entra depois do ataque
+function vocalVoice(part, m, when, durS, vel){
+  const f = 440 * Math.pow(2, (m - 69) / 12), v = (0.3 + 0.9 * (vel == null ? 0.8 : vel)) * partGain(part), end = when + Math.max(0.12, durS);
+  const o = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), mixG = ac.createGain(), env = ac.createGain();
+  o.type = 'sawtooth'; o.frequency.value = f; lfo.frequency.value = VOX_VIB_HZ;
+  lg.gain.setValueAtTime(0, when); lg.gain.linearRampToValueAtTime(f * 0.012, when + 0.45); lfo.connect(lg); lg.connect(o.frequency);
+  [[730, 8, 1], [1090, 10, 0.5], [2440, 12, 0.22]].forEach(([fr, q, g]) => { const bp = ac.createBiquadFilter(), gg = ac.createGain(); bp.type = 'bandpass'; bp.frequency.value = fr; bp.Q.value = q; gg.gain.value = g; o.connect(bp); bp.connect(gg); gg.connect(mixG); });
+  env.gain.setValueAtTime(0, when); env.gain.linearRampToValueAtTime(0.9 * v, when + 0.07); env.gain.setTargetAtTime(0.75 * v, when + 0.07, 0.3); env.gain.setTargetAtTime(0, end, 0.12);
+  mixG.connect(env); env.connect(master); o.start(when); lfo.start(when); o.stop(end + 0.8); lfo.stop(end + 0.8);
+  return true;
 }

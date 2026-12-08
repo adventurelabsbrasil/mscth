@@ -461,6 +461,7 @@ if(/panel/.test(location.hash)){ $('panel').classList.add('open'); $('gear').cla
 let ac=null, master=null, schedUntil=0, polyGain=1;
 function initAudio(){ if(ac) return; ac=new (window.AudioContext||window.webkitAudioContext)(); master=ac.createGain(); master.gain.value=0.22; master.connect(ac.destination); }
 function voice(m,when,dur,role,vel,part){
+  if(part!=null && PARTS[part] && PARTS[part].vocal && vocalVoice(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // voz: "ah" pelas vogais, com vibrato
   if(part!=null && PARTS[part] && instSample(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // banda: instrumento com som gravado (guitarra, baixo) toca com ele
   if(st.instr!=='piano' && part!=null && partVoice(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // sem gravação: timbre sintético da família
   const pg=part!=null&&PARTS[part]?partGain(PARTS[part])/Math.max(0.05,polyGain):1;   // na banda, o volume é o da parte (não o da música inteira)
@@ -1565,7 +1566,8 @@ function frame(ts){
 
   // contorno: liga o fim de cada nota da melodia ao começo da próxima
   if(L.contorno && L.melodia){
-    const mel=notesIn(from,NOW).filter(n=>n[3]==='melodia' && n[1]<=NOW).sort((a,b)=>a[1]-b[1]||b[0]-a[0]);
+    const mel=notesIn(from,NOW).filter(n=>n[3]==='melodia' && n[1]<=NOW && !(n[5]!=null&&PARTS[n[5]]&&PARTS[n[5]].vocal)).sort(   // a voz já desliza entre as notas
+      (a,b)=>a[1]-b[1]||b[0]-a[0]);
     const top=[]; mel.forEach(n=>{ const l=top[top.length-1]; if(l && Math.abs(l[1]-n[1])<1e-6) return; top.push(n); });
     ctx.lineWidth=1.2*SC/0.7; ctx.lineCap='round'; ctx.lineJoin='round';
     for(let i=1;i<top.length;i++){ const a=top[i-1], b=top[i]; const ta=Math.min(a[1]+BASE_RAW_DUR(a),b[1]);
@@ -1594,6 +1596,7 @@ function frame(ts){
     }
     const fam=w.part&&w.part.fam, drv=fam==='guitarra'?w.part.drive:0;
     if(fam==='baixo') bassWave(w,HW);   // baixo: onda grossa e lenta
+    const VOX=fam==='voz'; if(VOX) vocalVibrato(w,HW);   // voz: vibrato nas notas longas
     let nx=0, ny=-1;   // normal na tela, pela tangente média (vizinhos)
     for(let i=0;i<N;i++){ const a=w.pts[Math.max(0,i-1)], b=w.pts[Math.min(N-1,i+1)], dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy);
       if(l>1e-6 && isFinite(l)){ nx=-dy/l; ny=dx/l; } NX.push(nx); NY.push(ny); }
@@ -1607,6 +1610,10 @@ function frame(ts){
     const CH=3, chunks=[];
     for(let c=0;c<N-1;c+=CH){ const e=Math.min(c+CH,N-1); let ok=true; for(let i=c;i<=e;i++) if(!isFinite(w.pts[i][0])){ ok=false; break; }
       const al=(A[c]+A[e])/2; chunks.push({c,e,ok:ok&&al>=0.02,al}); }
+    if(VOX){   // voz: véu de vapor contínuo (uma fita só, sem emendas), sem núcleo duro nem ponta
+      let c0=-1; const flush=e=>{ if(c0<0||e<=c0) return; let al=0; for(let i=c0;i<=e;i++) al+=A[i]; al/=(e-c0+1);
+        ribbon(c0,e,3.4,al*0.07); ribbon(c0,e,2,al*0.13); ribbon(c0,e,1,al*0.28); };
+      for(let i=0;i<N;i++){ if(isFinite(w.pts[i][0])){ if(c0<0) c0=i; } else { flush(i-1); c0=-1; } } flush(N-1); return; }
     chunks.forEach((k,ix)=>{ if(!k.ok) return;
       const glow=L.brilho && NOW-(w.ts[k.c]+w.ts[k.e])/2<1.5;
       if(glow) ribbon(k.c,k.e,3.2,k.al*0.16);
@@ -1618,6 +1625,15 @@ function frame(ts){
     if(drv>=0.3){ roughEdge(ctx,w,HW,NX,NY,A,drv,SC); guitarNow(ctx,w,HW,NX,NY,A,drv,NOW,SC); }   // distorção: rastro áspero; raio só no ataque e na sustentação
     if(fam==='baixo') bassKickPulse(ctx,w,NOW,SC);
   });
+  // voz: desliza de uma nota pra próxima dentro da frase (portamento) e sopra no começo de cada frase
+  { const vox={}; notes.forEach(n=>{ const p=n[5]!=null?PARTS[n[5]]:null; if(p&&p.vocal) (vox[n[5]]=vox[n[5]]||[]).push(n); });
+    Object.values(vox).forEach(arr=>{ arr.sort((a,b)=>a[1]-b[1]);
+      arr.forEach((b,i)=>{ const a=arr[i-1], gap=a?b[1]-(a[1]+a[2]):9;
+        if(a && gap>=-0.05 && gap<0.3 && b[1]<=NOW){ const t0=Math.max(from,a[1]+a[2]-0.12), p0=pt(a[0],t0), p1=pt(b[0],b[1]), pc=pt(a[0],(t0+b[1])/2);
+          if(isFinite(p0[0]+p1[0]+pc[0])&&!near(p0)&&!near(p1)){ const f=fadeAt(b[1]);
+            [[9,0.05],[4.5,0.1],[1.8,0.22]].forEach(([wd,al])=>{ const g=ctx.createLinearGradient(p0[0],p0[1],p1[0],p1[1]); g.addColorStop(0,col(a[0],al*f)); g.addColorStop(1,col(b[0],al*f));
+              ctx.strokeStyle=g; ctx.lineWidth=wd*SC/0.7; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(p0[0],p0[1]); ctx.quadraticCurveTo(pc[0],pc[1],p1[0],p1[1]); ctx.stroke(); }); } }
+        if(gap>=0.5) vocalBreath(ctx,pt(b[0],b[1]),b[0],(NOW-b[1])*60/st.bpm,SC); }); }); }
 
   // cabeça
   ctx.globalCompositeOperation='source-over';
