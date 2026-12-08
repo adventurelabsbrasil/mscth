@@ -5,9 +5,11 @@ let DRUM_MAXT = 0;         // maior intervalo útil pra procurar batidas antigas
 const DRUM_LIVE = {};      // peça → {t: performance.now() em s, v} das batidas ao vivo (clique ou MIDI)
 
 // General MIDI, canal 10 → peça do kit
-// 31 baquetas (contagem) · 37 baqueta no aro da caixa (cross-stick) · 40 aro e pele juntos (rimshot) · 54 meia-lua · 56 cowbell
+// 31 baquetas (contagem) · 37 baqueta no aro da caixa (cross-stick) · 40 caixa eletrônica (GM: é uma caixa — muito MIDI de rock usa como caixa principal) · 54 meia-lua · 56 cowbell
+// RIM (127, fora do GM) = aro e pele juntos (rimshot): só o teclado (B) e os exemplos do app geram
+const RIM = 127;
 // 90 chimbal meio aberto: fora do General MIDI (mesma tecla do Virtuosity), só pelo teclado do computador
-const GM_KIT = {31:'sticks',35:'kick',36:'kick',37:'snare',38:'snare',39:'clap',40:'snare',41:'floor2',43:'floor',45:'tom2',47:'tom2',48:'tom1',50:'tom1',
+const GM_KIT = {31:'sticks',35:'kick',36:'kick',37:'snare',38:'snare',39:'clap',40:'snare',127:'snare',41:'floor2',43:'floor',45:'tom2',47:'tom2',48:'tom1',50:'tom1',
   42:'hh',44:'hh',46:'hh',90:'hh',49:'crash',57:'crash2',52:'china',55:'splash',51:'ride',53:'ride',59:'ride',54:'tamb',56:'cow'};
 // posição normalizada no quadro (x pela largura, y e raio pela altura); o baterista fica embaixo
 const KX = X => X / 1.667;
@@ -33,7 +35,7 @@ const RING_STYLE = {kick:[30,2.6,[232,69,30]], snare:[20,1.7,[240,236,225]], tom
   floor2:[29,1.5,[236,130,70]], hh:[9,1,[240,192,64]], ride:[12,1,[240,192,64]], crash:[38,1.3,[240,192,64]], crash2:[44,1.3,[250,214,120]],
   splash:[30,1.2,[240,192,64]], china:[50,1.3,[226,170,70]], tamb:[13,1,[236,222,170]], cow:[7,1.6,[205,205,215]], sticks:[5,1.2,[214,190,150]], clap:[17,1,[240,236,225]]};
 // por nota, quando a articulação muda o desenho dentro da mesma peça
-const NOTE_RING = {37:[13,0.9,[240,236,225]], 40:[21,2.6,[255,255,255]]};   // cross-stick: anel pequeno e fino · rimshot: caixa mais grossa e branca
+const NOTE_RING = {37:[13,0.9,[240,236,225]], 127:[21,2.6,[255,255,255]]};   // cross-stick: anel pequeno e fino · rimshot: caixa mais grossa e branca
 const KIT_DECAY = {crash:.45, crash2:.45, splash:.3, china:.5, ride:.3, hh:.12, kick:.14, snare:.14, tom1:.16, tom2:.16, floor:.18, floor2:.2,
   tamb:.18, cow:.15, sticks:.08, clap:.1};   // quanto o brilho dura (s)
 
@@ -143,7 +145,7 @@ function setDrumKit(id){ if(!DRUM_KITS[id]) return; L.kitBateria = id; SAMPLE_SE
   Object.assign(SMP, {raw:{}, buf:{}, state:'idle', rr:{}, last:{}}); HH_OPEN = null; applyDrumTone(); ensureDrumSamples(); }
 // [amostra, velocidade de leitura]: os 6 tons do GM saem de 2 tons gravados, afinados; o splash é o ataque mais agudo;
 // o china é o "sizzle" (prato com rebites) um pouco mais grave — não é um china de verdade
-const GM_SAMPLE = {35:['kick',1],36:['kick',1],37:['stick',1],38:['snare',1],40:['rim',1],42:['hhc',1],44:['hhp',1],46:['hho',1],90:['hhh',1],
+const GM_SAMPLE = {35:['kick',1],36:['kick',1],37:['stick',1],38:['snare',1],40:['snare',1.04],127:['rim',1],42:['hhc',1],44:['hhp',1],46:['hho',1],90:['hhh',1],
   50:['tom1',1.08],48:['tom1',1],47:['tom1',.9],45:['tom1',.84],43:['floor',1],41:['floor',.86],
   49:['crash',1],57:['crash2',1],52:['china',.86],55:['crash',1.3],51:['ride',1],59:['ride',.96],53:['bell',1],54:['tamb',1],56:['cow',1]};
 const SMP = {raw:{}, buf:{}, state:'idle', rr:{}, last:{}};   // state: idle → loading → ok | fail
@@ -286,7 +288,7 @@ function grooveRock(){
 // ---------- teclado do computador: modo piano ou modo bateria (a tecla à esquerda do 1 alterna, só ao vivo; Tab fica pra navegar) ----------
 // no modo bateria as teclas imitam o kit, com as duas mãos na fileira do meio; o piano não muda no modo dele.
 let KBMODE = 'piano';
-const DRUM_KEYS = {Space:36, KeyF:38, KeyJ:38, KeyV:37, KeyB:40, KeyD:42, KeyE:46, KeyA:90, KeyS:44, KeyG:48, KeyH:45, KeyK:43, KeyL:41,
+const DRUM_KEYS = {Space:36, KeyF:38, KeyJ:38, KeyV:37, KeyB:RIM, KeyD:42, KeyE:46, KeyA:90, KeyS:44, KeyG:48, KeyH:45, KeyK:43, KeyL:41,
   KeyQ:52, KeyR:49, KeyT:55, KeyY:57, KeyU:51, KeyI:53, KeyW:54, KeyC:56, KeyZ:31, KeyX:39};
 const DRUM_KEYCAP = {kick:'espaço', snare:'F J · V B', hh:'D E A S', tom1:'G', tom2:'H', floor:'K', floor2:'L', china:'Q', crash:'R', splash:'T', crash2:'Y', ride:'U · I', tamb:'W', cow:'C', sticks:'Z'};
 const PIANO_HINT = 'toque: 1 … m são as brancas (t = dó central, mapa do Virtual Piano) · Shift = pretas · ↑↓ oitava · espaço = pedal · tecla à esquerda do 1 = bateria';
@@ -401,9 +403,9 @@ function grooveKit(){
     hit(bar === 3 ? 49 : 55, o, .95); hit(36, o, .95);
     for(let i = 0; i < 8; i++){ const s = o + i / 2; if(bar === 3 && i === 0) continue; hit(i % 2 ? 51 : 53, s, i % 2 ? .6 : .8); }
     [0, 1, 2, 3].forEach(b => hit(56, o + b, .6));
-    hit(38, o + 1, .9); hit(bar === 4 ? 40 : 38, o + 3, .95); hit(36, o + 2, .9); hit(36, o + 2.5, .75); }
+    hit(38, o + 1, .9); hit(bar === 4 ? RIM : 38, o + 3, .95); hit(36, o + 2, .9); hit(36, o + 2.5, .75); }
   { const o = 20; hit(52, o, .95); hit(36, o, .95); hit(52, o + 2, .9); hit(36, o + 2, .9);  // 6: china e chimbal abrindo
-    [0.5, 1.5, 2.5, 3.5].forEach(b => hit(46, o + b, .7)); [1, 3].forEach(b => hit(44, o + b, .6)); hit(40, o + 1, .95); hit(40, o + 3, .95); hit(36, o + 2.5, .75); }
+    [0.5, 1.5, 2.5, 3.5].forEach(b => hit(46, o + b, .7)); [1, 3].forEach(b => hit(44, o + b, .6)); hit(RIM, o + 1, .95); hit(RIM, o + 3, .95); hit(36, o + 2.5, .75); }
   { const o = 24; [0, .5, 1, 1.5].forEach((b, i) => hit(38, o + b, .55 + .1 * i));               // 7: virada descendo os 6 tons
     [[50, 2], [48, 2.25], [47, 2.5], [45, 2.75], [43, 3], [43, 3.25], [41, 3.5], [41, 3.75]].forEach(([m, b]) => hit(m, o + b, .85)); hit(36, o + 2, .8); hit(36, o + 3, .8); }
   { const o = 28; [49, 57, 36, 38].forEach(m => hit(m, o, 1));                                   // 8: dois ataques + bumbo + caixa juntos
@@ -416,7 +418,7 @@ function grooveKit(){
 // distância = frequência do corpo do som, como nas notas (grave por fora). Gira com a órbita, como as notas.
 // o bumbo, no centro do kit, continua anel no eixo: é o pulso que segura tudo.
 const DRUM_FREQ = {sticks:88, clap:76, snare:57, tom1:53, tom2:49, floor:44, floor2:40, hh:101, ride:95, crash:92, crash2:90, splash:98, china:88, tamb:97, cow:73};   // altura equivalente (nota MIDI)
-const NOTE_FREQ = {37:70, 40:60, 53:99, 44:96, 90:100};   // articulação muda o corpo: no aro é mais agudo, cúpula brilha mais
+const NOTE_FREQ = {37:70, 127:60, 53:99, 44:96, 90:100};   // articulação muda o corpo: no aro é mais agudo, cúpula brilha mais
 let KIT_ANG = null;
 function kitAngle(p){
   if(!KIT_ANG){ KIT_ANG = {}; KIT.forEach(k => { if(k.rect) return; KIT_ANG[k.id] = Math.atan2(k.x * 1.667 - 0.833, -(k.y - 0.5)); }); KIT_ANG.clap = KIT_ANG.snare; }
@@ -448,7 +450,7 @@ function drawConstDrums(ctx, P, NOW, SC){
     const qc = P(0, (drumFreq(m, p) - 64.5) * 3.8, 0); let dx = q[0] - qc[0], dy = q[1] - qc[1]; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;   // "pra fora" = longe do eixo da hélice, na tela
     const at = (tb, yy, zz) => [q[0] + (zz + dx * tb * 3) * k * 0.5 * px, q[1] - (yy - dy * tb * 3) * k * 0.5 * px];   // sem eixo do tempo: o tempo vira distância pra fora, o leque escorre
     if(drawCymbalTrail(ctx, at, m, e.S, e.v, NOW, Math.max(0.3, f), c, SC, -dy, dx, 1)) return;
-    drawDrumBurst(ctx, q[0], q[1], R0 * 0.45 * k * px, c, age * 60 / st.bpm, e.v, m, p, e.S, Math.max(0.4, f), m === 40);
+    drawDrumBurst(ctx, q[0], q[1], R0 * 0.45 * k * px, c, age * 60 / st.bpm, e.v, m, p, e.S, Math.max(0.4, f), m === RIM);
   });
 }
 

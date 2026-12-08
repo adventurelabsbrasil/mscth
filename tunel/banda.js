@@ -29,7 +29,8 @@ function buildParts(r){
         drive: GM_DRIVE[n.prog] != null ? GM_DRIVE[n.prog] : 0, n: 0, mute: false, solo: false});
       const P = parts[parts.length - 1];   // voz: pelo nome da trilha (vocal, voice, voz, canto…) ou pelos instrumentos de voz do GM
       if(/voc|voice|vox|voz|canto|sing|lyric|lead ?vox/i.test(nm || '') || [52, 53, 54, 85].includes(n.prog)){ P.fam = 'voz'; P.vocal = true; if(!nm) P.name = 'voz'; } }
-    parts[idx[k]].n++; (parts[idx[k]].cvs = parts[idx[k]].cvs || []).push(n.cv == null ? 100 / 127 : n.cv); });
+    const Q = parts[idx[k]]; Q.n++; (Q.cvs = Q.cvs || []).push(n.cv == null ? 100 / 127 : n.cv);
+    Q.lo = Q.lo == null ? n.m : Math.min(Q.lo, n.m); Q.hi = Q.hi == null ? n.m : Math.max(Q.hi, n.m); });   // extensão: o que baixar do banco de timbres
   // volume de cada parte: o do canal no arquivo (mediana; curva GM ≈ quadrado, 100 = 1) e quantas notas ela toca junto (acorde de 3 não soa 3× mais alto)
   const cvG = a => { const b = a.slice().sort((x, y) => x - y), m = b[b.length >> 1]; return Math.min(1.6, Math.pow(m / (100 / 127), 2)); };
   parts.forEach((p, i) => { p.cv = cvG(p.cvs); delete p.cvs; p.vol = 1;
@@ -38,7 +39,7 @@ function buildParts(r){
   if(r.drums && r.drums.length) parts.push({id:'drums', name:'bateria', gm:'bateria', prog:-1, fam:'bateria', drive:0, n:r.drums.length, mute:false, solo:false, drums:true,
     cv: cvG(r.drums.map(d => d.cv == null ? 100 / 127 : d.cv)), vol:1, poly:1});
   PARTS = parts; DRUMS_SRC = (r.drums || []).slice(); if(typeof setDrumLevel === 'function') setDrumLevel();
-  parts.forEach(p => ensureInst(instTag(p)));   // já começa a baixar o som gravado de cada instrumento
+  parts.forEach(p => { ensureInst(instTag(p)); if(typeof tbEnsure === 'function') tbEnsure(p); });   // já começa a baixar o som gravado de cada instrumento
   return n => idx[key(n)];
 }
 function clearParts(){ PARTS = []; DRUMS_SRC = []; if(typeof setDrumLevel === 'function') setDrumLevel(); renderBand(); }
@@ -65,14 +66,18 @@ function renderBand(){
     const vol = Math.round((p.vol == null ? 1 : p.vol) * 100);
     const tip = p.name + ' · ' + p.gm + (p.prog >= 0 ? ' · instrumento GM ' + (p.prog + 1) : '') + ' · ' + p.n + (p.drums ? ' batidas' : ' notas') + (p.fam === 'guitarra' ? ' · distorção ' + Math.round(p.drive * 100) + '%' : '');
     const sub = p.gm !== p.name ? `<small>${p.gm}</small>` : '';
+    const bk = typeof tbEligible === 'function' && tbEligible(p) ? `<select class="bk" data-i="${i}" title="som desta trilha" aria-label="som de ${p.name}">` +
+        Object.entries(TB_BANKS).map(([id, b]) => `<option value="${id}"${tbBank(p) === id ? ' selected' : ''} title="${b.tip}">${b.nome}</option>`).join('') +
+        `<option value="sint"${tbBank(p) === 'sint' ? ' selected' : ''}>sintético</option></select>` : '';
     return `<div class="ch${on ? '' : ' off'}" title="${tip}"><span class="meter"><i id="mt${i}" style="background:rgb(${c})"></i></span>` +
-      `<span class="nm"><b>${p.name}</b>${sub}</span>` +
+      `<span class="nm"><b>${p.name}</b>${sub}${bk}</span>` +
       `<input type="range" class="fd" min="0" max="150" step="5" value="${vol}" data-i="${i}" title="volume: ${vol}%" aria-label="volume de ${p.name}">` +
       `<button class="led m${p.mute ? ' on' : ''}" data-i="${i}" data-a="mute" title="calar" aria-pressed="${p.mute}">M</button>` +
       `<button class="led s${p.solo ? ' on' : ''}" data-i="${i}" data-a="solo" title="ouvir só esta" aria-pressed="${p.solo}">S</button></div>`; }).join('');
   list.querySelectorAll('button').forEach(b => b.onclick = () => { const p = PARTS[+b.dataset.i]; p[b.dataset.a] = !p[b.dataset.a]; applyParts(); });
   list.querySelectorAll('input.fd').forEach(r => { r.oninput = () => { const p = PARTS[+r.dataset.i]; p.vol = +r.value / 100; r.title = 'volume: ' + r.value + '%'; if(p.drums && typeof setDrumLevel === 'function') setDrumLevel(); };
     r.onchange = () => r.blur(); });
+  list.querySelectorAll('select.bk').forEach(sl => sl.onchange = () => { const p = PARTS[+sl.dataset.i]; p.bank = sl.value; tbEnsure(p); bandSrcLabel(); sl.blur(); });
   const all = document.getElementById('bandAll'), none = document.getElementById('bandMuteAll');
   if(all) all.disabled = !(anySolo || PARTS.some(p => p.mute));
   if(none) none.disabled = !anySolo && PARTS.every(p => p.mute);
@@ -172,9 +177,11 @@ function decodeInst(tag){
     .then(() => { s.state = 'ok'; s.raw = {}; bandSrcLabel(); }).catch(() => { s.state = 'fail'; bandSrcLabel(); });
 }
 function bandSrcLabel(){ const el = document.getElementById('bandSrc'); if(!el) return;
-  const tags = [...new Set(PARTS.map(instTag).filter(Boolean))], st_ = tags.map(t => INST[t] ? INST[t].state : 'idle');
-  el.textContent = !tags.length ? '' : st_.every(x => x === 'ok') ? 'som gravado' : st_.some(x => x === 'fail') ? 'parte sintetizada' : st_.some(x => x === 'loading' || x === 'decoding') ? 'carregando…' : '';   // baixado e esperando o ▶: sem aviso
-  el.title = tags.length ? 'guitarras e baixo: FluidR3 GM (Frank Wen), CC BY 3.0' : ''; }
+  const tags = [...new Set(PARTS.map(instTag).filter(Boolean))];
+  const st_ = tags.map(t => INST[t] ? INST[t].state : 'idle').concat(typeof tbState === 'function' ? tbState() : []);
+  el.textContent = !st_.length ? '' : st_.every(x => x === 'ok') ? 'som gravado' : st_.some(x => x === 'fail') ? 'parte sintetizada' : st_.some(x => x === 'loading' || x === 'decoding') ? 'carregando…' : '';   // baixado e esperando o ▶: sem aviso
+  const tc = typeof tbCredits === 'function' ? tbCredits() : '';
+  el.title = [tags.length ? 'guitarras e baixo: FluidR3 GM (Frank Wen), CC BY 3.0' : '', tc ? 'outros instrumentos: ' + tc + ' — via midi-js-soundfonts (Benjamin Gleitzman)' : ''].filter(Boolean).join(' · '); }
 // toca a nota com o trecho gravado; false = não tem (usa o timbre padrão)
 function instSample(part, m, when, durS, vel){
   const tag = instTag(part); if(!tag) return false; const s = INST[tag];

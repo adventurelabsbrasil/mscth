@@ -99,6 +99,8 @@
   /* quadro banda = mesa de som: um canal por instrumento — medidor que pisca quando ele toca, nome + instrumento, fader discreto, LEDs de mudo/solo */
   #band{order:4;width:268px;padding:8px}
   #bandList{display:flex;flex-direction:column;gap:2px}
+  .ch .bk{display:block;margin-top:2px;font-size:11px;padding:0 2px;max-width:100%;opacity:.8}
+  .ch .bk:hover,.ch .bk:focus{opacity:1}
   .ch{display:grid;grid-template-columns:4px minmax(0,1fr) 60px 20px 20px;align-items:center;gap:8px;min-height:30px;padding:2px 4px;border-radius:4px}
   .ch:hover{background:rgba(255,255,255,.03)}
   .ch.off .nm,.ch.off .meter{opacity:.35}
@@ -228,8 +230,9 @@
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 
 <script src="tunel/midi-parse.js"></script>
-<script src="tunel/bateria.js?v=20261208d"></script>
-<script src="tunel/banda.js?v=20261208"></script>
+<script src="tunel/bateria.js?v=20261208e"></script>
+<script src="tunel/banda.js?v=20261208b"></script>
+<script src="tunel/timbres.js?v=20261208b"></script>
 <!-- ?v= muda quando audio-analysis.js e audio.js mudam juntos: o cache do navegador não mistura versão nova com antiga -->
 <script src="tunel/audio-analysis.js?v=20261208"></script>
 <script src="tunel/audio.js?v=20261208"></script>
@@ -433,7 +436,7 @@ const LAYERS=[
   ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
   ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação']]],
 ];
-const DEF={tema:'luz',somBateria:'rock',kitBateria:'estudio',afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
+const DEF={tema:'luz',somBateria:'rock',kitBateria:'estudio',bancoInstr:'musyng',afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 const saveL=()=>{ try{ localStorage.setItem('tunel-camadas',JSON.stringify(L)); }catch(e){} };
@@ -480,6 +483,7 @@ function buildPanel(){
   tab.des+=`<h2>tom</h2><select id="keySel"><option value="auto">automático</option>`;
   for(const md of ['maior','menor']) for(let t=0;t<12;t++) tab.des+=`<option value="${t}:${md}">${SHARP[t]} ${md}</option>`;
   tab.des+=`</select>`;
+  tab.som+=`<h2>instrumentos</h2><select id="bancoSel" title="som gravado de órgão, cordas, metais, sopros, coro/voz, synth e percussão afinada (piano, guitarras, baixos e bateria têm o seu)">`+Object.entries(TB_BANKS).map(([id,b])=>`<option value="${id}">banco: ${b.nome} · ${b.tip}</option>`).join('')+`<option value="sint">sintético · o timbre de antes</option></select><div class="cshort">cada instrumento também pode trocar no quadro <b>banda</b></div>`;
   tab.som+=`<h2>bateria</h2><select id="kitSel" title="qual bateria gravada toca"><option value="estudio">kit: estúdio · SM Drums (bumbo fundo, caixa estalada)</option><option value="jazz">kit: jazz · Virtuosity Drums (redondo, abafado)</option></select><select id="somBatSel"><option value="rock">rock · soco no bumbo e na caixa, compressão e sala</option><option value="natural">natural · o kit como foi gravado</option></select>`;
   tab.som+=`<h2>notas</h2>`+box('pedal','pedal (sustenta até o fim do compasso)');
   tab.som+=`<div class="cshort">timbre na barra de cima · volume, mudo e solo de cada instrumento na mesa de som (quadro banda)</div>`;
@@ -504,6 +508,7 @@ function buildPanel(){
   es.onchange=()=>{ L.escala=es.value; saveL(); coneText(); if(window.artReady) artClear(); };
   { const iv=document.getElementById('invSel'); iv.value=L.inverter?'1':'0'; iv.onchange=()=>{ L.inverter=iv.value==='1'; saveL(); coneText(); if(window.artReady) artClear(); iv.blur(); }; }
   cq.onclick=()=>{ const hp=document.getElementById('coneHelp'); hp.hidden=!hp.hidden; cq.classList.toggle('on',!hp.hidden); };
+  { const bs=document.getElementById('bancoSel'); bs.value=L.bancoInstr||'musyng'; bs.onchange=()=>{ L.bancoInstr=bs.value; saveL(); PARTS.forEach(p=>{ if(typeof tbEnsure==='function') tbEnsure(p); }); renderBand(); bs.blur(); }; }
   { const ks=document.getElementById('kitSel'); ks.value=drumKitId(); ks.onchange=()=>{ setDrumKit(ks.value); saveL(); ks.blur(); }; }
   { const sb=document.getElementById('somBatSel'); sb.value=L.somBateria||'rock'; sb.onchange=()=>{ L.somBateria=sb.value; saveL(); applyDrumTone(); sb.blur(); }; }
   { const rs=document.getElementById('ritmoSel'); rs.value=L.ritmoPos||'kit'; rs.onchange=()=>{ L.ritmoPos=rs.value; saveL(); }; }
@@ -555,6 +560,7 @@ if(/panel/.test(location.hash)){ $('panel').classList.add('open'); $('gear').cla
 let ac=null, master=null, schedUntil=0, polyGain=1;
 function initAudio(){ if(ac) return; ac=new (window.AudioContext||window.webkitAudioContext)(); master=ac.createGain(); master.gain.value=0.22; master.connect(ac.destination); }
 function voice(m,when,dur,role,vel,part){
+  if(part!=null && PARTS[part] && tbSample(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // órgão, cordas, metais, sopros, coro/voz, synth: banco de timbres gravados
   if(part!=null && PARTS[part] && PARTS[part].vocal && vocalVoice(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // voz: "ah" pelas vogais, com vibrato
   if(part!=null && PARTS[part] && instSample(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // banda: instrumento com som gravado (guitarra, baixo) toca com ele
   if(st.instr!=='piano' && part!=null && partVoice(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // sem gravação: timbre sintético da família
@@ -577,7 +583,7 @@ function scheduleAudio(){
   schedUntil=ahead;
 }
 function setPlaying(on){ st.playing=on; $('play').textContent=on?'❚❚ pausar':'▶ tocar'; $('play').classList.toggle('on',on); schedUntil=st.now; }
-$('play').onclick=()=>{ if(AUD.active){ audToggle(); return; } initAudio(); if(ac.state==='suspended') ac.resume(); Object.keys(INST).forEach(ensureInst); setPlaying(!st.playing); };   // prepara já os sons gravados da banda: a 1ª nota não sai no timbre reserva
+$('play').onclick=()=>{ if(AUD.active){ audToggle(); return; } initAudio(); if(ac.state==='suspended') ac.resume(); Object.keys(INST).forEach(ensureInst); if(typeof tbWarm==='function') tbWarm(); setPlaying(!st.playing); };   // prepara já os sons gravados da banda: a 1ª nota não sai no timbre reserva
 
 // ================= MIDI =================
 let THREADK={melodia:1,baixo:1};
@@ -1632,7 +1638,7 @@ function frame(ts){
         // tambor (e o bumbo no eixo): esfera que incha no golpe
         const q0=P2(x,0,0), q1=P2(x,R,0); if(!isFinite(q0[0])||!isFinite(q1[0])||near(q0)) return;
         const rs=Math.hypot(q1[0]-q0[0],q1[1]-q0[1])*(p==='kick'?1.6:1.5);
-        drawDrumBurst(ctx,q0[0],q0[1],rs,c,(NOW-S)*60/st.bpm,v,m,p,S,f,m===40); return; }   // bolha translúcida que estoura   // prato: leque que dura o som
+        drawDrumBurst(ctx,q0[0],q0[1],rs,c,(NOW-S)*60/st.bpm,v,m,p,S,f,m===RIM); return; }   // bolha translúcida que estoura   // prato: leque que dura o som
       else if(drawCymbal(ctx,P2,near,x,m,S,v,NOW-S,f,hot,c,SC,sc)) return;   // anéis no eixo: prato = explosão metálica; tambor segue liso
       ctx.strokeStyle=rgba(c,Math.min(1,(0.15+0.6*f)*(0.55+0.45*v)+0.45*hot)); ctx.lineWidth=lw*(1+1.2*hot)*SC/0.7;
       ctx.beginPath(); let ok=false;
