@@ -1458,7 +1458,11 @@ function frame(ts){
         else { const a=-Math.PI/2+kitAngle(p)+om*S, RD=16+24*drumBand(m,p), y0=-RD*Math.sin(a), z0=RD*Math.cos(a);
           P2=(xx,y,z)=>P(xx,y+y0,z+z0); sc=0.35; R=R0*sc*(1+0.35*hot);
           const at=(tb,dy,dz)=>{ const q=P((S+tb-NOW)*SX+headX,y0+dy,z0+dz); return (!isFinite(q[0])||near(q))?null:q; };
-          if(drawCymbalTrail(ctx,at,m,S,v,NOW,f,c,SC,y0/RD,z0/RD,1)) return; } }   // prato: leque que dura o som
+          if(drawCymbalTrail(ctx,at,m,S,v,NOW,f,c,SC,y0/RD,z0/RD,1)) return; }
+        // tambor (e o bumbo no eixo): esfera que incha no golpe
+        const q0=P2(x,0,0), q1=P2(x,R,0); if(!isFinite(q0[0])||!isFinite(q1[0])||near(q0)) return;
+        const rs=Math.hypot(q1[0]-q0[0],q1[1]-q0[1])*(p==='kick'?1:1.15);
+        drawDrumSphere(ctx,q0[0],q0[1],rs,c,Math.min(1,(0.12+0.55*f)*(0.55+0.45*v)+0.45*hot),hot,m===40); return; }   // prato: leque que dura o som
       else if(drawCymbal(ctx,P2,near,x,m,S,v,NOW-S,f,hot,c,SC,sc)) return;   // anéis no eixo: prato = explosão metálica; tambor segue liso
       ctx.strokeStyle=rgba(c,Math.min(1,(0.15+0.6*f)*(0.55+0.45*v)+0.45*hot)); ctx.lineWidth=lw*(1+1.2*hot)*SC/0.7;
       ctx.beginPath(); let ok=false;

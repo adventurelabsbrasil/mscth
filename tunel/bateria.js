@@ -386,10 +386,9 @@ function drawConstDrums(ctx, P, NOW, SC){
     if(!e || age > 8) return;
     const B = (x, y, z) => [q[0] + z * k * 0.9 * px, q[1] - y * k * 0.9 * px, 0, 1];   // de frente pra câmera
     const qc = P(0, (drumFreq(m, p) - 64.5) * 3.8, 0); let dx = q[0] - qc[0], dy = q[1] - qc[1]; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;   // "pra fora" = longe do eixo da hélice, na tela
-    const at = (tb, yy, zz) => [q[0] + (zz + dx * tb * 7) * k * 1.2 * px, q[1] - (yy - dy * tb * 7) * k * 1.2 * px];   // sem eixo do tempo: o tempo vira distância pra fora, o leque escorre
+    const at = (tb, yy, zz) => [q[0] + (zz + dx * tb * 3) * k * 0.5 * px, q[1] - (yy - dy * tb * 3) * k * 0.5 * px];   // sem eixo do tempo: o tempo vira distância pra fora, o leque escorre
     if(drawCymbalTrail(ctx, at, m, e.S, e.v, NOW, Math.max(0.3, f), c, SC, -dy, dx, 1)) return;
-    if(hot > 0.02){
-      ctx.strokeStyle = rgba(c, 0.9 * hot); ctx.lineWidth = lw * (1 + hot) * px; ctx.beginPath(); ctx.arc(q[0], q[1], R0 * 0.6 * (1 + 0.5 * (1 - hot)) * k * 0.9 * px, 0, 7); ctx.stroke(); }
+    drawDrumSphere(ctx, q[0], q[1], R0 * 0.32 * (1 + 0.6 * hot) * k * px, c, Math.min(1, 0.35 + 0.3 * f + 0.4 * hot), hot, m === 40);
   });
 }
 
@@ -448,4 +447,16 @@ function drawCymbalTrail(ctx, at, m, S, v, NOW, fade, c, SC, oy, oz, scale){
   if(fx.ping && hot > 0.03){ const q = at(0, 0, 0); if(q){   // condução: ping de luz na batida
     ctx.fillStyle = rgba(CYM_SPARK, Math.min(1, hot * 0.85 * fx.ping)); ctx.beginPath(); ctx.arc(q[0], q[1], (1.5 + 3 * hot) * px * sc, 0, 6.283); ctx.fill(); } }
   return true;
+}
+
+// ── tambor como esfera ────────────────────────────────────────────────────────────
+// a pele empurra um volume de ar: o tambor vira uma esfera com luz e sombra (redonda de qualquer ângulo da câmera),
+// que incha no golpe e murcha. Notas são pontos chapados e brilhantes; a esfera tem volume, pra não confundir.
+function drawDrumSphere(ctx, cx, cy, r, c, a, hot, rim){
+  if(!(r > 0.3) || a < 0.02) return;
+  const G = ctx.createRadialGradient(cx - r * 0.38, cy - r * 0.42, r * 0.05, cx, cy, r);
+  const lit = [0, 1, 2].map(i => c[i] + (255 - c[i]) * (0.55 + 0.4 * hot)), dark = c.map(v => v * 0.22);
+  G.addColorStop(0, rgba(lit, a)); G.addColorStop(0.45, rgba(c, a)); G.addColorStop(1, rgba(dark, a * 0.9));
+  ctx.fillStyle = G; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283); ctx.fill();
+  if(rim){ ctx.strokeStyle = rgba([255, 255, 255], Math.min(1, a * (0.5 + hot))); ctx.lineWidth = Math.max(0.8, r * 0.12); ctx.stroke(); }   // rimshot: o aro acende
 }
