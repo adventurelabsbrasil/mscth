@@ -794,6 +794,7 @@
   </div>
 </header>
 
+<main id="conteudo">
 <section data-section-id="tonic">
   <div class="sec-head">
     <span class="sec-label"><span class="num">01</span>tônica</span>
@@ -1134,6 +1135,7 @@
     </div>
   </div>
 </section>
+</main>
 
 <footer>
   <div class="foot-block">
@@ -1199,7 +1201,7 @@
 
 <!-- DRAWER -->
 <div class="drawer-backdrop" id="drawer-backdrop"></div>
-<aside class="drawer" id="drawer" aria-hidden="true">
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="menu" inert>
   <div class="drawer-head">
     <span>controles</span>
     <button class="drawer-close" id="drawer-close" aria-label="fechar">×</button>
@@ -1275,7 +1277,7 @@
 
 <!-- MODAL -->
 <div class="modal-backdrop" id="modal-backdrop"></div>
-<div class="modal" id="modal" aria-hidden="true">
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" inert>
   <div class="modal-head">
     <span class="modal-title" id="modal-title"></span>
     <button class="modal-close" id="modal-close" aria-label="fechar">×</button>
@@ -5975,16 +5977,33 @@ document.querySelectorAll('#tonnetz-mode-tabs button').forEach(function(b){
 // ============ DRAWER ============
 const drawerEl = document.getElementById('drawer');
 const drawerBackdrop = document.getElementById('drawer-backdrop');
-function openDrawer(){
-  drawerEl.classList.add('open');
-  drawerEl.setAttribute('aria-hidden','false');
-  drawerBackdrop.classList.add('open');
+// janela sobre a página (menu, ajuda): fechada = inert (fora do Tab e do leitor de tela);
+// aberta = o resto da página fica inert, o foco entra na janela e volta pra quem abriu quando ela fecha
+function dialogOpen(el, backdrop){
+  if(el.classList.contains('open')) return;
+  el._opener = document.activeElement;
+  el._inerted = Array.from(document.body.children).filter(function(c){
+    return c !== el && c !== backdrop && c.tagName !== 'SCRIPT' && !c.hasAttribute('inert');
+  });
+  el._inerted.forEach(function(c){ c.setAttribute('inert', ''); });
+  el.removeAttribute('inert');
+  el.classList.add('open');
+  backdrop.classList.add('open');
+  const first = el.querySelector('[data-autofocus]') || el.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+  if(first) first.focus();
 }
-function closeDrawer(){
-  drawerEl.classList.remove('open');
-  drawerEl.setAttribute('aria-hidden','true');
-  drawerBackdrop.classList.remove('open');
+function dialogClose(el, backdrop){
+  if(!el.classList.contains('open')) return;
+  el.classList.remove('open');
+  backdrop.classList.remove('open');
+  el.setAttribute('inert', '');
+  (el._inerted || []).forEach(function(c){ c.removeAttribute('inert'); });
+  el._inerted = null;
+  const op = el._opener; el._opener = null;
+  if(op && op.focus && document.contains(op)) op.focus();
 }
+function openDrawer(){ dialogOpen(drawerEl, drawerBackdrop); }
+function closeDrawer(){ dialogClose(drawerEl, drawerBackdrop); }
 document.getElementById('menu-btn').addEventListener('click', openDrawer);
 document.getElementById('drawer-close').addEventListener('click', closeDrawer);
 drawerBackdrop.addEventListener('click', closeDrawer);
@@ -5998,15 +6017,9 @@ function openModal(key){
   document.getElementById('modal-title').textContent = doc.title;
   document.getElementById('modal-body').innerHTML = doc.body;
   document.getElementById('modal-body').scrollTop = 0;
-  modalEl.classList.add('open');
-  modalEl.setAttribute('aria-hidden','false');
-  modalBackdrop.classList.add('open');
+  dialogOpen(modalEl, modalBackdrop);
 }
-function closeModal(){
-  modalEl.classList.remove('open');
-  modalEl.setAttribute('aria-hidden','true');
-  modalBackdrop.classList.remove('open');
-}
+function closeModal(){ dialogClose(modalEl, modalBackdrop); }
 document.querySelectorAll('.help-btn').forEach(function(b){
   b.addEventListener('click', function(){ openModal(b.dataset.help); });
 });
