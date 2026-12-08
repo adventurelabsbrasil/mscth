@@ -90,7 +90,9 @@ O núcleo não tem dependência de pacote nem build. O que vem de fora, carregad
 - **Google Fonts** — JetBrains Mono
 - **VexFlow 4.2.5** (jsDelivr) — partitura; sem ela a notação não aparece e o resto funciona
 - **Salamander Grand Piano** (tonejs.github.io) — amostras de piano; sem rede, cai no piano sintetizado
-- **Virtuosity Drums** (CC0) — amostras de bateria, versionadas no repositório (`tunel/bateria/`)
+- **Bateria do túnel**, versionada no repositório: kit *estúdio* = SM Drums (domínio público, `tunel/bateria/estudio/`), kit *jazz* = Virtuosity Drums (CC0, `tunel/bateria/`)
+- **Guitarras e baixos do túnel**: FluidR3 GM (CC BY 3.0), versionados no repositório (`tunel/banda/`)
+- **Outros instrumentos do túnel** (órgão, cordas, metais, sopros, coro/voz, synth, percussão afinada): bancos MusyngKite (CC BY-SA 3.0), FluidR3 GM (CC BY 3.0) e FatBoy (CC BY-SA 3.0), baixados de [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (gleitz.github.io) só com as notas que a música usa; sem rede, cada instrumento cai no timbre sintético
 
 Sem build step. Sem framework. Sem package.json. Abre `index.html` direto no navegador; o modo áudio do túnel usa um Web Worker e, aberto por `file://`, cai na análise direta (mais lenta, trava a tela durante a análise).
 
