@@ -3,16 +3,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Túnel do tempo · mscth</title>
 <style>
+  :root{--accent:#e8451e;--mute:#e5484d;--solo:#f0b03c;--ink:#e9e9e4;--ink2:#b9b9b2;--ink3:#8a8a82;--ink4:#5f5f58;--edge:rgba(255,255,255,.09)}
+  body.rock{--accent:#e0a540}
   html,body{margin:0;height:100%;background:#0b0b0d;color:#e9e9e4;font-family:ui-monospace,Menlo,monospace;overflow:hidden}
   canvas{display:block;width:100vw;height:100vh;cursor:grab}
-  body.drop canvas{outline:3px dashed #e8451e;outline-offset:-12px}
+  body.drop canvas{outline:3px dashed var(--accent);outline-offset:-12px}
   #ui{position:fixed;left:16px;top:14px;right:16px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;font-size:13px;color:#b9b9b2;pointer-events:none}
   #ui > *{pointer-events:auto}
   h1{font-size:17px;font-weight:500;color:#f1f1ea;margin:0 8px 0 0}
   button,select{background:#1a1a1e;color:#f1f1ea;border:1px solid #3a3a40;border-radius:4px;padding:6px 11px;font:inherit;cursor:pointer}
-  button.on{border-color:#e8451e;color:#fff}
+  button.on{border-color:var(--accent);color:#fff}
   label{display:flex;gap:8px;align-items:center}
-  input[type=range]{width:110px;accent-color:#e8451e}
+  input[type=range]{width:110px;accent-color:var(--ink3)}
   output{min-width:60px;color:#f1f1ea}
   #fname{color:#f1f1ea;width:300px;flex:0 0 300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #fname:empty{display:none}
@@ -27,14 +29,14 @@
   #exp h2{font-size:12px;font-weight:500;color:#8a8a82;margin:12px 0 6px;text-transform:uppercase;letter-spacing:.06em}
   #exp h2:first-child{margin-top:0}
   #exp label{padding:3px 0}
-  #exp input{accent-color:#e8451e}
+  #exp input{accent-color:var(--accent)}
   .xbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   .xbtns button{font-size:12px;padding:6px 4px}
   .xnote{font-size:11.5px;color:#77776f;line-height:1.45;margin:10px 0 0}
   #panel h2{font-size:12px;font-weight:500;color:#8a8a82;margin:12px 0 6px;text-transform:uppercase;letter-spacing:.06em}
   #panel h2:first-child{margin-top:0}
   #panel label{padding:3px 0}
-  #panel input[type=checkbox]{accent-color:#e8451e}
+  #panel input[type=checkbox]{accent-color:var(--accent)}
   #panel select{width:100%;margin-top:2px}
   .presets{display:flex;gap:8px}
   #panel select+select{margin-top:6px}
@@ -46,7 +48,7 @@
   #hud{position:fixed;right:24px;bottom:18px;text-align:right;pointer-events:none}
   #hud .n{font-size:46px;color:#f1f1ea;line-height:1}
   #hud .c{font-size:15px;color:#b9b9b2;margin-top:6px;letter-spacing:.08em}
-  #hud .g{font-size:15px;color:#e8451e;margin-top:3px}
+  #hud .g{font-size:15px;color:var(--accent);margin-top:3px}
   #hud .k{font-size:12px;color:#77776f;margin-top:6px}
   #hint{position:fixed;left:16px;top:96px;font-size:12px;color:#5f5f58}
   .box{position:fixed;bottom:16px;background:#0e0e11ee;border:1px solid #2a2a30;border-radius:8px;padding:8px;font-size:12px;color:#8a8a82}
@@ -72,14 +74,31 @@
   #slot-tr{right:16px;top:108px;flex-direction:column;align-items:flex-end}
   #art{order:0} #roll{order:1} #drum{order:2} #fretBox{order:3} #tuner{order:9;display:none}
   #drumc{cursor:pointer;touch-action:none}
-  #band{order:4;min-width:250px;max-width:280px}
-  #bandList{display:flex;flex-direction:column;gap:3px}
-  .bandRow{display:flex;align-items:center;gap:6px;font-size:12px;color:#d9d9d2}
-  .bandRow.off{opacity:.35}
-  .bandRow .sw{width:9px;height:9px;border-radius:50%;flex:0 0 9px}
-  .bandRow .bn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .bandRow button{padding:0 6px;font-size:11px;line-height:17px}
-  .bandRow .bv{width:54px;height:12px;margin:0 2px;accent-color:#e8451e}
+  /* quadro banda = mesa de som: um canal por instrumento — medidor que pisca quando ele toca, nome + instrumento, fader discreto, LEDs de mudo/solo */
+  #band{order:4;width:268px;padding:8px}
+  #bandList{display:flex;flex-direction:column;gap:2px}
+  .ch{display:grid;grid-template-columns:4px minmax(0,1fr) 60px 20px 20px;align-items:center;gap:8px;min-height:30px;padding:2px 4px;border-radius:4px}
+  .ch:hover{background:rgba(255,255,255,.03)}
+  .ch.off .nm,.ch.off .meter{opacity:.35}
+  .meter{width:4px;height:22px;border-radius:2px;background:rgba(255,255,255,.06);position:relative;overflow:hidden}
+  .meter i{position:absolute;left:0;right:0;bottom:0;height:0;border-radius:2px}
+  .nm{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+  .nm b{font-weight:500;font-size:12px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nm small{font-size:10.5px;color:var(--ink4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ch .fd{width:60px;height:14px;margin:0;opacity:.55;transition:opacity .15s}
+  .ch:hover .fd,.ch .fd:focus{opacity:1}
+  .led{width:20px;height:18px;padding:0;font-size:10px;font-weight:600;line-height:16px;border-radius:3px;color:var(--ink4);background:transparent;border:1px solid var(--edge)}
+  .led:hover{color:var(--ink2)}
+  #band .cap{flex-wrap:nowrap}
+  #band .cap .rtabs{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  #bandSrc{font-size:11px;color:var(--ink4)}
+  #bandAll{padding:1px 7px;font-size:11px;line-height:16px}
+  .led.m.on{color:#fff;background:rgba(229,72,77,.22);border-color:rgba(229,72,77,.75);box-shadow:0 0 6px rgba(229,72,77,.45)}
+  .led.s.on{color:#141414;background:var(--solo);border-color:var(--solo);box-shadow:0 0 6px rgba(240,176,60,.5)}
+  /* posição do quadro: só aparece ao passar o mouse (no toque fica sempre) */
+  .box .posSel{opacity:0;transition:opacity .15s}
+  .box:hover .posSel,.box .posSel:focus{opacity:1}
+  @media (hover:none){.box .posSel{opacity:1}}
   .posSel{padding:1px 2px;font-size:11px;margin-left:4px}
   .rtabs button{padding:2px 9px;font-size:12px;margin-left:4px}
   .rtabs select{padding:2px 4px;font-size:11px;margin-left:4px}
@@ -188,7 +207,8 @@ const COL_LUZ=COL.map(c=>c.slice());
 // C G D A E B F# C# G# D# A# F = prata fria → platina → champanhe → ouro claro → ouro → ouro velho → bronze → ouro rosé → prata rosada → aço → prata escura → prata azulada
 const COL_ROCK=(()=>{ const byFifth=[[214,220,230],[226,228,226],[236,226,200],[240,214,150],[236,196,100],[226,172,70],[205,145,62],[215,165,110],[222,190,160],[200,200,200],[176,186,200],[196,206,220]];
   const out=[]; for(let k=0;k<12;k++) out[(k*7)%12]=byFifth[k]; return out; })();
-function applyTheme(){ const src=L.tema==='rock'?COL_ROCK:COL_LUZ; for(let i=0;i<12;i++) COL[i]=src[i].slice(); if(window.artReady) artClear();
+let ACC=[232,69,30];   // destaque: laranja (luz) ou âmbar do LED do amplificador (rock)
+function applyTheme(){ ACC=L.tema==='rock'?[224,165,64]:[232,69,30]; document.body.classList.toggle('rock',L.tema==='rock'); const src=L.tema==='rock'?COL_ROCK:COL_LUZ; for(let i=0;i<12;i++) COL[i]=src[i].slice(); if(window.artReady) artClear();
   const tt=document.getElementById('temaTop'); if(tt) tt.value=L.tema||'luz'; const ts=document.getElementById('temaSel'); if(ts) ts.value=L.tema||'luz'; if(typeof renderBand==='function') renderBand(); }
 const rgba=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
 const col=(m,a=1)=>rgba(COL[((m%12)+12)%12],a);
@@ -1478,7 +1498,7 @@ function frame(ts){
 
   ctx.globalCompositeOperation='source-over'; ctx.setLineDash([]);
   ctx.fillStyle='#0b0b0d'; ctx.fillRect(0,0,W,H);
-  if(st.view==='constelacao'){ const r=drawConst(NOW,dt); hudUpdate(r.live,r.cur,r.curC); drawArt(NOW,r.live,r.curC); drawRoll(NOW); drawDrums(NOW); drawTuner(); requestAnimationFrame(frame); return; }
+  if(st.view==='constelacao'){ const r=drawConst(NOW,dt); hudUpdate(r.live,r.cur,r.curC); drawArt(NOW,r.live,r.curC); drawRoll(NOW); drawDrums(NOW); bandMeters(NOW); drawTuner(); requestAnimationFrame(frame); return; }
 
   if(L.eixo){ const a=P((from-NOW)*SX+headX,0,0), b=P(3*SX+headX,0,0);
     ctx.strokeStyle='rgba(255,255,255,0.16)'; ctx.lineWidth=1; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
@@ -1528,7 +1548,7 @@ function frame(ts){
       if(L.nomes){ ctx.font=`${Math.round(17*SC/0.62)}px Menlo`; ctx.fillStyle=rgba(L.corAcorde==='branco'?[240,240,235]:mix(c,[255,255,255],0.35),0.9*f); ctx.fillText(chordName(s.ci),q[0],y); y+=15*SC/0.62; }
       ctx.font=`${Math.round(11*SC/0.62)}px Menlo`;
       if(L.comp){ ctx.fillStyle=`rgba(200,200,192,${0.75*f})`; ctx.fillText(chordNotes(s.ci),q[0],y); y+=13*SC/0.62; }
-      if(L.grau){ ctx.fillStyle=`rgba(232,69,30,${0.95*f})`; ctx.fillText(chordDegree(s.ci),q[0],y); }
+      if(L.grau){ ctx.fillStyle=rgba(ACC,0.95*f); ctx.fillText(chordDegree(s.ci),q[0],y); }
     });
   }
 
@@ -1673,7 +1693,7 @@ function frame(ts){
   ctx.globalCompositeOperation='source-over';
 
   hudUpdate(live,cur,curC);
-  drawArt(NOW, live, curC); drawRoll(NOW); drawDrums(NOW); drawTuner();
+  drawArt(NOW, live, curC); drawRoll(NOW); drawDrums(NOW); bandMeters(NOW); drawTuner();
   requestAnimationFrame(frame);
 }
 bindDrumPads(); bindBand();

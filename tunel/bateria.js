@@ -136,7 +136,7 @@ function decodeDrumSamples(){
     .then(() => { SMP.state = 'ok'; SMP.raw = {}; drumSrcLabel(); }).catch(() => { SMP.state = 'fail'; drumSrcLabel(); });
 }
 function drumSrcLabel(){ const el = document.getElementById('drumSrc'); if(!el) return;
-  el.textContent = SMP.state === 'ok' ? 'som gravado' : SMP.state === 'fail' ? 'som sintetizado' : 'carregando…';
+  el.textContent = SMP.state === 'ok' ? 'som gravado' : SMP.state === 'fail' ? 'som sintetizado' : SMP.state === 'fetched' ? '' : 'carregando…';   // baixado e esperando o ▶: sem aviso
   el.title = SMP.state === 'ok' ? 'Virtuosity Drums, de Versilian Studios e Karoryfer Samples, domínio público (CC0)' : ''; }
 function drumSample(m, when, vel){
   const map = GM_SAMPLE[m]; if(!map || SMP.state !== 'ok') return false;
@@ -208,7 +208,7 @@ function drawDrums(NOW){
       X.fillStyle = fillA; rrect(X, x, y, ww, hh, 5);
       X.strokeStyle = '#3a3a42'; X.lineWidth = 1; X.strokeRect(x + .5, y + .5, ww - 1, hh - 1);
       X.fillStyle = g > .5 ? '#0b0b0d' : '#8a8a82'; X.font = '11px ui-monospace,Menlo,monospace'; X.fillText(k.lab, x + ww / 2, y + hh - 9);
-      if(LIVE && KBMODE === 'drum'){ X.fillStyle = g > .5 ? '#0b0b0d' : '#e8451e'; X.font = '9px ui-monospace,Menlo,monospace'; X.fillText(DRUM_KEYCAP[k.id], x + ww / 2, y + hh - 21); }
+      if(LIVE && KBMODE === 'drum'){ X.fillStyle = g > .5 ? '#0b0b0d' : (typeof ACC !== 'undefined' ? rgba(ACC, 1) : '#e8451e'); X.font = '9px ui-monospace,Menlo,monospace'; X.fillText(DRUM_KEYCAP[k.id], x + ww / 2, y + hh - 21); }
       return;
     }
     const x = k.x * w, y = k.y * h, r = k.r * h;
@@ -224,7 +224,7 @@ function drawDrums(NOW){
     const fs = Math.max(7.5, Math.min(11, r * (k.small ? 0.62 : 0.5)));
     X.fillStyle = g > .5 ? '#0b0b0d' : '#b9b9b2'; X.font = fs + 'px ui-monospace,Menlo,monospace';
     if(k.small) SMALL_LABELS.push([k, x, y, r, fs, g]); else X.fillText(k.lab, x, y);
-    if(LIVE && KBMODE === 'drum' && DRUM_KEYCAP[k.id]){ X.fillStyle = g > .5 ? '#0b0b0d' : '#e8451e'; X.font = '9px ui-monospace,Menlo,monospace'; X.fillText(DRUM_KEYCAP[k.id], x, k.small ? y + 1 : y + 12); }
+    if(LIVE && KBMODE === 'drum' && DRUM_KEYCAP[k.id]){ X.fillStyle = g > .5 ? '#0b0b0d' : (typeof ACC !== 'undefined' ? rgba(ACC, 1) : '#e8451e'); X.font = '9px ui-monospace,Menlo,monospace'; X.fillText(DRUM_KEYCAP[k.id], x, k.small ? y + 1 : y + 12); }
   });
   SMALL_LABELS.forEach(([k, x, y, r, fs]) => {   // peça pequena: o nome fica fora dela (embaixo, ou em cima se não couber), por cima das outras
     X.font = fs + 'px ui-monospace,Menlo,monospace'; X.fillStyle = '#b9b9b2';

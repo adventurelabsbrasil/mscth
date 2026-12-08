@@ -62,14 +62,29 @@ function renderBand(){
   box.style.display = show ? '' : 'none'; if(!show) return;
   const list = document.getElementById('bandList'), anySolo = PARTS.some(p => p.solo);
   list.innerHTML = PARTS.map((p, i) => { const on = partOn(i), pal = L.tema === 'rock' ? PART_COL_ROCK : PART_COL, c = p.drums ? [232,69,30] : pal[i % pal.length];
-    const tip = p.gm + (p.prog >= 0 ? ' · instrumento GM ' + (p.prog + 1) : '') + ' · ' + p.n + (p.drums ? ' batidas' : ' notas') + (p.fam === 'guitarra' ? ' · distorção ' + Math.round(p.drive * 100) + '%' : '');
-    return `<div class="bandRow${on ? '' : ' off'}" title="${tip}"><span class="sw" style="background:rgb(${c})"></span><span class="bn">${p.name}</span>` +
-      `<input type="range" class="bv" min="0" max="150" step="5" value="${Math.round((p.vol == null ? 1 : p.vol) * 100)}" data-i="${i}" title="volume deste instrumento (${Math.round((p.vol == null ? 1 : p.vol) * 100)}%)">` +
-      `<button class="bm${p.mute ? ' on' : ''}" data-i="${i}" data-a="mute" title="calar">M</button><button class="bs${p.solo ? ' on' : ''}" data-i="${i}" data-a="solo" title="ouvir só esta">S</button></div>`; }).join('');
+    const vol = Math.round((p.vol == null ? 1 : p.vol) * 100);
+    const tip = p.name + ' · ' + p.gm + (p.prog >= 0 ? ' · instrumento GM ' + (p.prog + 1) : '') + ' · ' + p.n + (p.drums ? ' batidas' : ' notas') + (p.fam === 'guitarra' ? ' · distorção ' + Math.round(p.drive * 100) + '%' : '');
+    const sub = p.gm !== p.name ? `<small>${p.gm}</small>` : '';
+    return `<div class="ch${on ? '' : ' off'}" title="${tip}"><span class="meter"><i id="mt${i}" style="background:rgb(${c})"></i></span>` +
+      `<span class="nm"><b>${p.name}</b>${sub}</span>` +
+      `<input type="range" class="fd" min="0" max="150" step="5" value="${vol}" data-i="${i}" title="volume: ${vol}%" aria-label="volume de ${p.name}">` +
+      `<button class="led m${p.mute ? ' on' : ''}" data-i="${i}" data-a="mute" title="calar" aria-pressed="${p.mute}">M</button>` +
+      `<button class="led s${p.solo ? ' on' : ''}" data-i="${i}" data-a="solo" title="ouvir só esta" aria-pressed="${p.solo}">S</button></div>`; }).join('');
   list.querySelectorAll('button').forEach(b => b.onclick = () => { const p = PARTS[+b.dataset.i]; p[b.dataset.a] = !p[b.dataset.a]; applyParts(); });
-  list.querySelectorAll('input.bv').forEach(r => { r.oninput = () => { const p = PARTS[+r.dataset.i]; p.vol = +r.value / 100; r.title = 'volume deste instrumento (' + r.value + '%)'; if(p.drums && typeof setDrumLevel === 'function') setDrumLevel(); };
+  list.querySelectorAll('input.fd').forEach(r => { r.oninput = () => { const p = PARTS[+r.dataset.i]; p.vol = +r.value / 100; r.title = 'volume: ' + r.value + '%'; if(p.drums && typeof setDrumLevel === 'function') setDrumLevel(); };
     r.onchange = () => r.blur(); });
   document.getElementById('bandAll').hidden = !(anySolo || PARTS.some(p => p.mute)); bandSrcLabel();
+}
+// medidor de cada canal: acende quando o instrumento está soando agora (força da nota, caindo depois do ataque)
+const METER = {};
+function bandMeters(NOW){
+  const box = document.getElementById('band'); if(!box || box.style.display === 'none' || !PARTS.length) return;
+  const lv = {};
+  notesIn(NOW - 0.05, NOW + 1e-6).forEach(n => { if(n[1] > NOW || n[1] + n[2] <= NOW || n[5] == null) return; const e = (n[4] == null ? 0.8 : n[4]) * (0.35 + 0.65 * Math.exp(-(NOW - n[1]) * 2.5)); if(e > (lv[n[5]] || 0)) lv[n[5]] = e; });
+  const di = PARTS.findIndex(p => p.drums);
+  if(di >= 0) drumsIn(NOW - 0.6, NOW + 1e-6).forEach(([m, S, v]) => { const e = v * Math.exp(-(NOW - S) * 60 / st.bpm / 0.12); if(e > (lv[di] || 0)) lv[di] = e; });
+  PARTS.forEach((p, i) => { const el = document.getElementById('mt' + i); if(!el) return; const t = partOn(i) ? (lv[i] || 0) : 0, v = Math.max(t, (METER[i] || 0) * 0.86); METER[i] = v;
+    el.style.height = Math.round(Math.min(1, v) * 100) + '%'; el.style.opacity = (0.35 + 0.65 * Math.min(1, v)).toFixed(2); });
 }
 function bindBand(){ const a = document.getElementById('bandAll'); if(a) a.onclick = () => { PARTS.forEach(p => { p.mute = false; p.solo = false; }); applyParts(); }; }
 
@@ -152,7 +167,7 @@ function decodeInst(tag){
 }
 function bandSrcLabel(){ const el = document.getElementById('bandSrc'); if(!el) return;
   const tags = [...new Set(PARTS.map(instTag).filter(Boolean))], st_ = tags.map(t => INST[t] ? INST[t].state : 'idle');
-  el.textContent = !tags.length ? '' : st_.every(x => x === 'ok') ? 'som gravado' : st_.some(x => x === 'fail') ? 'parte sintetizada' : 'carregando…';
+  el.textContent = !tags.length ? '' : st_.every(x => x === 'ok') ? 'som gravado' : st_.some(x => x === 'fail') ? 'parte sintetizada' : st_.some(x => x === 'loading' || x === 'decoding') ? 'carregando…' : '';   // baixado e esperando o ▶: sem aviso
   el.title = tags.length ? 'guitarras e baixo: FluidR3 GM (Frank Wen), CC BY 3.0' : ''; }
 // toca a nota com o trecho gravado; false = não tem (usa o timbre padrão)
 function instSample(part, m, when, durS, vel){
