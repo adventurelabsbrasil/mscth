@@ -1472,7 +1472,15 @@ function frame(ts){
       const f=fadeAt(S), hot=Math.exp(-(NOW-S)*60/st.bpm/0.15), x=(S-NOW)*SX+headX;
       let P2=P, sc=1, R=R0*(1+0.35*hot);
       if(KITPOS){   // no kit: a peça mora no seu lugar dentro da órbita (ângulo = lugar no kit, distância = frequência) e gira com as notas
-        if(p==='kick') R=9*(1+0.6*hot);   // bumbo: núcleo no eixo, o pulso
+        if(p==='kick'){   // bumbo: anel grande em volta do eixo (como o disco da constelação) — incha e brilha no golpe; os antigos ficam como costelas fracas
+          const RK=120*(1+0.45*hot), ak=Math.min(1,(0.07+0.25*f)*(0.6+0.4*v)+0.75*hot);
+          const qc=P(x,0,0), qe=P(x,RK,0); let okk=false;
+          if(hot>0.05 && isFinite(qc[0]+qe[0]) && !near(qc)){ const rr=Math.hypot(qe[0]-qc[0],qe[1]-qc[1]), G=ctx.createRadialGradient(qc[0],qc[1],rr*0.2,qc[0],qc[1],rr);
+            G.addColorStop(0,rgba(c,0)); G.addColorStop(1,rgba(c,0.1*hot)); ctx.fillStyle=G; ctx.beginPath();
+            for(let i=0;i<=48;i++){ const t=i/48*2*Math.PI, q=P(x,-RK*Math.sin(t),RK*Math.cos(t)); if(!isFinite(q[0])) continue; i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]); } ctx.fill(); }
+          ctx.strokeStyle=rgba(c,ak); ctx.lineWidth=(1+2.5*hot)*SC/0.7; ctx.beginPath();
+          for(let i=0;i<=64;i++){ const t=i/64*2*Math.PI, q=P(x,-RK*Math.sin(t),RK*Math.cos(t)); if(!isFinite(q[0])||near(q)){ okk=false; continue; } okk?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]); okk=true; }
+          ctx.stroke(); return; }
         else { const a=-Math.PI/2+kitAngle(p)+om*S, RD=16+24*drumBand(m,p), y0=-RD*Math.sin(a), z0=RD*Math.cos(a);
           P2=(xx,y,z)=>P(xx,y+y0,z+z0); sc=0.35; R=R0*sc*(1+0.35*hot);
           const at=(tb,dy,dz)=>{ const q=P((S+tb-NOW)*SX+headX,y0+dy,z0+dz); return (!isFinite(q[0])||near(q))?null:q; };
