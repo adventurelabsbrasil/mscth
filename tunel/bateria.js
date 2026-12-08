@@ -82,7 +82,7 @@ const PIECE_BUS = {};
 function pieceBus(piece){
   if(piece !== 'kick' && piece !== 'snare' && piece !== 'rim') return drumBus();
   const key = piece === 'rim' ? 'snare' : piece; if(PIECE_BUS[key]) return PIECE_BUS[key].in;
-  const f = key === 'kick' ? [['lowshelf', 100, 0, 6], ['peaking', 480, 1.4, -3], ['peaking', 4000, 1.4, 6]]   // grave (este bumbo é de jazz, afinado alto) + tira o "papelão" + clique
+  const f = key === 'kick' ? [['peaking', 86, 1.6, -4], ['peaking', 480, 1.4, -3], ['peaking', 4000, 1.4, 3]]   // segura o "bum" de jazz (86 Hz) + tira o "papelão"; o grave de rock vem da camada (kickLayer)
                            : [['peaking', 210, 1.1, 4], ['peaking', 900, 1.2, -2], ['highshelf', 5200, 0, 4]];   // corpo + estalo
   const nodes = f.map(([type, fr, q]) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = fr; if(q) b.Q.value = q; return b; });
   const out = ac.createGain(), boost = key === 'kick' ? 1.35 : 1.1;   // no rock o bumbo vem pra frente
@@ -106,6 +106,17 @@ function dNoise(t, type, freq, q, dec, peak){
   const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   s.buffer = noiseBuf(); f.type = type; f.frequency.value = freq; f.Q.value = q;
   dEnv(g, t, peak, dec); s.connect(f); f.connect(g); g.connect(drumBus()); s.start(t, Math.random() * 1.5); s.stop(t + dec + 0.05);
+}
+// bumbo de rock em camadas: a gravação é um bumbo de jazz (fundamental ~85 Hz, quase nada abaixo de 80 Hz e sem clique —
+// medido nas 3 camadas). Equalizar não cria o que não está gravado, então no som "rock" somamos o que falta, como se faz em estúdio:
+// um soco grave (senoide que cai de 120 pra 52 Hz em ~45 ms, constante de queda 60 ms) e o clique da baqueta (ruído em 3,5 kHz, ~12 ms).
+function kickLayer(t, v){
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
+  o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.045);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * v, t + 0.004); g.gain.setTargetAtTime(0, t + 0.004, 0.06);
+  o.connect(g); g.connect(drumBus()); o.start(t); o.stop(t + 0.45);
+  dNoise(t, 'bandpass', 3500, 0.9, 0.012, 0.5 * v);
+  // calibrado simulando a soma: fundamental 84 → 52 Hz, energia abaixo de 80 Hz 3% → 55% (sobra 44% de corpo em 80–250 Hz), clique +7 dB
 }
 // ---------- amostras gravadas: Virtuosity Drums (Versilian Studios · Karoryfer Samples, CC0) ----------
 // microfone "mid", 2 a 3 camadas de força por peça, 2 gravações alternadas nas peças mais batidas; tom 2 = tom 1 reafinado.
@@ -148,6 +159,7 @@ function drumSample(m, when, vel){
   const pos = (v * layers.length) % 1;   // dentro da camada, a força ainda mexe um pouco no volume
   g.gain.value = 0.62 * (0.75 + 0.25 * (li === layers.length - 1 ? v : pos));
   src.connect(g); g.connect(pieceBus(piece)); src.start(when);
+  if(piece === 'kick' && drumRock()) kickLayer(when, 0.55 + 0.45 * v);
   if(piece === 'hhc' || piece === 'hhp'){ if(HH_OPEN){ HH_OPEN.gain.cancelScheduledValues(when); HH_OPEN.gain.setTargetAtTime(0, when, 0.03); HH_OPEN = null; } }
   if(piece === 'hho' || piece === 'hhh') HH_OPEN = g;
   return true;
