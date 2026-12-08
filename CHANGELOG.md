@@ -5,6 +5,8 @@ Todas as mudanças notáveis deste projeto. Baseado em [Keep a Changelog](https:
 ## [não lançado]
 
 ### added
+- **Túnel: inverter o cone.** ⚙ › desenho › forma do cone ganhou *grave na borda · agudo no centro* (como era) ou *grave no centro · agudo na borda* — a mesma escolha do *⇣ borda* do piano circular da página principal. Vale pra tudo que usa a altura como distância: fios, acordes, a bateria no kit (o chimbal vai pra borda junto com os agudos), a teia e o OBJ exportado; a ponta do cone acompanha. `#inverter` no endereço abre invertido.
+- **Túnel: câmera livre.** Arrastar gira nos dois eixos sem trava (dá a volta completa por cima e por baixo); shift + arrastar, botão direito ou dois dedos movem a cena; pinça e roda dão zoom; o *100%* e o duplo clique recentralizam.
 - **Túnel: a espessura do fio acompanha a energia do som até virar fio fino.** Antes a fita parava em ~metade da largura, por mais que o som já tivesse morrido; agora afina junto com a queda (a onda se espalhando no ar) — o pedal só estica o tempo da queda. Corda (piano, violão, guitarra, baixo) morre depois do ataque; sopro, arco, órgão, coro, pad e voz sustentam e ficam grossos enquanto a nota dura. O brilho continua como era.
 - **Túnel: o braço da guitarra aparece sozinho** quando a música tem guitarra ou baixo, e no modo ao vivo — no canto de cima à esquerda, que é o único livre. Desde a v0.27 ele nascia escondido e só aparecia pelo ⚙ › quadros. Escolher a vaga dele à mão desliga o automático.
 - **Túnel e constelação: zoom.** Roda do mouse, pinça com dois dedos (tablet/celular) ou os botões *− 100% +* na barra de cima; duplo clique volta ao normal (40% a 600%). Na pinça a câmera não gira. Quadro *banda*: os botões quebram linha em vez de sair do quadro.

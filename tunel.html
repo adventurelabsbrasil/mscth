@@ -176,7 +176,7 @@
   <div class="grp g-look">
     <button id="front">vista: lado</button>
     <button id="cam" class="on">câmera segue</button>
-    <span class="zoomGrp" role="group" aria-label="zoom"><button id="zOut" title="afastar (roda do mouse ou pinça)" aria-label="afastar">−</button><button id="zReset" title="zoom: clique pra voltar ao normal">100%</button><button id="zIn" title="aproximar (roda do mouse ou pinça)" aria-label="aproximar">+</button></span>
+    <span class="zoomGrp" role="group" aria-label="zoom"><button id="zOut" title="afastar (roda do mouse ou pinça)" aria-label="afastar">−</button><button id="zReset" title="volta ao zoom normal e recentraliza a cena">100%</button><button id="zIn" title="aproximar (roda do mouse ou pinça)" aria-label="aproximar">+</button></span>
     <button id="giroBtn" class="on" title="o túnel gira em volta do próprio eixo com o tempo · a velocidade fica em ⚙ › desenho › movimento">túnel gira</button>
     <button id="snd" class="on">som ligado</button>
     <select id="temaTop" title="tema de cores"><option value="luz">tema: luz</option><option value="rock">tema: rock</option></select>
@@ -184,7 +184,7 @@
     <button id="gear">⚙ camadas</button>
     <button id="expBtn">⤓ exportar</button>
   </div>
-  <div id="hint">arraste pra girar a câmera · roda/pinça = zoom · ângulo = nota · raio = oitava · fio = duração · espessura e brilho = o som morrendo</div>
+  <div id="hint">arraste pra girar · shift/botão direito/2 dedos = mover · roda/pinça = zoom · duplo clique centraliza · ângulo = nota · raio = oitava · fio = duração · espessura e brilho = o som morrendo</div>
   <div id="motionHold" hidden><label>giro <input id="giro" type="range" min="0" max="1" step="0.05" value="0.5"><output id="giroV"></output></label><label>memória <input id="mem" type="range" min="4" max="48" step="1" value="16"><output id="memV"></output></label></div></div>
 <div id="panel"></div>
 <div id="cmp">
@@ -228,7 +228,7 @@
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 
 <script src="tunel/midi-parse.js"></script>
-<script src="tunel/bateria.js?v=20261208"></script>
+<script src="tunel/bateria.js?v=20261208b"></script>
 <script src="tunel/banda.js?v=20261208"></script>
 <!-- ?v= muda quando audio-analysis.js e audio.js mudam juntos: o cache do navegador não mistura versão nova com antiga -->
 <script src="tunel/audio-analysis.js?v=20261208"></script>
@@ -406,12 +406,15 @@ const chordDash=ci=>!ci||L.corAcorde==='branco' ? [] : ci.q==='min' ? [7,5] : ci
 // ================= forma do cone: raio de cada nota (1 = borda) =================
 const freq=m=>440*Math.pow(2,(m-69)/12);
 const scaleRange=()=>L.escala==='piano'?[21,108]:[LOW,HIGH];
-function radiusFrac(m){ const [lo,hi]=scaleRange(); m=Math.max(lo,Math.min(hi,m));
+// L.inverter: grave no centro e agudo na borda (como o "⇣ borda" do piano circular da página principal).
+// vale pra tudo que usa a altura como distância: fios, acordes, bateria, teia e o OBJ exportado
+function radiusFrac(m){ const [lo,hi]=scaleRange(); m=Math.max(lo,Math.min(hi,m)); return rawRadius(L.inverter?lo+hi-m:m); }
+function rawRadius(m){ const [lo,hi]=scaleRange(); m=Math.max(lo,Math.min(hi,m));
   if(L.cone==='kepler') return Math.pow(freq(m)/freq(lo),-2/3);           // 3ª lei de Kepler, como na seção 13
   if(L.cone==='ar') return freq(lo)/freq(m);                                 // comprimento de onda no ar
   return 1-(m-lo)/(hi-lo)*(1-1/4.5); }                                       // ouvido: igual a cada semitom
-const coneFrac=m=>{ const [lo,hi]=scaleRange(); return Math.max(0,Math.min(1,(m-lo)/(hi-lo))); };
-const coneRatio=()=>{ const [lo,hi]=scaleRange(); return radiusFrac(lo)/radiusFrac(hi); };
+const coneFrac=m=>{ const [lo,hi]=scaleRange(), f=Math.max(0,Math.min(1,(m-lo)/(hi-lo))); return L.inverter?1-f:f; };   // a ponta do cone segue o que está no centro
+const coneRatio=()=>{ const [lo,hi]=scaleRange(); return rawRadius(lo)/rawRadius(hi); };
 const CONE_HELP={
   ouvido:'<b>ouvido</b> · cada semitom diminui o raio na mesma medida, então cada oitava ocupa o mesmo espaço, como no teclado e na partitura. É como o ouvido sente a altura. Bom pra acompanhar a música.',
   kepler:'<b>Kepler</b> · o raio segue a 3ª lei de Kepler, r ∝ f<sup>−2/3</sup>, a mesma da seção 13 (órbitas): a nota grave é um planeta lento, por fora. O cone vira uma corneta suave, e a melodia aperta perto do centro.',
@@ -464,6 +467,7 @@ function buildPanel(){
   tab.des+=`<h2>movimento</h2><div id="motionSlot"></div>`;
   tab.des+=`<h2>forma do cone <button class="qbtn" id="coneQ" title="o que muda em cada forma">?</button></h2>
       <select id="coneSel"><option value="ouvido">ouvido · igual a cada semitom</option><option value="kepler">Kepler · r ∝ f^−2/3</option><option value="ar">ar · comprimento de onda</option></select>
+      <select id="invSel" title="onde fica o grave"><option value="0">grave na borda · agudo no centro</option><option value="1">grave no centro · agudo na borda</option></select>
       <select id="escSel"><option value="piano">escala: piano inteiro (A0–C8)</option><option value="musica">escala: ajustar à música</option></select>
       <div class="cshort" id="coneShort"></div><div class="help" id="coneHelp" hidden></div>`;
   tab.des+=`<h2>constelação ✶ <button class="qbtn" id="constQ" title="de onde vem a posição de cada ponto">?</button></h2>
@@ -498,6 +502,7 @@ function buildPanel(){
   coneText();
   cs.onchange=()=>{ L.cone=cs.value; saveL(); coneText(); if(window.artReady) artClear(); };
   es.onchange=()=>{ L.escala=es.value; saveL(); coneText(); if(window.artReady) artClear(); };
+  { const iv=document.getElementById('invSel'); iv.value=L.inverter?'1':'0'; iv.onchange=()=>{ L.inverter=iv.value==='1'; saveL(); coneText(); if(window.artReady) artClear(); iv.blur(); }; }
   cq.onclick=()=>{ const hp=document.getElementById('coneHelp'); hp.hidden=!hp.hidden; cq.classList.toggle('on',!hp.hidden); };
   { const sb=document.getElementById('somBatSel'); sb.value=L.somBateria||'rock'; sb.onchange=()=>{ L.somBateria=sb.value; saveL(); applyDrumTone(); sb.blur(); }; }
   { const rs=document.getElementById('ritmoSel'); rs.value=L.ritmoPos||'kit'; rs.onchange=()=>{ L.ritmoPos=rs.value; saveL(); }; }
@@ -515,7 +520,7 @@ function buildPanel(){
 }
 
 // ================= estado e controles =================
-const st={view:'lado',now:0,playing:false,zoom:1,omega:0.5,mem:16,bpm:84,follow:true,yaw:-0.42,pitch:0.32,sound:true};
+const st={view:'lado',now:0,playing:false,zoom:1,panX:0,panY:0,omega:0.5,mem:16,bpm:84,follow:true,yaw:-0.42,pitch:0.32,sound:true};
 const $=id=>document.getElementById(id);
 const hashT=parseFloat((location.hash.match(/t=([\d.]+)/)||[])[1]); if(!isNaN(hashT)) st.now=hashT;
 const bind=(id,key,fmt)=>{ const el=$(id), out=$(id+'V'); const f=()=>{ st[key]=+el.value; out.textContent=fmt(st[key]); }; el.oninput=f; f(); };
@@ -538,7 +543,7 @@ $('snd').onclick=()=>{ st.sound=!st.sound; $('snd').textContent=st.sound?'som li
 $('gear').onclick=()=>{ $('exp').classList.remove('open'); $('expBtn').classList.remove('on'); $('panel').classList.toggle('open'); $('gear').classList.toggle('on'); };
 $('expBtn').onclick=()=>{ $('panel').classList.remove('open'); $('gear').classList.remove('on'); $('exp').classList.toggle('open'); $('expBtn').classList.toggle('on'); };
 if(/pedal/.test(location.hash)){ L.pedal=true; }
-{ const hc=(location.hash.match(/cone=(ouvido|kepler|ar)/)||[])[1]; if(hc) L.cone=hc; }
+{ const hc=(location.hash.match(/cone=(ouvido|kepler|ar)/)||[])[1]; if(hc) L.cone=hc; if(/[#&]inverter\b/.test(location.hash)) L.inverter=true; }
 { const hp=(location.hash.match(/pos=(teoria|pca)/)||[])[1]; if(hp) L.constPos=hp; }
 { const ht=(location.hash.match(/tema=(luz|rock)/)||[])[1]; if(ht) L.tema=ht; }
 $('temaTop').onchange=()=>{ L.tema=$('temaTop').value; saveL(); applyTheme(); $('temaTop').blur(); };
@@ -1441,7 +1446,7 @@ function drawConst(NOW,dt){
   if(key!==CST.key && (!live0 || performance.now()-CST.built>700)){ CST.key=key; if(!live0){ CST.prev=null; CST.smooth=new Map(); } constBuild(); }
   const PCA=L.constPos==='pca';
   if(!drag){ st.yaw+=dt*2*Math.PI/70; }   // órbita lenta
-  const FB=freeBand(), SC=(FB?FB.sc:Math.min(W/1500,H/900))*1.25*st.zoom, FC=1500, CX=W*0.5, CY=FB?FB.cy:H*0.54;
+  const FB=freeBand(), SC=(FB?FB.sc:Math.min(W/1500,H/900))*1.25*st.zoom, FC=1500, CX=W*0.5+st.panX, CY=(FB?FB.cy:H*0.54)+st.panY;
   const cy=Math.cos(st.yaw), sy=Math.sin(st.yaw), cp=Math.cos(st.pitch), sp=Math.sin(st.pitch);
   const P=(x,y,z)=>{ const x1=x*cy-z*sy, z1=x*sy+z*cy; const y2=y*cp-z1*sp, z2=y*sp+z1*cp; const den=FC-z2; if(den<60) return [NaN,NaN,z2,0]; const k=FC/den; return [CX+x1*k*SC, CY-y2*k*SC, z2, k]; };
   // posição exibida desliza até a posição nova (ao vivo a PCA se refaz e os pontos andam em vez de pular)
@@ -1528,18 +1533,24 @@ const cv=$('cv'), ctx=cv.getContext('2d');
 // zoom (túnel e constelação): roda do mouse, pinça com dois dedos, botões − 100% + na barra; duplo clique volta ao normal
 function setZoom(z){ st.zoom=Math.max(0.4,Math.min(6,z)); $('zReset').textContent=Math.round(st.zoom*100)+'%'; }
 cv.addEventListener('wheel',e=>{ e.preventDefault(); setZoom(st.zoom*Math.exp(-e.deltaY*0.0015)); },{passive:false});
-cv.ondblclick=()=>setZoom(1);
+const resetCam=()=>{ setZoom(1); st.panX=0; st.panY=0; };
+cv.ondblclick=resetCam;
+cv.oncontextmenu=e=>e.preventDefault();   // botão direito arrasta a cena
 $('zIn').onclick=()=>{ setZoom(st.zoom*1.25); $('zIn').blur(); };
 $('zOut').onclick=()=>{ setZoom(st.zoom/1.25); $('zOut').blur(); };
-$('zReset').onclick=()=>{ setZoom(1); $('zReset').blur(); };
+$('zReset').onclick=()=>{ resetCam(); $('zReset').blur(); };
 const PTRS=new Map(); let pinch=null;
 const pDist=()=>{ const [a,b]=[...PTRS.values()]; return Math.hypot(a[0]-b[0],a[1]-b[1]); };
+const pMid=()=>{ const [a,b]=[...PTRS.values()]; return [(a[0]+b[0])/2,(a[1]+b[1])/2]; };
 cv.onpointerdown=e=>{ PTRS.set(e.pointerId,[e.clientX,e.clientY]); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
-  if(PTRS.size===2){ drag=null; pinch=[pDist(),st.zoom]; return; }
-  drag=[e.clientX,e.clientY,st.yaw,st.pitch]; cv.style.cursor='grabbing'; };
+  if(PTRS.size===2){ drag=null; const m=pMid(); pinch=[pDist(),st.zoom,m[0],m[1],st.panX,st.panY]; return; }
+  const mover=e.button===2||e.shiftKey;   // botão direito ou shift: move a cena em vez de girar
+  drag=[e.clientX,e.clientY,st.yaw,st.pitch,mover,st.panX,st.panY]; cv.style.cursor=mover?'move':'grabbing'; };
 cv.onpointermove=e=>{ if(PTRS.has(e.pointerId)) PTRS.set(e.pointerId,[e.clientX,e.clientY]);
-  if(pinch && PTRS.size===2){ setZoom(pinch[1]*pDist()/Math.max(1,pinch[0])); return; }
-  if(!drag) return; st.yaw=drag[2]+(e.clientX-drag[0])*0.006; st.pitch=Math.max(-1.2,Math.min(1.2,drag[3]+(e.clientY-drag[1])*0.006)); };
+  if(pinch && PTRS.size===2){ setZoom(pinch[1]*pDist()/Math.max(1,pinch[0])); const m=pMid(); st.panX=pinch[4]+m[0]-pinch[2]; st.panY=pinch[5]+m[1]-pinch[3]; return; }   // dois dedos: pinça = zoom, arrastar = mover
+  if(!drag) return;
+  if(drag[4]){ st.panX=drag[5]+e.clientX-drag[0]; st.panY=drag[6]+e.clientY-drag[1]; return; }
+  st.yaw=drag[2]+(e.clientX-drag[0])*0.006; st.pitch=drag[3]+(e.clientY-drag[1])*0.006; };   // giro livre nos dois eixos, sem trava
 cv.onpointerup=cv.onpointercancel=e=>{ PTRS.delete(e.pointerId); if(PTRS.size<2) pinch=null; drag=null; cv.style.cursor='grab'; };
 let W,H,DPR;
 function resize(){ DPR=Math.min(1.5,window.devicePixelRatio||1); W=innerWidth; H=innerHeight; cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
@@ -1576,7 +1587,7 @@ function frame(ts){
     frame.orbT=(frame.orbT||0)+dt; st.yaw+=dt*2*Math.PI/40; st.pitch=0.25+0.75*Math.sin(frame.orbT*2*Math.PI/55); }
   const FB=freeBand(), SC=(FB?FB.sc:Math.min(W/1500,H/900))*(ORB?0.78:1)*st.zoom, SX=46, RMAX=190, RMIN=42;
   const PIV=ORB?st.mem*SX/2:0;   // órbita gira em volta do meio do túnel, não da cabeça
-  const CX=(st.follow&&st.view==='lado')?W*(FB?0.6:0.68):W*0.5, CY=FB?FB.cy:H*0.52;
+  const CX=((st.follow&&st.view==='lado')?W*(FB?0.6:0.68):W*0.5)+st.panX, CY=(FB?FB.cy:H*0.52)+st.panY;
   const FC=st.view==='viagem'?330:1800;   // distância da câmera: na viagem ela fica dentro do túnel, logo atrás da cabeça
   const headX=st.follow?0:(((NOW%LOOP)/LOOP)-0.5)*Math.min(LOOP,32)*SX*0.9;
   const cy=Math.cos(st.yaw), sy=Math.sin(st.yaw), cp=Math.cos(st.pitch), sp=Math.sin(st.pitch);
