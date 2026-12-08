@@ -383,9 +383,69 @@ function drawConstDrums(ctx, P, NOW, SC){
     const a = -Math.PI / 2 + kitAngle(p), q = P(200 * Math.cos(a), (drumFreq(m, p) - 64.5) * 3.8, 200 * Math.sin(a)); if(!isFinite(q[0])) return;
     const k = q[3] || 1, f = Math.max(0, 1 - age / st.mem);
     ctx.fillStyle = rgba(c, 0.25 + 0.3 * f + 0.45 * hot); ctx.beginPath(); ctx.arc(q[0], q[1], (1.6 + 2.5 * hot) * px * k, 0, 7); ctx.fill();
-    if(!e || age > 2) return;
+    if(!e || age > 8) return;
     const B = (x, y, z) => [q[0] + z * k * 0.9 * px, q[1] - y * k * 0.9 * px, 0, 1];   // de frente pra câmera
-    if(!drawCymbal(ctx, B, () => false, 0, m, e.S, e.v, age, f, hot, c, 0.7, 0.6) && hot > 0.02){
+    const qc = P(0, (drumFreq(m, p) - 64.5) * 3.8, 0); let dx = q[0] - qc[0], dy = q[1] - qc[1]; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;   // "pra fora" = longe do eixo da hélice, na tela
+    const at = (tb, yy, zz) => [q[0] + (zz + dx * tb * 7) * k * 1.2 * px, q[1] - (yy - dy * tb * 7) * k * 1.2 * px];   // sem eixo do tempo: o tempo vira distância pra fora, o leque escorre
+    if(drawCymbalTrail(ctx, at, m, e.S, e.v, NOW, Math.max(0.3, f), c, SC, -dy, dx, 1)) return;
+    if(hot > 0.02){
       ctx.strokeStyle = rgba(c, 0.9 * hot); ctx.lineWidth = lw * (1 + hot) * px; ctx.beginPath(); ctx.arc(q[0], q[1], R0 * 0.6 * (1 + 0.5 * (1 - hot)) * k * 0.9 * px, 0, 7); ctx.stroke(); }
   });
+}
+
+// ── prato como leque que dura o som (modo "lugar no kit") ─────────────────────────
+// o som do prato não sai em círculo: na batida ele abre um leque de fios pra fora (meia-lua apontando pra longe do eixo)
+// e os fios seguem pelo tempo enquanto o som dura, apagando — como o fio de uma nota. Cada prato com seu caráter.
+// dur s · k fios · fan abertura (1 = meia-lua) · spread alcance · jag zigue-zague · grow s pra abrir · dots brilhos · choke cortado pelo chimbal fechando
+const CYM_TRAIL = {
+  49:{dur:2.6, k:9,  fan:1.0, spread:24, jag:.12, grow:.22, dots:26},            // ataque: largo e longo, brilhos piscando
+  57:{dur:3.0, k:9,  fan:.9,  spread:28, jag:.07, grow:.28, dots:20},            // ataque 2: mais longo e mais liso
+  52:{dur:1.8, k:11, fan:1.15,spread:26, jag:.55, grow:.1,  dots:34},            // china: quebrado, agressivo
+  55:{dur:.9,  k:7,  fan:1.2, spread:17, jag:.18, grow:.07, dots:18},            // splash: curto e rápido
+  51:{dur:1.5, k:3,  fan:.3,  spread:9,  jag:.04, grow:.08, dots:3,  ping:1},    // condução: ping + fio estreito
+  59:{dur:1.5, k:3,  fan:.3,  spread:9,  jag:.04, grow:.08, dots:3,  ping:1},
+  53:{dur:1.3, k:2,  fan:.2,  spread:6,  jag:.02, grow:.06, dots:2,  ping:1.7},  // cúpula: ping forte
+  42:{dur:.12, k:3,  fan:.7,  spread:7,  jag:.3,  grow:.02, dots:0},             // chimbal fechado: tique
+  44:{dur:.16, k:2,  fan:.25, spread:4,  jag:.1,  grow:.03, dots:0},             // chimbal no pé: "tchic" fechando
+  46:{dur:1.3, k:5,  fan:.85, spread:11, jag:.4,  grow:.05, dots:26, choke:true}, // aberto: chiado até fechar
+  90:{dur:.75, k:4,  fan:.6,  spread:9,  jag:.35, grow:.04, dots:14, choke:true}, // meio aberto
+  54:{dur:.45, k:4,  fan:.9,  spread:10, jag:.5,  grow:.03, dots:20},            // meia-lua: platinelas
+};
+const HH_CLOSE = {42:1, 44:1};
+// at(tb, dy, dz) → ponto na tela: tb = tempos desde a batida; (dy, dz) = deslocamento no plano da peça. o = direção pra fora (oy, oz).
+function drawCymbalTrail(ctx, at, m, S, v, NOW, fade, c, SC, oy, oz, scale){
+  const fx = CYM_TRAIL[m]; if(!fx) return false;
+  const bps = st.bpm / 60, durB = fx.dur * bps; let endB = durB;
+  if(fx.choke) drumsIn(S + 1e-6, S + durB).some(([mm, s2]) => { if(HH_CLOSE[mm]){ endB = s2 - S; return true; } return false; });   // chimbal fechou: o som para
+  const ageB = NOW - S; if(ageB < 0) return true;
+  const upto = Math.min(endB, ageB), seed = m * 7.13 + S * 31.7, px = SC / 0.7, sc = scale || 1, hot = Math.exp(-ageB / bps / 0.15);
+  const px_ = -oz, pz_ = oy, N = 14;   // perpendicular a "pra fora", no mesmo plano
+  const col = [0, 1, 2].map(i => c[i] + (CYM_SPARK[i] - c[i]) * Math.min(1, hot * 1.3));
+  const sp = tb => fx.spread * sc * (1 - Math.exp(-(tb / bps) / fx.grow)), life = tb => Math.pow(Math.max(0, 1 - tb / durB), 1.4);
+  for(let j = 0; j < fx.k; j++){
+    const sj = seed + j * 101.3, phi = ((j + 0.5) / fx.k * 2 - 1) * fx.fan * Math.PI / 2 + (cymH(sj) - 0.5) * 0.25;
+    const dy = oy * Math.cos(phi) + px_ * Math.sin(phi), dz = oz * Math.cos(phi) + pz_ * Math.sin(phi), ny = -dz, nz = dy;   // direção do fio e a normal dele
+    const reach = 0.6 + 0.6 * cymH(sj + 3.3), w = (0.45 + 0.8 * cymH(sj + 4.4)) * px;
+    let prev = null;
+    for(let i = 0; i <= N; i++){
+      const tb = upto * i / N, r = sp(tb) * reach, jz = fx.jag * fx.spread * sc * (cymH(sj + i * 7.7) - 0.5) * (i ? 1 : 0);
+      const q = at(tb, dy * r + ny * jz, dz * r + nz * jz); if(!q){ prev = null; continue; }
+      if(prev){ const a = Math.min(1, (0.25 + 0.75 * v) * life(tb) * fade * (0.5 + 0.5 * cymH(sj + 2.9)) + (i === N ? 0.4 * hot : 0));
+        if(a > 0.02){ ctx.strokeStyle = rgba(col, a); ctx.lineWidth = w * (1 + 1.5 * hot * (i / N)); ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); } }
+      prev = q;
+    }
+  }
+  if(fx.dots && upto > 0){   // brilhos: piscam dentro do leque enquanto soa
+    const flick = Math.floor(NOW * bps * 0 + performance.now() / 70);
+    for(let k = 0; k < fx.dots; k++){
+      const tb = upto * cymH(seed + k * 2.1), phi = (cymH(seed + k * 3.7) * 2 - 1) * fx.fan * Math.PI / 2, r = sp(tb) * (0.3 + 0.9 * cymH(seed + k * 5.3));
+      const tw = cymH(seed + k * 9.1 + flick * 0.37); if(tw < 0.45) continue;
+      const q = at(tb, (oy * Math.cos(phi) + px_ * Math.sin(phi)) * r, (oz * Math.cos(phi) + pz_ * Math.sin(phi)) * r); if(!q) continue;
+      ctx.fillStyle = rgba(CYM_SPARK, Math.min(1, life(tb) * fade * tw * (0.4 + 0.6 * v)));
+      ctx.beginPath(); ctx.arc(q[0], q[1], (0.5 + 1.2 * tw) * px, 0, 6.283); ctx.fill();
+    }
+  }
+  if(fx.ping && hot > 0.03){ const q = at(0, 0, 0); if(q){   // condução: ping de luz na batida
+    ctx.fillStyle = rgba(CYM_SPARK, Math.min(1, hot * 0.85 * fx.ping)); ctx.beginPath(); ctx.arc(q[0], q[1], (1.5 + 3 * hot) * px * sc, 0, 6.283); ctx.fill(); } }
+  return true;
 }

@@ -1452,10 +1452,14 @@ function frame(ts){
     const KITPOS=L.ritmoPos!=='eixo';
     hits.forEach(([m,S,v])=>{ const p=GM_KIT[m]; if(!p) return; const [R0,lw,c]=NOTE_RING[m]||RING_STYLE[p];
       const f=fadeAt(S), hot=Math.exp(-(NOW-S)*60/st.bpm/0.15), x=(S-NOW)*SX+headX;
-      let P2=P, sc=1;   // no kit: a peça mora no seu lugar em volta da órbita (ângulo = lugar no kit, distância = frequência) e gira com as notas
-      if(KITPOS && p!=='kick'){ const a=-Math.PI/2+kitAngle(p)+om*S, RD=RMAX+16+54*drumBand(m,p), y0=-RD*Math.sin(a), z0=RD*Math.cos(a); P2=(xx,y,z)=>P(xx,y+y0,z+z0); sc=0.6; }
-      const R=R0*sc*(1+0.35*hot);
-      if(drawCymbal(ctx,P2,near,x,m,S,v,NOW-S,f,hot,c,SC,sc)) return;   // prato: explosão metálica; tambor segue liso
+      let P2=P, sc=1, R=R0*(1+0.35*hot);
+      if(KITPOS){   // no kit: a peça mora no seu lugar dentro da órbita (ângulo = lugar no kit, distância = frequência) e gira com as notas
+        if(p==='kick') R=9*(1+0.6*hot);   // bumbo: núcleo no eixo, o pulso
+        else { const a=-Math.PI/2+kitAngle(p)+om*S, RD=16+24*drumBand(m,p), y0=-RD*Math.sin(a), z0=RD*Math.cos(a);
+          P2=(xx,y,z)=>P(xx,y+y0,z+z0); sc=0.35; R=R0*sc*(1+0.35*hot);
+          const at=(tb,dy,dz)=>{ const q=P((S+tb-NOW)*SX+headX,y0+dy,z0+dz); return (!isFinite(q[0])||near(q))?null:q; };
+          if(drawCymbalTrail(ctx,at,m,S,v,NOW,f,c,SC,y0/RD,z0/RD,1)) return; } }   // prato: leque que dura o som
+      else if(drawCymbal(ctx,P2,near,x,m,S,v,NOW-S,f,hot,c,SC,sc)) return;   // anéis no eixo: prato = explosão metálica; tambor segue liso
       ctx.strokeStyle=rgba(c,Math.min(1,(0.15+0.6*f)*(0.55+0.45*v)+0.45*hot)); ctx.lineWidth=lw*(1+1.2*hot)*SC/0.7;
       ctx.beginPath(); let ok=false;
       for(let i=0;i<=28;i++){ const a=i/28*2*Math.PI, q=P2(x,-R*Math.sin(a),R*Math.cos(a)); if(!isFinite(q[0])||near(q)){ ok=false; continue; } if(ok) ctx.lineTo(q[0],q[1]); else ctx.moveTo(q[0],q[1]); ok=true; }
