@@ -161,7 +161,7 @@
 <div id="drum" class="box" style="display:none"><canvas id="drumc"></canvas><div class="cap"><span title="clique nas peças pra tocar">bateria</span><span class="rtabs"><span id="drumSrc"></span><select class="posSel" data-k="posBateria" title="onde fica este quadro"></select></span></div></div>
 <div id="roll" class="box"><canvas id="rollc"></canvas><div class="cap"><span>teclado</span><span class="rtabs"><select class="posSel" data-k="posTeclado" title="onde fica este quadro"></select></span></div></div>
 <div id="fretBox" class="box"><canvas id="fretc"></canvas><div class="cap"><span>guitarra · violão</span><span class="rtabs"><select id="fretPos" title="onde a mão está no braço: automático (pelo som) ou travado numa casa"><option value="auto">posição: auto</option></select><select class="posSel" data-k="posGuitarra" title="onde fica este quadro"></select></span></div></div>
-<div id="band" class="box" style="display:none"><div id="bandList"></div><div class="cap"><span title="cada trilha do MIDI com o seu instrumento · M cala · S ouve só ela">banda</span><span class="rtabs"><button id="bandAll" hidden title="volta a tocar todos">todos</button><select class="posSel" data-k="posBanda" title="onde fica este quadro"></select></span></div></div>
+<div id="band" class="box" style="display:none"><div id="bandList"></div><div class="cap"><span title="cada trilha do MIDI com o seu instrumento · M cala · S ouve só ela">banda</span><span class="rtabs"><span id="bandSrc"></span><button id="bandAll" hidden title="volta a tocar todos">todos</button><select class="posSel" data-k="posBanda" title="onde fica este quadro"></select></span></div></div>
 <div id="tuner" class="box"><canvas id="tunc"></canvas><div class="cap"><span>afinador</span><span id="tunInfo">A4 = 440 Hz</span></div></div>
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 <div id="hint">arraste pra girar a câmera · ângulo = nota · raio = oitava · fio = duração · espessura e brilho = o som morrendo</div>
@@ -445,7 +445,8 @@ if(/panel/.test(location.hash)){ $('panel').classList.add('open'); $('gear').cla
 let ac=null, master=null, schedUntil=0, polyGain=1;
 function initAudio(){ if(ac) return; ac=new (window.AudioContext||window.webkitAudioContext)(); master=ac.createGain(); master.gain.value=0.22; master.connect(ac.destination); }
 function voice(m,when,dur,role,vel,part){
-  if(st.instr!=='piano' && part!=null && partVoice(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // banda: guitarra, baixo… com timbre da família
+  if(part!=null && PARTS[part] && instSample(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // banda: instrumento com som gravado (guitarra, baixo) toca com ele
+  if(st.instr!=='piano' && part!=null && partVoice(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // sem gravação: timbre sintético da família
   if(st.instr==='piano'){ pianoVoice(m,when,dur*60/st.bpm,vel==null?0.8:vel); return; }
   const f=440*Math.pow(2,(m-69)/12), o=ac.createOscillator(), g=ac.createGain();
   o.type=role==='melodia'?'triangle':'sine'; o.frequency.value=f;
