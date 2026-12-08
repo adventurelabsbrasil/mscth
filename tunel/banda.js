@@ -25,7 +25,7 @@ function buildParts(r){
   const key = n => n.tr + ':' + n.ch, idx = {}, parts = [];
   r.notes.forEach(n => { const k = key(n); if(idx[k] == null){ idx[k] = parts.length;
       const nm = r.names && r.names[n.tr], gn = gmName(n.prog || 0);
-      parts.push({id:k, name: nm && !/^(control track|track ?\d*|untitled)$/i.test(nm) ? nm : gn, gm: gn, prog: n.prog || 0, fam: gmFam(n.prog || 0),
+      parts.push({id:k, name: nm && (nm.match(/[a-z0-9]/gi) || []).length >= 2 && !/^(control track|track ?\d*|untitled)$/i.test(nm) ? nm : gn, gm: gn, prog: n.prog || 0, fam: gmFam(n.prog || 0),
         drive: GM_DRIVE[n.prog] != null ? GM_DRIVE[n.prog] : 0, n: 0, mute: false, solo: false}); }
     parts[idx[k]].n++; });
   if(r.drums && r.drums.length) parts.push({id:'drums', name:'bateria', gm:'bateria', prog:-1, fam:'bateria', drive:0, n:r.drums.length, mute:false, solo:false, drums:true});

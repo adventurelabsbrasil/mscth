@@ -475,7 +475,7 @@ function scheduleAudio(){
   schedUntil=ahead;
 }
 function setPlaying(on){ st.playing=on; $('play').textContent=on?'❚❚ pausar':'▶ tocar'; $('play').classList.toggle('on',on); schedUntil=st.now; }
-$('play').onclick=()=>{ initAudio(); if(ac.state==='suspended') ac.resume(); setPlaying(!st.playing); };
+$('play').onclick=()=>{ initAudio(); if(ac.state==='suspended') ac.resume(); Object.keys(INST).forEach(ensureInst); setPlaying(!st.playing); };   // prepara já os sons gravados da banda: a 1ª nota não sai no timbre reserva
 
 // ================= MIDI =================
 let THREADK={melodia:1,baixo:1};
