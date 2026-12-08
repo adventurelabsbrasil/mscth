@@ -149,3 +149,66 @@ function instSample(part, m, when, durS, vel){
   src.connect(g); g.connect(master); src.start(when); src.stop(end + 0.5);
   return true;
 }
+
+// ── desenho de cada instrumento no túnel ───────────────────────────────────────────
+// o timbre molda o fio: guitarra limpa = fio liso e fino; overdrive/distorção = raio em zigue-zague com galhos
+// (quanto mais distorção, mais pontas e galhos; a parte que soa agora crepita, o passado fica congelado);
+// baixo = onda grossa e lenta (mais grave, ondula mais devagar), que vai assentando enquanto a nota soa.
+
+// espessura do fio por instrumento (multiplica a da nota)
+function partWidthK(part){ if(!part) return 1; if(part.fam === 'baixo') return 1.45; if(part.fam === 'guitarra') return part.drive >= 0.4 ? 0.45 : 0.7; return 1; }
+
+// baixo: desloca os pontos (já na tela) numa onda perpendicular ao fio
+function bassWave(w, HW){
+  const N = w.pts.length; if(N < 3) return;
+  const cyc = 0.5 * Math.pow(2, (w.m - 28) / 12);   // ondas por tempo: mi grave (E1) meia onda, uma oitava acima o dobro
+  let nx = 0, ny = -1; const out = [];
+  for(let i = 0; i < N; i++){
+    const a = w.pts[Math.max(0, i - 1)], b = w.pts[Math.min(N - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+    if(l > 1e-6 && isFinite(l)){ nx = -dy / l; ny = dx / l; }
+    const t = w.ts[i] - w.s, amp = HW[i] * 2.4 * (0.35 + 0.65 * Math.exp(-t * 1.2)), o = amp * Math.sin(2 * Math.PI * cyc * t), p = w.pts[i];
+    out.push([p[0] + nx * o, p[1] + ny * o, p[2]]);
+  }
+  w.pts = out;
+}
+
+// baixo + bumbo no mesmo instante: os dois pulsam juntos (o encaixe da cozinha)
+function bassKickPulse(ctx, w, NOW, SC){
+  const age = NOW - w.s; if(age < 0 || age > 0.6 || !w.pts.length || !isFinite(w.pts[0][0]) || w.ts[0] > w.s + 1e-6) return;
+  if(!drumsIn(w.s - 0.07, w.s + 0.07).some(h => h[0] === 35 || h[0] === 36)) return;
+  const k = 1 - age / 0.6, p = w.pts[0], R = (10 + 26 * (1 - k)) * SC / 0.7, c = mix(COL[w.m % 12], [232, 69, 30], 0.5);
+  const G = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], R); G.addColorStop(0, rgba(c, 0.55 * k)); G.addColorStop(1, rgba(c, 0));
+  ctx.fillStyle = G; ctx.beginPath(); ctx.arc(p[0], p[1], R, 0, 6.283); ctx.fill();
+}
+
+// guitarra com distorção: raio por cima do fio. A = brilho por ponto, NX/NY = normal na tela
+function drawBolt(ctx, w, HW, NX, NY, A, drv, NOW, SC){
+  const N = w.pts.length; if(N < 2) return;
+  const px = SC / 0.7, tick = Math.floor(performance.now() / 55), base = w.s * 31.7 + w.m * 7.13;
+  const crackle = i => w.live && w.ts[i] > NOW - 0.35;   // o trecho que está soando crepita
+  // raio = um passeio aleatório (serpenteia em curvas grandes) + quinas pequenas por cima; pula pontos pra os trechos ficarem retos e longos
+  const P = [], step = Math.max(1, Math.round(N / Math.max(3, (w.ts[N - 1] - w.ts[0]) * 12))); let walk = 0;
+  for(let i = 0; i < N; i += step){ const p = w.pts[i]; if(!isFinite(p[0])){ P.push(null); walk = 0; continue; }
+    const sd = base + i * 1.37 + (crackle(i) ? tick * 0.913 : 0), J = HW[i] * (2 + 6 * drv);
+    walk = walk * 0.5 + (cymH(sd) - 0.5) * 2 * J; const jag = (cymH(sd + 0.29) - 0.5) * J * 0.4;
+    P.push([p[0] + NX[i] * (walk + jag), p[1] + NY[i] * (walk + jag), A[i]]); }
+  { const p = w.pts[N - 1]; if(isFinite(p[0]) && (N - 1) % step) P.push([p[0], p[1], A[N - 1]]); }
+  const white = mix(COL[w.m % 12], [255, 255, 255], 0.65);
+  const stroke = (pts, wid, glowK) => { for(let i = 1; i < pts.length; i++){ const a = pts[i - 1], b = pts[i]; if(!a || !b) continue; const al = Math.min(1, (a[2] + b[2]) / 2);
+      if(al < 0.03) continue;
+      ctx.lineWidth = wid * 3.2; ctx.strokeStyle = col(w.m, al * 0.16 * glowK); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      ctx.lineWidth = wid; ctx.strokeStyle = rgba(white, al); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'miter';
+  stroke(P, (0.6 + 0.9 * drv) * px, 1);
+  // galhos: saem do raio pra fora em ângulo, curtos e mais finos
+  const beats = w.ts[N - 1] - w.ts[0], nb = Math.round(drv * drv * (1 + beats * 4));
+  for(let k = 0; k < nb; k++){
+    const sd = base + k * 5.3 + (w.live ? tick * 0.37 : 0), i = Math.max(0, Math.min(P.length - 2, Math.floor(cymH(sd) * (P.length - 1)))), a = P[i], b = P[i + 1]; if(!a || !b) continue;
+    let tx = b[0] - a[0], ty = b[1] - a[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const side = cymH(sd + 1.1) < 0.5 ? -1 : 1, rot = side * (0.5 + 0.6 * cymH(sd + 2.2)), L = HW[Math.min(N - 1, i * step)] * (5 + 12 * drv) * (0.5 + cymH(sd + 3.3));
+    let dx = tx * Math.cos(rot) - ty * Math.sin(rot), dy = tx * Math.sin(rot) + ty * Math.cos(rot); const br = [[a[0], a[1], a[2] * 0.8]];
+    for(let j = 1; j <= 3; j++){ const last = br[j - 1], jit = (cymH(sd + j * 4.4) - 0.5) * 0.9; const ddx = dx * Math.cos(jit) - dy * Math.sin(jit), ddy = dx * Math.sin(jit) + dy * Math.cos(jit);
+      br.push([last[0] + ddx * L / 3, last[1] + ddy * L / 3, a[2] * 0.8 * (1 - j / 4)]); }
+    stroke(br, (0.35 + 0.5 * drv) * px, 0.6);
+  }
+}
