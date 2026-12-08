@@ -101,7 +101,7 @@
   #bandList{display:flex;flex-direction:column;gap:2px}
   .ch .bk{display:block;margin-top:2px;font-size:11px;padding:0 2px;max-width:100%;opacity:.8}
   .ch .bk:hover,.ch .bk:focus{opacity:1}
-  .ch{display:grid;grid-template-columns:4px minmax(0,1fr) 60px 20px 20px;align-items:center;gap:8px;min-height:30px;padding:2px 4px;border-radius:4px}
+  .ch{display:grid;grid-template-columns:4px minmax(0,1fr) 60px 20px 20px 20px;align-items:center;gap:8px;min-height:30px;padding:2px 4px;border-radius:4px}
   .ch:hover{background:rgba(255,255,255,.03)}
   .ch.off .nm,.ch.off .meter{opacity:.35}
   .meter{width:4px;height:22px;border-radius:2px;background:rgba(255,255,255,.06);position:relative;overflow:hidden}
@@ -119,6 +119,8 @@
   #bandAll{padding:1px 7px;font-size:11px;line-height:16px}
   .led.m.on{color:#fff;background:rgba(229,72,77,.22);border-color:rgba(229,72,77,.75);box-shadow:0 0 6px rgba(229,72,77,.45)}
   .led.s.on{color:#141414;background:var(--solo);border-color:var(--solo);box-shadow:0 0 6px rgba(240,176,60,.5)}
+  #seek{width:120px;vertical-align:middle}#seekV{display:inline-block;min-width:76px;font-variant-numeric:tabular-nums}
+  .led.r.on{color:#fff;background:rgba(80,190,220,.2);border-color:rgba(80,190,220,.7);box-shadow:0 0 6px rgba(80,190,220,.4)}   /* deixar soar */
   /* posição do quadro: só aparece ao passar o mouse (no toque fica sempre) */
   .box .posSel{opacity:0;transition:opacity .15s}
   .box:hover .posSel,.box .posSel:focus{opacity:1}
@@ -160,6 +162,8 @@
   <div class="grp g-play">
     <h1><a href="./" style="color:#8a8a82;text-decoration:none" title="voltar ao mscth">mscth ←</a> túnel do tempo</h1>
     <button id="play">▶ tocar</button>
+    <button id="toStart" title="voltar ao começo da música (tecla Home)" aria-label="voltar ao começo">⏮</button>
+    <label id="seekL" title="posição na música: arraste para pular para qualquer ponto"><input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="posição na música"><output id="seekV">0:00</output></label>
     <label title="andamento">♩ <input id="bpm" type="range" min="40" max="240" step="1" value="84"><output id="bpmV"></output></label>
   </div>
   <div class="grp g-song">
@@ -225,13 +229,14 @@
 <div id="drum" class="box" style="display:none"><canvas id="drumc"></canvas><div class="cap"><span title="clique nas peças pra tocar">bateria</span><span class="rtabs"><span id="drumSrc"></span><select class="posSel" data-k="posBateria" title="onde fica este quadro"></select></span></div></div>
 <div id="roll" class="box"><canvas id="rollc"></canvas><div class="cap"><span>teclado</span><span class="rtabs"><select class="posSel" data-k="posTeclado" title="onde fica este quadro"></select></span></div></div>
 <div id="fretBox" class="box"><canvas id="fretc"></canvas><div class="cap"><span>guitarra · violão</span><span class="rtabs"><select id="fretPos" title="onde a mão está no braço: automático (pelo som) ou travado numa casa"><option value="auto">posição: auto</option></select><select class="posSel" data-k="posGuitarra" title="onde fica este quadro"></select></span></div></div>
-<div id="band" class="box" style="display:none"><div id="bandList"></div><div class="cap"><span title="cada trilha do MIDI com o seu instrumento · M cala · S ouve só ela">banda</span><span class="rtabs"><span id="bandSrc"></span><button id="bandAll" title="todas as trilhas voltam a tocar (tira mudo e solo)">ouvir todos</button><button id="bandMuteAll" title="cala todas as trilhas · depois ligue só as que quiser com M">calar todos</button><select class="posSel" data-k="posBanda" title="onde fica este quadro"></select></span></div></div>
+<div id="band" class="box" style="display:none"><div id="bandList"></div><div class="cap"><span title="cada trilha do MIDI com o seu instrumento · M cala · S ouve só ela">banda</span><span class="rtabs"><span id="bandSrc"></span><button id="bandAll" title="todas as trilhas voltam a tocar (tira mudo e solo)">ouvir todos</button><button id="bandMuteAll" title="cala todas as trilhas · depois ligue só as que quiser com M">calar todos</button><button id="vozBtn" title="juntar uma voz gravada (wav, mp3…) que começa no tempo 0 desta música: ela toca junto com a banda, no lugar da trilha de voz do MIDI">🎤 juntar voz</button><select class="posSel" data-k="posBanda" title="onde fica este quadro"></select></span></div></div>
 <div id="tuner" class="box"><canvas id="tunc"></canvas><div class="cap"><span>afinador</span><span id="tunInfo">A4 = 440 Hz</span></div></div>
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 
 <script src="tunel/midi-parse.js"></script>
 <script src="tunel/bateria.js?v=20261208e"></script>
-<script src="tunel/banda.js?v=20261208b"></script>
+<script src="tunel/banda.js?v=20261208e"></script>
+<script src="tunel/voz.js?v=20261208"></script>
 <script src="tunel/timbres.js?v=20261208b"></script>
 <!-- ?v= muda quando audio-analysis.js e audio.js mudam juntos: o cache do navegador não mistura versão nova com antiga -->
 <script src="tunel/audio-analysis.js?v=20261208"></script>
@@ -560,6 +565,7 @@ if(/panel/.test(location.hash)){ $('panel').classList.add('open'); $('gear').cla
 let ac=null, master=null, schedUntil=0, polyGain=1;
 function initAudio(){ if(ac) return; ac=new (window.AudioContext||window.webkitAudioContext)(); master=ac.createGain(); master.gain.value=0.22; master.connect(ac.destination); }
 function voice(m,when,dur,role,vel,part){
+  if(part!=null && PARTS[part] && PARTS[part].gravada) return;   // a voz gravada canta esta trilha: o MIDI dela só desenha
   if(part!=null && PARTS[part] && tbSample(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // órgão, cordas, metais, sopros, coro/voz, synth: banco de timbres gravados
   if(part!=null && PARTS[part] && PARTS[part].vocal && vocalVoice(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // voz: "ah" pelas vogais, com vibrato
   if(part!=null && PARTS[part] && instSample(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // banda: instrumento com som gravado (guitarra, baixo) toca com ele
@@ -584,6 +590,18 @@ function scheduleAudio(){
 }
 function setPlaying(on){ st.playing=on; $('play').textContent=on?'❚❚ pausar':'▶ tocar'; $('play').classList.toggle('on',on); schedUntil=st.now; }
 $('play').onclick=()=>{ if(AUD.active){ audToggle(); return; } initAudio(); if(ac.state==='suspended') ac.resume(); Object.keys(INST).forEach(ensureInst); if(typeof tbWarm==='function') tbWarm(); setPlaying(!st.playing); };   // prepara já os sons gravados da banda: a 1ª nota não sai no timbre reserva
+// faixa da música: ver onde está, pular para qualquer ponto e voltar ao começo
+const fmtT=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
+function seekTo(b){ st.now=Math.max(0,b); schedUntil=st.now; }   // a voz gravada (voz.js) se ressincroniza sozinha no próximo quadro
+function seekUI(){ const ok=!LIVE&&!(typeof AUD!=='undefined'&&AUD.active)&&LOOP<1e8;
+  if($('seekL').hidden===ok){ $('seekL').hidden=!ok; $('toStart').hidden=!ok; } if(!ok) return;
+  const x=((st.now%LOOP)+LOOP)%LOOP, t=fmtT(x*60/st.bpm)+' / '+fmtT(LOOP*60/st.bpm);
+  if(!seekUI.drag) $('seek').value=Math.round(x/LOOP*1000);
+  if($('seekV').textContent!==t) $('seekV').textContent=t; }
+$('seek').oninput=()=>{ seekUI.drag=true; seekTo(+$('seek').value/1000*LOOP); };
+$('seek').onchange=()=>{ seekUI.drag=false; $('seek').blur(); };
+$('toStart').onclick=()=>{ seekTo(0); $('toStart').blur(); };
+addEventListener('keydown',e=>{ if(e.key==='Home' && !LIVE && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){ e.preventDefault(); seekTo(0); } });
 
 // ================= MIDI =================
 let THREADK={melodia:1,baixo:1};
@@ -1586,7 +1604,7 @@ function frame(ts){
   const dt=Math.min(0.1,(ts-frame.last)/1000); frame.last=ts;
   if(AUD.active){ drawAudio(ctx,W,H,dt,Math.min(W/1500,H/900)*1.25); requestAnimationFrame(frame); return; }   // modo áudio: a gravação vira um caminho no espaço da PCA
   if(st.playing) st.now+=dt*st.bpm/60;
-  scheduleAudio();
+  scheduleAudio(); vozSync(); seekUI();
   if(LIVE) liveUpdate(st.now);
   const NOW=st.now, from=NOW-st.mem;
   const ORB=st.view==='orbita';
@@ -1811,6 +1829,6 @@ function frame(ts){
   drawArt(NOW, live, curC); drawRoll(NOW); drawDrums(NOW); bandMeters(NOW); drawTuner();
   requestAnimationFrame(frame);
 }
-bindDrumPads(); bindBand();
+bindDrumPads(); bindBand(); bindVoz();
 requestAnimationFrame(frame);
 </script></body></html>

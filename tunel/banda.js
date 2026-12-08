@@ -73,11 +73,15 @@ function renderBand(){
       `<span class="nm"><b>${p.name}</b>${sub}${bk}</span>` +
       `<input type="range" class="fd" min="0" max="150" step="5" value="${vol}" data-i="${i}" title="volume: ${vol}%" aria-label="volume de ${p.name}">` +
       `<button class="led m${p.mute ? ' on' : ''}" data-i="${i}" data-a="mute" title="calar" aria-pressed="${p.mute}">M</button>` +
-      `<button class="led s${p.solo ? ' on' : ''}" data-i="${i}" data-a="solo" title="ouvir só esta" aria-pressed="${p.solo}">S</button></div>`; }).join('');
-  list.querySelectorAll('button').forEach(b => b.onclick = () => { const p = PARTS[+b.dataset.i]; p[b.dataset.a] = !p[b.dataset.a]; applyParts(); });
+      `<button class="led s${p.solo ? ' on' : ''}" data-i="${i}" data-a="solo" title="ouvir só esta" aria-pressed="${p.solo}">S</button>` +
+      (p.fam === 'guitarra' ? `<button class="led r${partSoar(p) ? ' on' : ''}" data-i="${i}" data-a="soar" title="deixar soar: cada nota continua vibrando por baixo das próximas, como corda solta (até a mesma nota voltar)" aria-pressed="${partSoar(p)}">~</button>` : '') + `</div>`; }).join('');
+  list.querySelectorAll('button').forEach(b => b.onclick = () => { const p = PARTS[+b.dataset.i];
+    if(b.dataset.a === 'soar'){ p.soar = !partSoar(p); renderBand(); return; }   // só muda o som: não precisa refiltrar as notas
+    p[b.dataset.a] = !p[b.dataset.a]; applyParts(); });
   list.querySelectorAll('input.fd').forEach(r => { r.oninput = () => { const p = PARTS[+r.dataset.i]; p.vol = +r.value / 100; r.title = 'volume: ' + r.value + '%'; if(p.drums && typeof setDrumLevel === 'function') setDrumLevel(); };
     r.onchange = () => r.blur(); });
   list.querySelectorAll('select.bk').forEach(sl => sl.onchange = () => { const p = PARTS[+sl.dataset.i]; p.bank = sl.value; tbEnsure(p); bandSrcLabel(); sl.blur(); });
+  if(typeof vozRow === 'function') vozRow(list);   // voz gravada (voz.js) entra no topo
   const all = document.getElementById('bandAll'), none = document.getElementById('bandMuteAll');
   if(all) all.disabled = !(anySolo || PARTS.some(p => p.mute));
   if(none) none.disabled = !anySolo && PARTS.every(p => p.mute);
@@ -160,7 +164,7 @@ function bandDemo(){
 const INST_DIR = 'tunel/banda/';
 // ganhos calibrados medindo a saída: acorde de 3 notas da guitarra distorcida ≈ bumbo; nota do baixo ≈ 2/3 do bumbo; limpa um pouco abaixo
 const INST_SET = {gclean:[40, 88, 3.8], gdrive:[40, 88, 4.8], gdist:[40, 88, 4.8], bpick:[28, 67, 6.9], bfinger:[28, 67, 6.9]};
-const PROG_INST = {26:'gclean', 27:'gclean', 28:'gclean', 29:'gdrive', 30:'gdist', 31:'gdist', 32:'bfinger', 33:'bfinger', 34:'bpick', 35:'bfinger', 36:'bfinger', 37:'bfinger'};
+const PROG_INST = {24:'gclean', 25:'gclean', 26:'gclean', 27:'gclean', 28:'gclean', 29:'gdrive', 30:'gdist', 31:'gdist', 32:'bfinger', 33:'bfinger', 34:'bpick', 35:'bfinger', 36:'bfinger', 37:'bfinger'};
 const INST = {};   // tag → {state: loading | fetched | decoding | ok | fail, raw:{}, buf:{}}
 function instTag(part){ return part && PROG_INST[part.prog]; }
 function ensureInst(tag){
@@ -173,7 +177,8 @@ function ensureInst(tag){
 }
 function decodeInst(tag){
   const s = INST[tag]; if(!ac || !s || s.state !== 'fetched') return; s.state = 'decoding';
-  Promise.all(Object.keys(s.raw).map(m => ac.decodeAudioData(s.raw[m]).then(b => { s.buf[m] = b; })))
+  const sus = INST_SUSTAIN.has(tag) && typeof tbPrepLoop === 'function';   // overdrive/distorção não morrem: o trecho estável repete em laço
+  Promise.all(Object.keys(s.raw).map(m => ac.decodeAudioData(s.raw[m]).then(b => { b.loopPts = sus ? tbPrepLoop(b) : null; s.buf[m] = b; })))
     .then(() => { s.state = 'ok'; s.raw = {}; bandSrcLabel(); }).catch(() => { s.state = 'fail'; bandSrcLabel(); });
 }
 function bandSrcLabel(){ const el = document.getElementById('bandSrc'); if(!el) return;
@@ -189,9 +194,29 @@ function instSample(part, m, when, durS, vel){
   const [lo, hi, gain] = INST_SET[tag], base = Math.max(lo, Math.min(hi, lo + Math.round((m - lo) / 3) * 3)), buf = s.buf[base]; if(!buf) return false;
   const src = ac.createBufferSource(), g = ac.createGain(), v = vel == null ? 0.8 : vel, end = when + Math.max(0.08, durS);
   src.buffer = buf; src.playbackRate.value = Math.pow(2, (m - base) / 12);
-  g.gain.setValueAtTime(gain * (0.25 + 0.75 * v) * partGain(part), when); g.gain.setTargetAtTime(0, end, 0.06);   // soa até a nota acabar e solta
-  src.connect(g); g.connect(master); src.start(when); src.stop(end + 0.5);
+  if(buf.loopPts && durS > buf.loopPts[1] - 0.2){ src.loop = true; src.loopStart = buf.loopPts[0]; src.loopEnd = buf.loopPts[1]; }   // acorde longo: não corta no fim da gravação (~3,1 s)
+  g.gain.setValueAtTime(gain * (0.25 + 0.75 * v) * partGain(part), when);
+  src.connect(g); g.connect(master); src.start(when);
+  if(part.fam === 'guitarra' && partSoar(part)){ g.gain.setTargetAtTime(0, end + SOAR_S, 0.3); src.stop(end + SOAR_S + 1.5); ringAdd(part, m, when, end + SOAR_S + 1, g); }   // deixar soar: a corda continua vibrando
+  else { g.gain.setTargetAtTime(0, end, 0.06); src.stop(end + 0.5); }   // soa até a nota acabar e solta
   return true;
+}
+// ---------- deixar soar (guitarras) ----------
+// num MIDI o arpejo costuma vir escrito nota a nota (cada uma acaba quando a próxima começa); no instrumento as cordas continuam
+// vibrando por baixo. com "deixar soar", cada nota segue soando até SOAR_S depois do fim escrito, e para antes se:
+// a mesma nota é tocada de novo (a corda é a mesma) ou se já há 6 soando (a guitarra tem 6 cordas: a mais antiga cala).
+const INST_SUSTAIN = new Set(['gdrive', 'gdist']);
+const SOAR_S = 1.6, SOAR_CORDAS = 6;
+function partSoar(part){ return part.soar != null ? part.soar : part.fam === 'guitarra' && part.drive < 0.4; }   // padrão: limpa e violão soam; distorcida (riff abafado) não
+const RING = new Map();   // parte → [{m, t, fim, g}] notas ainda vibrando
+function ringCut(r, when){ try { r.g.gain.cancelScheduledValues(when); r.g.gain.setTargetAtTime(0, when, 0.03); } catch(e){} }
+function ringAdd(part, m, when, fim, g){
+  let a = RING.get(part); if(!a){ a = []; RING.set(part, a); }
+  a = a.filter(r => r.fim > when);   // as que já calaram saem da conta
+  a.filter(r => r.m === m && r.t < when).forEach(r => ringCut(r, when));
+  a = a.filter(r => !(r.m === m && r.t < when));
+  while(a.length >= SOAR_CORDAS){ ringCut(a.shift(), when); }
+  a.push({m, t: when, fim, g}); RING.set(part, a);
 }
 
 // ── desenho de cada instrumento no túnel ───────────────────────────────────────────
