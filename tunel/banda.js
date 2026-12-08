@@ -1,0 +1,113 @@
+// banda: cada trilha/canal do MIDI vira uma "parte" com o seu instrumento (General MIDI), que dá pra calar (mudo) ou ouvir sozinha (solo).
+// carregado antes do script principal: só declara; usa L, $, BASE_RAW, applyPedal, setDrums… na hora da chamada.
+// a nota guarda o índice da parte em n[5]; o mudo/solo filtra as notas na origem (applyPedal), então vale pro som, túnel, constelação e teia.
+
+const GM_FAM = ['piano', 'percussão cromática', 'órgão', 'guitarra', 'baixo', 'cordas', 'conjunto', 'metais',
+  'palhetas', 'sopros', 'synth solo', 'synth pad', 'synth efeito', 'étnico', 'percussão', 'efeito'];
+const GM_NAME = {0:'piano', 1:'piano brilhante', 2:'piano elétrico', 4:'piano elétrico', 5:'piano elétrico', 6:'cravo', 11:'vibrafone', 16:'órgão', 19:'órgão de tubos',
+  24:'violão nylon', 25:'violão aço', 26:'guitarra jazz', 27:'guitarra limpa', 28:'guitarra abafada', 29:'guitarra overdrive', 30:'guitarra distorcida', 31:'guitarra harmônicos',
+  32:'baixo acústico', 33:'baixo (dedo)', 34:'baixo (palheta)', 35:'baixo fretless', 36:'baixo slap', 37:'baixo slap', 38:'baixo synth', 39:'baixo synth',
+  40:'violino', 41:'viola', 42:'violoncelo', 43:'contrabaixo', 48:'cordas', 49:'cordas', 52:'coro', 56:'trompete', 57:'trombone', 60:'trompa', 61:'metais',
+  65:'sax alto', 66:'sax tenor', 71:'clarinete', 73:'flauta', 80:'synth solo', 81:'synth solo', 88:'synth pad'};
+// distorção da guitarra (0 limpa → 1 saturada): é o que vai virar "raio" no desenho
+const GM_DRIVE = {24:0, 25:0, 26:.05, 27:.1, 28:.15, 29:.6, 30:1, 31:.25};
+const PART_COL = [[120,200,255],[255,170,80],[180,255,140],[255,120,200],[200,160,255],[255,230,120],[120,255,220],[255,140,120]];
+
+let PARTS = [];          // [{id, name, prog, fam, drive, n, mute, solo, drums}]
+let DRUMS_SRC = [];      // batidas originais (a parte "bateria" calada esvazia DRUMS sem perder isso)
+
+function gmName(prog){ return GM_NAME[prog] || GM_FAM[prog >> 3]; }
+function gmFam(prog){ return GM_FAM[prog >> 3]; }
+
+// monta as partes a partir do que o leitor devolveu: uma por trilha+canal; devolve o índice da parte de cada nota
+function buildParts(r){
+  const key = n => n.tr + ':' + n.ch, idx = {}, parts = [];
+  r.notes.forEach(n => { const k = key(n); if(idx[k] == null){ idx[k] = parts.length;
+      const nm = r.names && r.names[n.tr], gn = gmName(n.prog || 0);
+      parts.push({id:k, name: nm && !/^(control track|track ?\d*|untitled)$/i.test(nm) ? nm : gn, gm: gn, prog: n.prog || 0, fam: gmFam(n.prog || 0),
+        drive: GM_DRIVE[n.prog] != null ? GM_DRIVE[n.prog] : 0, n: 0, mute: false, solo: false}); }
+    parts[idx[k]].n++; });
+  if(r.drums && r.drums.length) parts.push({id:'drums', name:'bateria', gm:'bateria', prog:-1, fam:'bateria', drive:0, n:r.drums.length, mute:false, solo:false, drums:true});
+  PARTS = parts; DRUMS_SRC = (r.drums || []).slice();
+  return n => idx[key(n)];
+}
+function clearParts(){ PARTS = []; DRUMS_SRC = []; renderBand(); }
+// a parte toca? (solo ganha de mudo: se alguém está em solo, só os solos tocam)
+function partOn(i){ if(i == null || !PARTS[i]) return true; const anySolo = PARTS.some(p => p.solo); return anySolo ? PARTS[i].solo : !PARTS[i].mute; }
+function partOf(n){ return n && n[5] != null ? PARTS[n[5]] : null; }
+
+function applyParts(){   // depois de mudar mudo/solo: refiltra notas e bateria
+  applyPedal(); if(typeof buildTimeline === 'function') buildTimeline(); if(window.artReady) artClear();
+  const di = PARTS.findIndex(p => p.drums); if(di >= 0) setDrums(partOn(di) ? DRUMS_SRC : []);
+  renderBand();
+}
+
+// ---------- quadro da banda ----------
+function renderBand(){
+  const box = document.getElementById('band'); if(!box) return;
+  const show = new Set(PARTS.map(p => p.gm)).size >= 2 && L.posBanda !== 'off';   // só com instrumentos diferentes (piano a duas mãos não vira banda)
+  box.style.display = show ? '' : 'none'; if(!show) return;
+  const list = document.getElementById('bandList'), anySolo = PARTS.some(p => p.solo);
+  list.innerHTML = PARTS.map((p, i) => { const on = partOn(i), c = p.drums ? [232,69,30] : PART_COL[i % PART_COL.length];
+    const tip = p.gm + (p.prog >= 0 ? ' · instrumento GM ' + (p.prog + 1) : '') + ' · ' + p.n + (p.drums ? ' batidas' : ' notas') + (p.fam === 'guitarra' ? ' · distorção ' + Math.round(p.drive * 100) + '%' : '');
+    return `<div class="bandRow${on ? '' : ' off'}" title="${tip}"><span class="sw" style="background:rgb(${c})"></span><span class="bn">${p.name}</span>` +
+      `<button class="bm${p.mute ? ' on' : ''}" data-i="${i}" data-a="mute" title="calar">M</button><button class="bs${p.solo ? ' on' : ''}" data-i="${i}" data-a="solo" title="ouvir só esta">S</button></div>`; }).join('');
+  list.querySelectorAll('button').forEach(b => b.onclick = () => { const p = PARTS[+b.dataset.i]; p[b.dataset.a] = !p[b.dataset.a]; applyParts(); });
+  document.getElementById('bandAll').hidden = !(anySolo || PARTS.some(p => p.mute));
+}
+function bindBand(){ const a = document.getElementById('bandAll'); if(a) a.onclick = () => { PARTS.forEach(p => { p.mute = false; p.solo = false; }); applyParts(); }; }
+
+// ---------- som por família (timbre "sintético") ----------
+let DRIVE_BUS = null;
+function driveBus(){   // guitarra distorcida: ganho → saturação → corta o agudo áspero
+  if(DRIVE_BUS) return DRIVE_BUS;
+  const g = ac.createGain(), sh = ac.createWaveShaper(), lp = ac.createBiquadFilter(), out = ac.createGain(), n = 1024, c = new Float32Array(n);
+  for(let i = 0; i < n; i++){ const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * 6) * 0.8; }
+  sh.curve = c; sh.oversample = '2x'; lp.type = 'lowpass'; lp.frequency.value = 3800; g.gain.value = 1; out.gain.value = 0.55;
+  g.connect(sh); sh.connect(lp); lp.connect(out); out.connect(master); return DRIVE_BUS = g;
+}
+// devolve true se tocou com o timbre da família; false = deixa o timbre padrão
+function partVoice(part, m, when, durS, vel){
+  if(!part || part.drums) return false;
+  const f = 440 * Math.pow(2, (m - 69) / 12), v = 0.3 + 0.9 * (vel == null ? 0.8 : vel), end = when + durS;
+  const env = (g, peak, sus, rel) => { g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(peak, when + 0.006); g.gain.setTargetAtTime(peak * sus, when + 0.01, 0.25); g.gain.setTargetAtTime(0, end, rel); };
+  if(part.fam === 'guitarra' && part.drive >= 0.4){   // distorcida: duas serras desafinadas na saturação
+    const g = ac.createGain(); env(g, 0.18 * v * polyGain, 0.6, 0.06);
+    [-6, 6].forEach(dt => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; o.connect(g); o.start(when); o.stop(end + 0.4); });
+    g.connect(driveBus()); return true; }
+  if(part.fam === 'guitarra'){   // limpa: dedilhado que morre rápido
+    const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = f;
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(3200, when); lp.frequency.exponentialRampToValueAtTime(900, when + 0.4);
+    env(g, 0.22 * v * polyGain, 0.2, 0.1); o.connect(lp); lp.connect(g); g.connect(master); o.start(when); o.stop(end + 0.5); return true; }
+  if(part.fam === 'baixo'){   // baixo: corpo grave e redondo
+    const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = f;
+    lp.type = 'lowpass'; lp.frequency.value = 700; env(g, 0.5 * v * polyGain, 0.55, 0.06); o.connect(lp); lp.connect(g); g.connect(master); o.start(when); o.stop(end + 0.4); return true; }
+  return false;
+}
+
+// ---------- música de exemplo: banda de rock (escrita aqui, sem direito autoral de terceiros) ----------
+// os instrumentos entram aos poucos, pra validar o desenho de cada um: guitarra limpa → chimbal → baixo → guitarra com overdrive e
+// bateria inteira → solo de guitarra distorcida. Mi menor, Em C G D, 16 compassos.
+function bandDemo(){
+  const notes = [], drums = [], add = (tr, ch, prog, m, s, d, v) => notes.push({m, s, d, v, ch, tr, prog}), hit = (m, s, v) => drums.push({m, s, v});
+  const prog4 = [[40, [52, 59, 64, 67, 71, 67, 64, 59]], [36, [48, 55, 60, 64, 67, 64, 60, 55]], [43, [55, 62, 67, 71, 74, 71, 67, 62]], [38, [50, 57, 62, 66, 69, 66, 62, 57]]];
+  for(let bar = 0; bar < 16; bar++){ const o = bar * 4, [root, arp] = prog4[bar % 4];
+    if(bar < 12) arp.forEach((m, i) => add(0, 0, 27, m, o + i / 2, 0.9, bar < 4 ? .7 : .55));                                    // guitarra limpa: 1–12
+    if(bar >= 4 && bar < 8) for(let i = 0; i < 8; i++){ hit(42, o + i / 2, i % 2 ? .45 : .65); if(i === 0) hit(36, o, .8); }       // chimbal chegando: 5–8
+    if(bar >= 6) for(let i = 0; i < 8; i++) add(1, 1, 34, root, o + i / 2, 0.45, i % 2 ? .7 : .85);                               // baixo: 7–16
+    if(bar >= 8){ const pc = [root + 12, root + 19, root + 24];                                                                    // overdrive + bateria: 9–16
+      [0, .5, 1.5, 2, 2.5, 3.5].forEach((b, i) => pc.forEach(m => add(2, 2, 29, m, o + b, i === 2 || i === 5 ? .45 : .4, i === 0 ? .95 : .8)));
+      if(bar === 8 || bar === 12) hit(49, o, .95);
+      for(let i = 0; i < 8; i++){ const s = o + i / 2; if((bar === 8 || bar === 12) && i === 0) continue; if(bar === 11 && i >= 4) break; hit(42, s, i % 2 ? .5 : .75); }
+      hit(36, o, .95); hit(36, o + 2, .9); hit(36, o + 2.5, .7); hit(38, o + 1, .9);
+      if(bar === 11) [[48, 2], [48, 2.25], [45, 2.5], [45, 2.75], [43, 3], [41, 3.25], [41, 3.5], [38, 3.75]].forEach(([m, b]) => hit(m, o + b, .85)); else hit(38, o + 3, .9); }
+  }
+  // solo (compassos 13–16): pentatônica de mi menor, guitarra distorcida
+  const solo = [[76,0,.5],[74,.5,.5],[71,1,.5],[74,1.5,.25],[76,1.75,1.25],[79,3,1],
+                [81,4,.5],[79,4.5,.25],[76,4.75,.25],[74,5,.5],[76,5.5,.5],[71,6,2],
+                [74,8,.25],[76,8.25,.25],[79,8.5,.5],[81,9,.5],[83,9.5,.5],[86,10,1.5],[83,11.5,.5],
+                [81,12,.25],[79,12.25,.25],[76,12.5,.25],[74,12.75,.25],[71,13,.5],[69,13.5,.5],[67,14,.5],[64,14.5,1.5]];
+  solo.forEach(([m, b, d]) => add(3, 3, 30, m, 48 + b, d, .9));
+  return {notes: notes.sort((a, b) => a.s - b.s || a.m - b.m), drums: drums.sort((a, b) => a.s - b.s || a.m - b.m), bpm: 112, beatsPerBar: 4, length: 64,
+    names: {0:'guitarra limpa', 1:'baixo', 2:'guitarra base (overdrive)', 3:'guitarra solo (distorcida)'}};
+}

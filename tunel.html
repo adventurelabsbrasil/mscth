@@ -72,6 +72,13 @@
   #slot-tr{right:16px;top:108px;flex-direction:column;align-items:flex-end}
   #art{order:0} #roll{order:1} #drum{order:2} #fretBox{order:3} #tuner{order:9;display:none}
   #drumc{cursor:pointer;touch-action:none}
+  #band{order:4;min-width:200px;max-width:260px}
+  #bandList{display:flex;flex-direction:column;gap:3px}
+  .bandRow{display:flex;align-items:center;gap:6px;font-size:12px;color:#d9d9d2}
+  .bandRow.off{opacity:.35}
+  .bandRow .sw{width:9px;height:9px;border-radius:50%;flex:0 0 9px}
+  .bandRow .bn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bandRow button{padding:0 6px;font-size:11px;line-height:17px}
   .posSel{padding:1px 2px;font-size:11px;margin-left:4px}
   .rtabs button{padding:2px 9px;font-size:12px;margin-left:4px}
   .rtabs select{padding:2px 4px;font-size:11px;margin-left:4px}
@@ -104,7 +111,7 @@
   <button id="front">vista: lado</button>
   <button id="snd" class="on">som ligado</button>
   <button id="up">📂 subir MIDI</button><input id="file" type="file" accept=".mid,.midi,audio/midi" hidden>
-  <select id="song" title="música"><option value="live">🎹 tocar ao vivo</option><option value="bach">Prelúdio em Dó · Bach</option><option value="furelise">Für Elise · Beethoven</option><option value="jingle">Jingle Bells · Pierpont</option><option value="joyful">Joyful, Joyful, We Adore Thee · Beethoven</option><option value="demo">exemplo curto: C7M – Am – F – G7</option><option value="groove">🥁 groove de rock com bateria</option><option value="kit">🥁 kit completo (contagem, aro, meia-lua, 2 ataques)</option><option value="file" hidden>seu MIDI</option><option value="take" hidden>sua gravação</option></select>
+  <select id="song" title="música"><option value="live">🎹 tocar ao vivo</option><option value="bach">Prelúdio em Dó · Bach</option><option value="furelise">Für Elise · Beethoven</option><option value="jingle">Jingle Bells · Pierpont</option><option value="joyful">Joyful, Joyful, We Adore Thee · Beethoven</option><option value="demo">exemplo curto: C7M – Am – F – G7</option><option value="groove">🥁 groove de rock com bateria</option><option value="banda">🎸 banda de rock (instrumentos entrando aos poucos)</option><option value="kit">🥁 kit completo (contagem, aro, meia-lua, 2 ataques)</option><option value="file" hidden>seu MIDI</option><option value="take" hidden>sua gravação</option></select>
   <button id="kbMode" hidden title="o teclado do computador toca piano ou bateria (Tab alterna)">🎹 teclado: piano</button>
   <button id="midiIn" hidden title="usar um teclado MIDI ligado no computador">🎹 conectar teclado MIDI</button>
   <button id="micIn" hidden title="ouvir um piano, violão ou voz pelo microfone e desenhar no túnel (aproximado)">🎤 microfone</button>
@@ -154,11 +161,13 @@
 <div id="drum" class="box" style="display:none"><canvas id="drumc"></canvas><div class="cap"><span title="clique nas peças pra tocar">bateria</span><span class="rtabs"><span id="drumSrc"></span><select class="posSel" data-k="posBateria" title="onde fica este quadro"></select></span></div></div>
 <div id="roll" class="box"><canvas id="rollc"></canvas><div class="cap"><span>teclado</span><span class="rtabs"><select class="posSel" data-k="posTeclado" title="onde fica este quadro"></select></span></div></div>
 <div id="fretBox" class="box"><canvas id="fretc"></canvas><div class="cap"><span>guitarra · violão</span><span class="rtabs"><select id="fretPos" title="onde a mão está no braço: automático (pelo som) ou travado numa casa"><option value="auto">posição: auto</option></select><select class="posSel" data-k="posGuitarra" title="onde fica este quadro"></select></span></div></div>
+<div id="band" class="box" style="display:none"><div id="bandList"></div><div class="cap"><span title="cada trilha do MIDI com o seu instrumento · M cala · S ouve só ela">banda</span><span class="rtabs"><button id="bandAll" hidden title="volta a tocar todos">todos</button><select class="posSel" data-k="posBanda" title="onde fica este quadro"></select></span></div></div>
 <div id="tuner" class="box"><canvas id="tunc"></canvas><div class="cap"><span>afinador</span><span id="tunInfo">A4 = 440 Hz</span></div></div>
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 <div id="hint">arraste pra girar a câmera · ângulo = nota · raio = oitava · fio = duração · espessura e brilho = o som morrendo</div>
 <script src="tunel/midi-parse.js"></script>
 <script src="tunel/bateria.js"></script>
+<script src="tunel/banda.js"></script>
 <script src="tunel/fur-elise.js"></script>
 <script src="tunel/bach-prelude.js"></script>
 <script src="tunel/jingle-bells.js"></script>
@@ -193,7 +202,7 @@ const DEMO=BASE_RAW.map(n=>n.slice());
 let LIVE=false;
 function applyPedal(){
   if(LIVE){ BASE=BASE_RAW; return; }
-  BASE=BASE_RAW.map(n=>{ const c=n.slice(); if(L.pedal){ const k=Math.floor((n[1]-OFFSET)/BPB+1e-6); const barEnd=OFFSET+(k+1)*BPB; c[2]=Math.max(n[2],barEnd-n[1]); } return c; });
+  BASE=BASE_RAW.filter(n=>partOn(n[5])).map(n=>{ const c=n.slice(); if(L.pedal){ const k=Math.floor((n[1]-OFFSET)/BPB+1e-6); const barEnd=OFFSET+(k+1)*BPB; c[2]=Math.max(n[2],barEnd-n[1]); } return c; });
   MAXD=Math.max(0.05,...BASE.map(n=>n[2]));
 }
 const DECAY={baixo:0.35,acorde:0.30,melodia:0.9};
@@ -204,7 +213,7 @@ function notesIn(a,b){
   for(let k=Math.max(0,Math.floor(a/LOOP)-1);k<=Math.floor(b/LOOP);k++){
     const lo=a-k*LOOP-MAXD, hi=b-k*LOOP;
     let i0=0,i1=BASE.length; while(i0<i1){ const md=(i0+i1)>>1; if(BASE[md][1]<lo) i0=md+1; else i1=md; }
-    for(let i=i0;i<BASE.length && BASE[i][1]<=hi;i++){ const [m,s,d,r,v]=BASE[i]; const S=k*LOOP+s; if(S<=b && S+d>=a) out.push([m,S,d,r,v]); }
+    for(let i=i0;i<BASE.length && BASE[i][1]<=hi;i++){ const [m,s,d,r,v,p]=BASE[i]; const S=k*LOOP+s; if(S<=b && S+d>=a) out.push([m,S,d,r,v,p]); }
   }
   return out;
 }
@@ -347,14 +356,14 @@ const LAYERS=[
   ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
   ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação']]],
 ];
-const DEF={afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
+const DEF={afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 const saveL=()=>{ try{ localStorage.setItem('tunel-camadas',JSON.stringify(L)); }catch(e){} };
 // onde fica cada quadro de instrumento: nasce embaixo no centro; 'off' = escondido
 const POS_OPTS=[['bc','↓ centro'],['bl','↙ esquerda'],['br','↘ direita'],['tl','↖ topo esq.'],['tr','↗ topo dir.'],['off','✕ esconder']];
-const POS_BOXES=[['posTeclado','teclado'],['posGuitarra','guitarra'],['posBateria','bateria']];
-const POS_EL={posTeclado:'roll',posGuitarra:'fretBox',posBateria:'drum'};
+const POS_BOXES=[['posTeclado','teclado'],['posGuitarra','guitarra'],['posBateria','bateria'],['posBanda','banda']];
+const POS_EL={posTeclado:'roll',posGuitarra:'fretBox',posBateria:'drum',posBanda:'band'};
 { let sv=null; try{ sv=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); }catch(e){}   // preferência antiga: liga/desliga sem posição
   if(sv && sv.posTeclado==null){ if(sv.rollPiano===false) L.posTeclado='off'; if(sv.rollFret) L.posGuitarra='bc'; if(sv.bateria===false) L.posBateria='off'; } }
 function syncPosFlags(){ L.rollPiano=L.posTeclado!=='off'; L.rollFret=L.posGuitarra!=='off'; L.bateria=L.posBateria!=='off'; L.roll=true; }
@@ -367,7 +376,7 @@ function placeBoxes(){
 function wirePos(){ document.querySelectorAll('.posSel').forEach(sel=>{
   if(!sel.options.length) POS_OPTS.forEach(([v,t])=>{ const o=document.createElement('option'); o.value=v; o.textContent=t; sel.appendChild(o); });
   sel.value=L[sel.dataset.k];
-  sel.onchange=()=>{ L[sel.dataset.k]=sel.value; syncPosFlags(); saveL(); placeBoxes(); wirePos(); sel.blur(); }; }); }
+  sel.onchange=()=>{ L[sel.dataset.k]=sel.value; syncPosFlags(); saveL(); placeBoxes(); wirePos(); renderBand(); sel.blur(); }; }); }
 function buildPanel(){
   const p=document.getElementById('panel'); let h='';
   LAYERS.forEach(([title,items])=>{ h+=`<h2>${title}</h2>`; items.forEach(([k,lab])=>{ h+=`<label><input type="checkbox" data-k="${k}" ${L[k]?'checked':''}> ${lab}</label>`; }); });
@@ -435,7 +444,8 @@ if(/panel/.test(location.hash)){ $('panel').classList.add('open'); $('gear').cla
 // ================= áudio =================
 let ac=null, master=null, schedUntil=0, polyGain=1;
 function initAudio(){ if(ac) return; ac=new (window.AudioContext||window.webkitAudioContext)(); master=ac.createGain(); master.gain.value=0.22; master.connect(ac.destination); }
-function voice(m,when,dur,role,vel){
+function voice(m,when,dur,role,vel,part){
+  if(st.instr!=='piano' && part!=null && partVoice(PARTS[part],m,when,dur*60/st.bpm,vel)) return;   // banda: guitarra, baixo… com timbre da família
   if(st.instr==='piano'){ pianoVoice(m,when,dur*60/st.bpm,vel==null?0.8:vel); return; }
   const f=440*Math.pow(2,(m-69)/12), o=ac.createOscillator(), g=ac.createGain();
   o.type=role==='melodia'?'triangle':'sine'; o.frequency.value=f;
@@ -449,7 +459,7 @@ function voice(m,when,dur,role,vel){
 function scheduleAudio(){
   if(LIVE||!ac||!st.playing||!st.sound){ schedUntil=st.now; return; }
   const ahead=st.now+0.6; if(schedUntil<st.now) schedUntil=st.now;
-  notesIn(schedUntil,ahead).forEach(([m,s,d,r,v])=>{ if(s>=schedUntil && s<ahead) voice(m,Math.max(ac.currentTime,ac.currentTime+(s-st.now)*60/st.bpm),d,r,v); });
+  notesIn(schedUntil,ahead).forEach(([m,s,d,r,v,p])=>{ if(s>=schedUntil && s<ahead) voice(m,Math.max(ac.currentTime,ac.currentTime+(s-st.now)*60/st.bpm),d,r,v,p); });
   drumsIn(schedUntil,ahead).forEach(([m,s,v])=>drumVoice(m,Math.max(ac.currentTime,ac.currentTime+(s-st.now)*60/st.bpm),v));
   schedUntil=ahead;
 }
@@ -465,16 +475,21 @@ function afterLoad(){ if(window.artReady) artClear(); applyPedal(); KEY=keyAuto?
 const chordPolyA=seg=>({fa:0.035*Math.min(3,seg.t1-seg.t0), sa:0.16});
 function loadMidi(file){
   stopLive();
-  return file.arrayBuffer().then(buf=>{
-    const r=parseMidi(buf);
+  return file.arrayBuffer().then(buf=>{ loadParsed(parseMidi(buf),file.name); }).catch(e=>{ $('fname').textContent='erro: '+e.message; throw e; });
+}
+// MIDI lido (de arquivo ou gerado aqui) → notas, partes da banda, bateria
+function loadParsed(r,label){
+    stopLive();
     if(!r.notes.length && !r.drums.length) throw new Error('nenhuma nota encontrada');
+    const partIx=buildParts(r);
     setDrums(r.drums);
     // papel: com 2+ trilhas, a mais aguda é a melodia e a mais grave é o baixo; senão, pela altura
     const tr={}; r.notes.forEach(n=>{ (tr[n.tr]=tr[n.tr]||[]).push(n.m); });
     const means=Object.keys(tr).map(k=>[+k,tr[k].reduce((a,b)=>a+b)/tr[k].length]).sort((a,b)=>a[1]-b[1]);
-    const roleOf=n=>{ if(means.length>=2){ if(n.tr===means[means.length-1][0]) return 'melodia'; if(n.tr===means[0][0]) return 'baixo'; return 'acorde'; }
+    const roleOf=n=>{ if(gmFam(n.prog||0)==='baixo') return 'baixo';   // instrumento de baixo é baixo, venha de onde vier
+      if(means.length>=2){ if(n.tr===means[means.length-1][0]) return 'melodia'; if(n.tr===means[0][0]) return 'baixo'; return 'acorde'; }
       return n.m<48?'baixo':(n.m>=72?'melodia':'acorde'); };
-    BASE_RAW=r.notes.map(n=>[n.m,n.s,n.d,roleOf(n),n.v]); BASE=BASE_RAW.map(n=>n.slice());
+    BASE_RAW=r.notes.map(n=>[n.m,n.s,n.d,roleOf(n),n.v,partIx(n)]); BASE=BASE_RAW.map(n=>n.slice());
     BPB=r.beatsPerBar; LOOP=Math.max(BPB,r.length);
     // anacruse: o compasso começa onde entra a primeira nota do baixo
     const fb=BASE_RAW.find(n=>n[3]==='baixo'); OFFSET=fb?((fb[1]%BPB)+BPB)%BPB:0;
@@ -483,8 +498,8 @@ function loadMidi(file){
     let peak=0; for(let t=0;t<LOOP;t+=0.5) peak=Math.max(peak,soundingAt(t).length); polyGain=Math.min(1,4/Math.max(1,peak));
     $('bpm').value=r.bpm; $('bpm').oninput();
     st.now=0; schedUntil=0; afterLoad();
-    $('fname').textContent=file.name+' · '+BASE.length+' notas'+(DRUMS.length?' · '+DRUMS.length+' batidas de bateria':'')+' · '+r.bpm+' bpm'; SONG=file.name;
-  }).catch(e=>{ $('fname').textContent='erro: '+e.message; throw e; });
+    $('fname').textContent=label+' · '+BASE.length+' notas'+(DRUMS.length?' · '+DRUMS.length+' batidas de bateria':'')+(new Set(PARTS.map(p=>p.gm)).size>=2?' · '+PARTS.length+' instrumentos':'')+' · '+r.bpm+' bpm'; SONG=label;
+    renderBand();
 }
 $('up').onclick=()=>$('file').click();
 $('file').onchange=e=>{ if(e.target.files[0]) $('song').value='file', loadMidi(e.target.files[0]).then(()=>{ if(!st.playing) $('play').onclick(); }); };
@@ -497,7 +512,7 @@ if(hm) fetch(hm).then(r=>r.arrayBuffer()).then(buf=>loadMidi({name:hm,arrayBuffe
 afterLoad();
 // músicas embutidas: o exemplo curto e Für Elise (Beethoven, WoO 59 · MIDI do Mutopia Project, domínio público)
 function loadDemo(){
-  stopLive(); setDrums([]);
+  stopLive(); setDrums([]); clearParts();
   BASE_RAW=DEMO.map(n=>n.slice()); LOOP=16; BPB=4; OFFSET=0; LOW=36; HIGH=84; polyGain=1;
   $('bpm').value=84; $('bpm').oninput(); st.now=0; schedUntil=0; afterLoad(); $('fname').textContent=''; SONG='exemplo C7M-Am-F-G7';
 }
@@ -516,11 +531,13 @@ const loadFurElise=()=>loadExample('furelise');
 // kit completo: 8 compassos; os acordes do exemplo tocam duas vezes (32 tempos) pra a bateria caber no loop
 function loadKit(){ loadDemo(); BASE_RAW=DEMO.map(n=>n.slice()).concat(DEMO.map(n=>{ const c=n.slice(); c[1]+=16; return c; })); LOOP=32; afterLoad();
   setDrums(grooveKit()); $('bpm').value=100; $('bpm').oninput(); SONG='groove-kit'; $('fname').textContent='kit completo · '+DRUMS.length+' batidas · contagem, aro, meia-lua, 2 ataques'; }
+// banda de rock: os instrumentos entram aos poucos (guitarra limpa → chimbal → baixo → overdrive e bateria → solo distorcido)
+function loadBand(){ loadParsed(bandDemo(),'banda de rock (exemplo)'); SONG='banda-rock'; }
 function loadGroove(){ loadDemo(); setDrums(grooveRock()); $('bpm').value=104; $('bpm').oninput(); SONG='groove-rock'; $('fname').textContent='groove de rock · '+DRUMS.length+' batidas · bateria acende em cima'; }
 $('song').onchange=()=>{ const v=$('song').value; $('song').blur();   // tira o foco: as letras viram notas, não trocam a opção
-  if(v==='live') startLive(); else if(v==='take') loadTake(); else if(EXAMPLES[v]) loadExample(v); else if(v==='demo') loadDemo(); else if(v==='groove') loadGroove(); else if(v==='kit') loadKit(); };
-{ const want=/furelise|embed/.test(location.hash)?'furelise':/jingle/.test(location.hash)?'jingle':/joyful/.test(location.hash)?'joyful':/kit/.test(location.hash)?'kit':/groove/.test(location.hash)?'groove':/demo/.test(location.hash)?'demo':/aovivo/.test(location.hash)?'live':'bach';   // padrão: Bach
-  $('song').value=want; if(want==='live') setTimeout(startLive,0); else if(want==='demo') loadDemo(); else if(want==='groove') loadGroove(); else if(want==='kit') loadKit(); else loadExample(want).then(()=>{ if(!isNaN(hashT)) st.now=hashT; }); }
+  if(v==='live') startLive(); else if(v==='take') loadTake(); else if(EXAMPLES[v]) loadExample(v); else if(v==='demo') loadDemo(); else if(v==='groove') loadGroove(); else if(v==='kit') loadKit(); else if(v==='banda') loadBand(); };
+{ const want=/furelise|embed/.test(location.hash)?'furelise':/jingle/.test(location.hash)?'jingle':/joyful/.test(location.hash)?'joyful':/banda/.test(location.hash)?'banda':/kit/.test(location.hash)?'kit':/groove/.test(location.hash)?'groove':/demo/.test(location.hash)?'demo':/aovivo/.test(location.hash)?'live':'bach';   // padrão: Bach
+  $('song').value=want; if(want==='live') setTimeout(startLive,0); else if(want==='demo') loadDemo(); else if(want==='groove') loadGroove(); else if(want==='kit') loadKit(); else if(want==='banda') loadBand(); else loadExample(want).then(()=>{ if(!isNaN(hashT)) st.now=hashT; }); }
 
 
 // ================= quadros 2D =================
@@ -759,7 +776,7 @@ function liveVoiceStart(m,vel){
 function liveVoiceStop(vc){ if(!vc||!ac) return; const t=ac.currentTime; vc.g.gain.cancelScheduledValues(t); vc.g.gain.setTargetAtTime(0,t,0.12); vc.o.stop(t+0.8); }
 function startLive(){
   initAudio(); if(ac.state==='suspended') ac.resume();
-  LIVE=true; setDrums([]); DRUM_SEEN=false; BASE_RAW=[]; BASE=BASE_RAW; TL=[]; LOOP=1e9; BPB=4; OFFSET=0; LOW=36; HIGH=96; MAXD=0.05; polyGain=1;
+  LIVE=true; setDrums([]); clearParts(); DRUM_SEEN=false; BASE_RAW=[]; BASE=BASE_RAW; TL=[]; LOOP=1e9; BPB=4; OFFSET=0; LOW=36; HIGH=96; MAXD=0.05; polyGain=1;
   st.now=0; schedUntil=0; KEY={tonic:0,mode:'maior'}; THREADK={melodia:1,baixo:1}; SONG='improviso-ao-vivo';
   if(window.artReady) artClear(); buildPanel();
   $('midiIn').hidden=false; $('micIn').hidden=false; $('kbMode').hidden=false; recUI(); setKbMode(KBMODE);
@@ -996,7 +1013,7 @@ function setInstr(v){ st.instr=v; $('instr').value=v; try{ localStorage.setItem(
 $('instr').onchange=()=>{ setInstr($('instr').value); $('instr').blur(); };
 { let v=null; try{ v=localStorage.getItem('tunel-instr'); }catch(e){} st.instr=v==='piano'?'piano':'synth'; $('instr').value=st.instr; }
 
-function loadTake(){
+function loadTake(){ clearParts();
   const tk=REC.take; if(!tk) return; stopLive(); setDrums([]);
   BASE_RAW=tk.notes.map(n=>n.slice()); BASE=BASE_RAW.map(n=>n.slice());
   BPB=4; OFFSET=0; LOOP=Math.max(BPB,Math.ceil((tk.len+0.5)/BPB)*BPB); MAXD=Math.max(...BASE.map(n=>n[2]));
@@ -1611,6 +1628,6 @@ function frame(ts){
   drawArt(NOW, live, curC); drawRoll(NOW); drawDrums(NOW); drawTuner();
   requestAnimationFrame(frame);
 }
-bindDrumPads();
+bindDrumPads(); bindBand();
 requestAnimationFrame(frame);
 </script></body></html>
