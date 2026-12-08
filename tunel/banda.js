@@ -189,7 +189,7 @@ function drawBolt(ctx, w, HW, NX, NY, A, drv, NOW, SC){
   // raio = um passeio aleatório (serpenteia em curvas grandes) + quinas pequenas por cima; pula pontos pra os trechos ficarem retos e longos
   const P = [], step = Math.max(1, Math.round(N / Math.max(3, (w.ts[N - 1] - w.ts[0]) * 12))); let walk = 0;
   for(let i = 0; i < N; i += step){ const p = w.pts[i]; if(!isFinite(p[0])){ P.push(null); walk = 0; continue; }
-    const sd = base + i * 1.37 + (crackle(i) ? tick * 0.913 : 0), J = HW[i] * (2 + 6 * drv);
+    const sd = base + i * 1.37 + (crackle(i) ? tick * 0.913 : 0), J = HW[i] * (1.2 + 3 * drv);
     walk = walk * 0.5 + (cymH(sd) - 0.5) * 2 * J; const jag = (cymH(sd + 0.29) - 0.5) * J * 0.4;
     P.push([p[0] + NX[i] * (walk + jag), p[1] + NY[i] * (walk + jag), A[i]]); }
   { const p = w.pts[N - 1]; if(isFinite(p[0]) && (N - 1) % step) P.push([p[0], p[1], A[N - 1]]); }
@@ -205,7 +205,7 @@ function drawBolt(ctx, w, HW, NX, NY, A, drv, NOW, SC){
   for(let k = 0; k < nb; k++){
     const sd = base + k * 5.3 + (w.live ? tick * 0.37 : 0), i = Math.max(0, Math.min(P.length - 2, Math.floor(cymH(sd) * (P.length - 1)))), a = P[i], b = P[i + 1]; if(!a || !b) continue;
     let tx = b[0] - a[0], ty = b[1] - a[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
-    const side = cymH(sd + 1.1) < 0.5 ? -1 : 1, rot = side * (0.5 + 0.6 * cymH(sd + 2.2)), L = HW[Math.min(N - 1, i * step)] * (5 + 12 * drv) * (0.5 + cymH(sd + 3.3));
+    const side = cymH(sd + 1.1) < 0.5 ? -1 : 1, rot = side * (0.5 + 0.6 * cymH(sd + 2.2)), L = HW[Math.min(N - 1, i * step)] * (3 + 6 * drv) * (0.5 + cymH(sd + 3.3));
     let dx = tx * Math.cos(rot) - ty * Math.sin(rot), dy = tx * Math.sin(rot) + ty * Math.cos(rot); const br = [[a[0], a[1], a[2] * 0.8]];
     for(let j = 1; j <= 3; j++){ const last = br[j - 1], jit = (cymH(sd + j * 4.4) - 0.5) * 0.9; const ddx = dx * Math.cos(jit) - dy * Math.sin(jit), ddy = dx * Math.sin(jit) + dy * Math.cos(jit);
       br.push([last[0] + ddx * L / 3, last[1] + ddy * L / 3, a[2] * 0.8 * (1 - j / 4)]); }
