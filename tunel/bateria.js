@@ -129,7 +129,7 @@ function drumShown(){ return !!(L.bateria && (DRUMS.length || (LIVE && DRUM_SEEN
 function drawDrums(NOW){
   const box = document.getElementById('drum'), on = drumShown(); box.style.display = on ? '' : 'none'; if(!on) return;
   const cv = drumc(), X = cv.getContext('2d');
-  const w = Math.round(Math.min(340, innerWidth * 0.26)), h = Math.round(w * 0.6), dpr = 2;
+  const w = Math.round(typeof boxW === 'function' ? Math.min(boxW(Math.min(340, innerWidth * 0.26)), innerHeight * (innerHeight <= 500 ? 0.42 : 0.26) / 0.6) : Math.min(340, innerWidth * 0.26)), h = Math.round(w * 0.6), dpr = 2;   // no celular, larga mas sem passar de ~1/4 da altura
   if(cv.width !== w * dpr || cv.height !== h * dpr){ cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
   X.setTransform(dpr, 0, 0, dpr, 0, 0); X.fillStyle = '#050506'; X.fillRect(0, 0, w, h);
   // brilho de cada peça: a batida mais recente da música + a mais recente ao vivo

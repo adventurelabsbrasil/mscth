@@ -75,6 +75,23 @@
   .posSel{padding:1px 2px;font-size:11px;margin-left:4px}
   .rtabs button{padding:2px 9px;font-size:12px;margin-left:4px}
   .rtabs select{padding:2px 4px;font-size:11px;margin-left:4px}
+  /* celular (em pé ou deitado): barra de cima numa linha só que rola pro lado; quadros juntos embaixo; teia escondida */
+  @media (max-width:700px),(max-height:500px){
+    #ui{flex-wrap:nowrap;overflow-x:auto;top:6px;left:8px;right:8px;gap:8px;padding-bottom:6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    #ui::-webkit-scrollbar{display:none}
+    #ui>*{flex:0 0 auto;white-space:nowrap}
+    h1{font-size:14px;margin:0}
+    input[type=range]{width:80px} output{min-width:0}
+    #fname{flex:0 0 170px;width:170px}
+    #hint{display:none}
+    #panel,#exp{top:52px;left:8px;right:8px;width:auto;max-height:calc(100% - 70px)}
+    #slot-tl,#slot-tr{top:52px;right:8px}
+    #slot-bc{left:8px;right:8px;bottom:8px;transform:none;justify-content:center}
+    .box{padding:6px}
+    #hud{top:50px;bottom:auto!important;right:10px}
+    #hud .n{font-size:28px} #hud .c,#hud .g{font-size:12px} #hud .k{display:none}
+  }
+  @media (max-width:700px){ #slot-bc{flex-direction:column;align-items:center;gap:8px} }
 </style></head><body>
 <canvas id="cv"></canvas>
 <div id="ui">
@@ -342,7 +359,7 @@ const POS_EL={posTeclado:'roll',posGuitarra:'fretBox',posBateria:'drum'};
   if(sv && sv.posTeclado==null){ if(sv.rollPiano===false) L.posTeclado='off'; if(sv.rollFret) L.posGuitarra='bc'; if(sv.bateria===false) L.posBateria='off'; } }
 function syncPosFlags(){ L.rollPiano=L.posTeclado!=='off'; L.rollFret=L.posGuitarra!=='off'; L.bateria=L.posBateria!=='off'; L.roll=true; }
 function placeBoxes(){
-  POS_BOXES.forEach(([k])=>{ const el=document.getElementById(POS_EL[k]), slot=document.getElementById('slot-'+(L[k]==='off'?'bc':L[k])); if(el.parentNode!==slot) slot.appendChild(el); });
+  POS_BOXES.forEach(([k])=>{ const el=document.getElementById(POS_EL[k]), slot=document.getElementById('slot-'+(L[k]==='off'||PHONE()?'bc':L[k]));   /* no celular todos juntos embaixo */ if(el.parentNode!==slot) slot.appendChild(el); });
   const art=document.getElementById('art'), tun=document.getElementById('tuner');
   if(art.parentNode.id!=='slot-bl') document.getElementById('slot-bl').appendChild(art);
   if(tun.parentNode.id!=='slot-tr') document.getElementById('slot-tr').appendChild(tun);
@@ -510,7 +527,7 @@ document.getElementById('artClr').onclick=artClear;
 document.getElementById('artSave').onclick=()=>{ const a=document.createElement('a'); a.download='teia-da-musica.png'; a.href=artc.toDataURL('image/png'); a.click(); };
 let artMel=null, artBass=null;
 function drawArt(NOW, live, cc){
-  document.getElementById('art').style.display=L.quadro?'':'none'; if(!L.quadro){ artPrevNow=NOW; return; }
+  const artOn=L.quadro&&!PHONE(); document.getElementById('art').style.display=artOn?'':'none'; if(!artOn){ artPrevNow=NOW; return; }
   if(NOW<artPrevNow-1e-6 || Math.floor(NOW/LOOP)!==Math.floor(artPrevNow/LOOP)){ artClear(); artMel=artBass=null; artPrevNow=NOW; }
   const S=artc.width, c=S/2, rO=S*0.46, rI=S*0.1;
   const P=m=>{ const r=rO*radiusFrac(m), a=-Math.PI/2+(m%12)/12*2*Math.PI; return [c+r*Math.cos(a), c+r*Math.sin(a)]; };
@@ -546,17 +563,22 @@ function drawArt(NOW, live, cc){
 const rollc=document.getElementById('rollc'), rctx=rollc.getContext('2d');
 const BLACK=[1,3,6,8,10];
 function rrect(X,x,y,w,h,r){ if(h<=0||w<=0) return; X.beginPath(); if(X.roundRect) X.roundRect(x,y,w,h,Math.min(r,h/2)); else X.rect(x,y,w,h); X.fill(); }
-const rollW=()=>Math.round(Math.min(380,innerWidth*0.27));
+const PHONE=()=>innerWidth<=700||innerHeight<=500;   // mesma regra do @media do celular
+// largura dos quadros: no celular em pé ocupam a largura toda (um em cima do outro); deitado, dois lado a lado
+function boxW(def){ if(innerWidth<=700) return Math.round(innerWidth-30); if(innerHeight<=500) return Math.round(Math.min(340,(innerWidth-56)/2)); return def; }
+// no celular o túnel mora na faixa livre entre a barra de cima e os quadros de baixo, e cresce pela largura
+function freeBand(){ if(!PHONE()) return null; const top=document.getElementById('ui').getBoundingClientRect().bottom+4, sb=document.getElementById('slot-bc').getBoundingClientRect(), bot=sb.height>0?sb.top-4:innerHeight; return {cy:(top+bot)/2, sc:Math.min(innerWidth/900,Math.max(60,bot-top)/500)}; }
+const rollW=()=>boxW(Math.round(Math.min(380,innerWidth*0.27)));
 function drawRoll(NOW){
   $('roll').style.display=L.rollPiano?'':'none'; $('fretBox').style.display=L.rollFret?'':'none';
-  { const br=document.getElementById('slot-br').getBoundingClientRect(); $('hud').style.bottom=(br.height>0?br.height+28:18)+'px'; }   // acorde do canto sobe se há quadro embaixo à direita
+  if(!PHONE()){ const br=document.getElementById('slot-br').getBoundingClientRect(); $('hud').style.bottom=(br.height>0?br.height+28:18)+'px'; }   // acorde do canto sobe se há quadro embaixo à direita
   if(L.rollPiano) drawPianoRoll(NOW);
-  if(L.rollFret){ const w=rollW(), h=Math.round(Math.min(128,innerHeight*0.17)), dpr=1.5;
+  if(L.rollFret){ const w=rollW(), h=Math.round(Math.min(128,innerHeight*(PHONE()?0.14:0.17))), dpr=1.5;
     if(fretc.width!==w*dpr||fretc.height!==h*dpr){ fretc.width=w*dpr; fretc.height=h*dpr; fretc.style.width=w+'px'; fretc.style.height=h+'px'; }
     const X=fctx; X.setTransform(dpr,0,0,dpr,0,0); X.globalCompositeOperation='source-over'; X.fillStyle='#050506'; X.fillRect(0,0,w,h); drawFret(X,w,h,NOW); }
 }
 function drawPianoRoll(NOW){
-  const w=rollW(), h=Math.round(Math.min(LIVE?150:200,innerHeight*(LIVE?0.2:0.26))), dpr=1.5;
+  const w=rollW(), h=Math.round(Math.min(LIVE?150:200,innerHeight*(PHONE()?(innerWidth<=700?0.15:0.3):(LIVE?0.2:0.26)))), dpr=1.5;
   if(rollc.width!==w*dpr||rollc.height!==h*dpr){ rollc.width=w*dpr; rollc.height=h*dpr; rollc.style.width=w+'px'; rollc.style.height=h+'px'; }
   const X=rctx; X.setTransform(dpr,0,0,dpr,0,0);
   X.globalCompositeOperation='source-over'; X.fillStyle='#050506'; X.fillRect(0,0,w,h);
@@ -1278,7 +1300,7 @@ function drawConst(NOW,dt){
   if(key!==CST.key && (!live0 || performance.now()-CST.built>700)){ CST.key=key; if(!live0){ CST.prev=null; CST.smooth=new Map(); } constBuild(); }
   const PCA=L.constPos==='pca';
   if(!drag){ st.yaw+=dt*2*Math.PI/70; }   // órbita lenta
-  const SC=Math.min(W/1500,H/900)*1.25, FC=1500, CX=W*0.5, CY=H*0.54;
+  const FB=freeBand(), SC=(FB?FB.sc:Math.min(W/1500,H/900))*1.25, FC=1500, CX=W*0.5, CY=FB?FB.cy:H*0.54;
   const cy=Math.cos(st.yaw), sy=Math.sin(st.yaw), cp=Math.cos(st.pitch), sp=Math.sin(st.pitch);
   const P=(x,y,z)=>{ const x1=x*cy-z*sy, z1=x*sy+z*cy; const y2=y*cp-z1*sp, z2=y*sp+z1*cp; const den=FC-z2; if(den<60) return [NaN,NaN,z2,0]; const k=FC/den; return [CX+x1*k*SC, CY-y2*k*SC, z2, k]; };
   // posição exibida desliza até a posição nova (ao vivo a PCA se refaz e os pontos andam em vez de pular)
@@ -1366,7 +1388,7 @@ cv.onpointermove=e=>{ if(!drag) return; st.yaw=drag[2]+(e.clientX-drag[0])*0.006
 cv.onpointerup=()=>{ drag=null; cv.style.cursor='grab'; };
 let W,H,DPR;
 function resize(){ DPR=Math.min(1.5,window.devicePixelRatio||1); W=innerWidth; H=innerHeight; cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
-addEventListener('resize',resize); resize();
+addEventListener('resize',()=>{ resize(); placeBoxes(); }); resize();
 
 // ================= desenho =================
 let hudLast='';
@@ -1395,9 +1417,9 @@ function frame(ts){
   const ORB=st.view==='orbita';
   if(ORB && !drag){   // órbita: a câmera dá a volta completa em 40 s e sobe e desce devagar (por cima e por baixo do túnel)
     frame.orbT=(frame.orbT||0)+dt; st.yaw+=dt*2*Math.PI/40; st.pitch=0.25+0.75*Math.sin(frame.orbT*2*Math.PI/55); }
-  const SC=Math.min(W/1500,H/900)*(ORB?0.78:1), SX=46, RMAX=190, RMIN=42;
+  const FB=freeBand(), SC=(FB?FB.sc:Math.min(W/1500,H/900))*(ORB?0.78:1), SX=46, RMAX=190, RMIN=42;
   const PIV=ORB?st.mem*SX/2:0;   // órbita gira em volta do meio do túnel, não da cabeça
-  const CX=(st.follow&&st.view==='lado')?W*0.68:W*0.5, CY=H*0.52;
+  const CX=(st.follow&&st.view==='lado')?W*(FB?0.6:0.68):W*0.5, CY=FB?FB.cy:H*0.52;
   const FC=st.view==='viagem'?330:1800;   // distância da câmera: na viagem ela fica dentro do túnel, logo atrás da cabeça
   const headX=st.follow?0:(((NOW%LOOP)/LOOP)-0.5)*Math.min(LOOP,32)*SX*0.9;
   const cy=Math.cos(st.yaw), sy=Math.sin(st.yaw), cp=Math.cos(st.pitch), sp=Math.sin(st.pitch);
