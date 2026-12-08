@@ -72,7 +72,7 @@
   #slot-tr{right:16px;top:108px;flex-direction:column;align-items:flex-end}
   #art{order:0} #roll{order:1} #drum{order:2} #fretBox{order:3} #tuner{order:9;display:none}
   #drumc{cursor:pointer;touch-action:none}
-  #band{order:4;min-width:200px;max-width:260px}
+  #band{order:4;min-width:250px;max-width:280px}
   #bandList{display:flex;flex-direction:column;gap:3px}
   .bandRow{display:flex;align-items:center;gap:6px;font-size:12px;color:#d9d9d2}
   .bandRow.off{opacity:.35}
@@ -1612,7 +1612,9 @@ function frame(ts){
     const lp=live.map(n=>pt(n[0],NOW));
     ctx.beginPath(); lp.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])); ctx.closePath();
     ctx.fillStyle=rgba(curC,L.corAcorde==='branco'?0.08:0.2); ctx.fill();
-    ctx.setLineDash(chordDash(cur&&cur.ci)); ctx.lineCap='round'; ctx.lineJoin='miter'; ctx.strokeStyle=rgba(curC,0.95); ctx.lineWidth=1.8; ctx.stroke(); ctx.setLineDash([]);
+    const shk=live.map(n=>{ const p=n[5]!=null?PARTS[n[5]]:null; return p&&p.fam==='guitarra'&&p.drive>=0.3?p.drive:0; });
+    if(shk.some(x=>x>0)) chordShock(ctx,lp,shk,live,NOW,SC,curC,chordDash(cur&&cur.ci));   // guitarra distorcida: as notas do acorde dão choque
+    else { ctx.setLineDash(chordDash(cur&&cur.ci)); ctx.lineCap='round'; ctx.lineJoin='miter'; ctx.strokeStyle=rgba(curC,0.95); ctx.lineWidth=1.8; ctx.stroke(); ctx.setLineDash([]); }
   }
   live.forEach(n=>{ const env=0.25+0.75*Math.exp(-DECAY[n[3]]*(NOW-n[1])), q=pt(n[0],NOW), r=(3+5*env)*SC/0.7;
     if(L.brilho){ ctx.fillStyle=col(n[0],0.18); ctx.beginPath(); ctx.arc(q[0],q[1],r*2.6,0,7); ctx.fill(); }

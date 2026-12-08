@@ -212,3 +212,41 @@ function drawBolt(ctx, w, HW, NX, NY, A, drv, NOW, SC){
     stroke(br, (0.35 + 0.5 * drv) * px, 0.6);
   }
 }
+
+// ── acorde em choque: guitarra com distorção ───────────────────────────────────────
+// no piano e no violão o acorde é um polígono calmo; na guitarra distorcida as notas "encostam e dão choque":
+// cada aresta vira um arco elétrico que treme e pisca, com faísca nas pontas; com distorção alta, um arco ocasional
+// atravessa o acorde por dentro; no ataque a descarga é mais forte.
+function shockArc(ctx, a, b, drv, seed, px, c, boost){
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if(!(L > 2)) return;
+  const nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, n = Math.max(6, Math.min(18, Math.round(L / 9)));
+  const P = [[a[0], a[1]]]; let walk = 0;
+  for(let i = 1; i < n; i++){ const t = i / n, env = Math.sin(Math.PI * t);   // as pontas presas nas notas, o meio pula
+    walk = walk * 0.45 + (cymH(seed + i * 2.71) - 0.5) * 2; const o = walk * L * (0.07 + 0.13 * drv) * env;
+    P.push([a[0] + (b[0] - a[0]) * t + nx * o, a[1] + (b[1] - a[1]) * t + ny * o]); }
+  P.push([b[0], b[1]]);
+  const white = mix(c, [255, 255, 255], 0.7), path = () => { ctx.beginPath(); P.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); };
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'round';
+  path(); ctx.strokeStyle = rgba(c, 0.22 * boost); ctx.lineWidth = (3 + 4 * drv) * px * boost; ctx.stroke();      // halo
+  path(); ctx.strokeStyle = rgba(white, Math.min(1, 0.85 * boost)); ctx.lineWidth = (0.7 + 0.8 * drv) * px * Math.min(1.8, boost); ctx.stroke();   // núcleo
+  if(drv > 0.5){ const i = 1 + Math.floor(cymH(seed + 9.1) * (n - 1)), q = P[i], d = (cymH(seed + 3.3) < 0.5 ? -1 : 1) * L * 0.18;   // galhinho
+    ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0] + nx * d + (cymH(seed + 4.4) - 0.5) * L * 0.12, q[1] + ny * d + (cymH(seed + 5.5) - 0.5) * L * 0.12);
+    ctx.strokeStyle = rgba(white, 0.6 * boost); ctx.lineWidth = 0.6 * px; ctx.stroke(); }
+}
+// lp = pontos das notas vivas na tela (na ordem do polígono), drv[i] = distorção da guitarra da nota i (0 = não é guitarra distorcida)
+function chordShock(ctx, lp, drv, live, NOW, SC, c, dash){
+  const n = lp.length, px = SC / 0.7, tick = Math.floor(performance.now() / 50);
+  const lastHit = Math.max(...live.map((x, i) => drv[i] > 0 ? x[1] : -1e9)), age = (NOW - lastHit) * 60 / st.bpm;   // ataque mais recente das guitarras (s)
+  const boost = 1 + 1.4 * Math.exp(-age / 0.12);
+  for(let i = 0; i < n; i++){ const j = (i + 1) % n; if(n === 2 && i === 1) break; const a = lp[i], b = lp[j];
+    if(!isFinite(a[0] + b[0])) continue;
+    if(drv[i] > 0 && drv[j] > 0) shockArc(ctx, a, b, Math.min(drv[i], drv[j]), i * 17.3 + tick * 0.731, px, c, boost);
+    else { ctx.setLineDash(dash); ctx.strokeStyle = rgba(c, 0.95); ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]); } }
+  const dmax = Math.max(...drv);
+  if(n >= 3 && dmax >= 0.8 && cymH(Math.floor(performance.now() / 140) * 1.7) < 0.6){   // arco atravessando o acorde
+    const t2 = Math.floor(performance.now() / 140), i = Math.floor(cymH(t2 * 2.3) * n), j = (i + 2 + Math.floor(cymH(t2 * 3.1) * Math.max(1, n - 3))) % n;
+    if(drv[i] > 0 && drv[j] > 0 && isFinite(lp[i][0] + lp[j][0])) shockArc(ctx, lp[i], lp[j], dmax, t2 * 5.9, px, c, boost * 0.8); }
+  lp.forEach((q, i) => { if(!(drv[i] > 0) || !isFinite(q[0])) return;   // faísca nas pontas
+    for(let k = 0; k < 3; k++){ const an = cymH(i * 7.7 + k * 3.1 + tick * 0.53) * 6.283, r = (3 + 6 * cymH(i * 1.9 + k + tick * 0.29)) * px * boost;
+      ctx.strokeStyle = rgba([255, 250, 230], 0.7); ctx.lineWidth = 0.7 * px; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0] + Math.cos(an) * r, q[1] + Math.sin(an) * r); ctx.stroke(); } });
+}
