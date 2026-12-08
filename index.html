@@ -4162,6 +4162,20 @@ document.addEventListener('keyup', function(e){
   kbCodeMidi.delete(e.code);
   if(kbMode !== 'sustain' && !kbPedalHeld) kbStopNote(midi, false);
 });
+// janela perdeu o foco (troca de aba/app, alerta do sistema): o keyup nunca chega.
+// Solta as teclas e o pedal do teclado do computador, pra nenhuma nota ficar presa.
+// No modo sustentar as notas foram fixadas de propósito e continuam.
+function kbReleaseComputerKeys(){
+  const pedal = kbPedalHeld;
+  kbPedalHeld = false;
+  const fromKeys = Array.from(kbCodeMidi.values());
+  kbCodeMidi.clear();
+  if(kbMode === 'sustain') return;
+  fromKeys.forEach(function(midi){ kbStopNote(midi, false); });
+  if(pedal) Array.from(kbActiveNotes.keys()).forEach(function(midi){ kbStopNote(midi, true); });
+}
+window.addEventListener('blur', kbReleaseComputerKeys);
+document.addEventListener('visibilitychange', function(){ if(document.hidden) kbReleaseComputerKeys(); });
 document.querySelectorAll('#kb-transp-row button').forEach(function(b){
   b.addEventListener('click', function(){
     if(b.dataset.oc) return kbSetShift(kbTranspose, kbOctaveShift + parseInt(b.dataset.oc));
@@ -5760,7 +5774,8 @@ function readHash(){
     const eq = p.indexOf('=');
     if(eq < 0) return;
     const k = p.slice(0, eq);
-    const v = decodeURIComponent(p.slice(eq+1));
+    let v;
+    try { v = decodeURIComponent(p.slice(eq+1)); } catch(err){ return; }   // parâmetro malformado (ex.: #t=%) é ignorado; o resto do link vale
     if(k) params[k] = v;
   });
   return params;

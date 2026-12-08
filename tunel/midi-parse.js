@@ -8,13 +8,16 @@ function parseMidi(buf){
   const u16 = () => { const v = b[p]<<8 | b[p+1]; p += 2; return v; };
   const str = n => { let s = ''; for(let i=0;i<n;i++) s += String.fromCharCode(b[p+i]); p += n; return s; };
   const vlq = () => { let v = 0, c; do { c = b[p++]; v = (v << 7) | (c & 0x7f); } while(c & 0x80); return v; };
-  if(str(4) !== 'MThd') throw new Error('não é um arquivo MIDI (cabeçalho MThd ausente)');
-  const hl = u32(), fmt = u16(), ntr = u16(), div = u16(); p += hl - 6;
+  if(b.length < 14 || str(4) !== 'MThd') throw new Error('não é um arquivo MIDI (cabeçalho MThd ausente)');
+  const hl = u32();
+  if(hl < 6 || 8 + hl > b.length) throw new Error('cabeçalho MIDI truncado');
+  const fmt = u16(), ntr = u16(), div = u16(); p += hl - 6;
   if(div & 0x8000) throw new Error('MIDI com tempo SMPTE não suportado');
+  if(div === 0) throw new Error('MIDI inválido: divisão de tempo igual a zero');
   const notes = [], drums = [], names = {}, prog = new Array(16).fill(0), cc7 = new Array(16).fill(100), cc11 = new Array(16).fill(127); let bpm = null, beatsPerBar = 4;
   for(let t = 0; t < ntr && p < b.length; t++){
-    if(str(4) !== 'MTrk'){ throw new Error('trilha inválida'); }
-    const len = u32(), end = p + len; let tick = 0, run = 0; const open = {};
+    if(p + 8 > b.length || str(4) !== 'MTrk'){ throw new Error('trilha inválida'); }
+    const len = u32(), end = Math.min(p + len, b.length); let tick = 0, run = 0; const open = {};   // trilha que declara mais bytes do que o arquivo tem: lê até onde existe
     while(p < end){
       tick += vlq();
       let st = b[p];
@@ -26,7 +29,7 @@ function parseMidi(buf){
         if(mt === 0x58) beatsPerBar = b[p] * 4 / Math.pow(2, b[p+1]);
         if(mt === 0x03 && ml){ let nm = ''; for(let i = 0; i < ml; i++) nm += String.fromCharCode(b[p+i]); nm = nm.replace(/[^\x20-\x7e\xa0-\xff]/g, '').trim(); if(nm) names[t] = nm; }   // nome da trilha
         p += ml;
-      } else if(st === 0xf0 || st === 0xf7){ p += vlq(); }
+      } else if(st === 0xf0 || st === 0xf7){ const sl = vlq(); p += sl; }   // SysEx: vlq() já avança p, então o tamanho é somado depois
       else {
         run = st;
         const d1 = b[p++], d2 = (type === 0xc0 || type === 0xd0) ? 0 : b[p++];
