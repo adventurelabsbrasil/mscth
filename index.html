@@ -4929,6 +4929,7 @@ const LJ_COMPOUND = [[13,'9m'],[14,'9M'],[15,'10m'],[16,'10M'],[17,'11J'],[18,'�
 let ljInterval = 7;
 let ljVisible = false;
 let ljDir = 'harm'; // 'harm' juntas · 'up' subindo · 'down' descendo (a nota de baixo fica abaixo da tônica)
+let ljSince = 0; // kbSeq do último clique num botão da seção: depois dele, as notas tocadas no piano mandam
 
 // razão justa (5-limit, mesma tabela de JUST_RATIOS) do intervalo em semitons, com as oitavas
 const LJ_JUST_PQ = [[1,1],[16,15],[9,8],[6,5],[5,4],[4,3],[45,32],[3,2],[8,5],[5,3],[9,5],[15,8]];
@@ -4942,11 +4943,10 @@ function ljJustFraction(semis){
 }
 
 function ljNotes(ignoreLive){
-  // 2 notas mais graves seguradas no piano de baixo/círculo, senão o intervalo escolhido a partir da tônica
-  if(!ignoreLive && typeof kbActiveNotes !== 'undefined' && kbActiveNotes.size >= 2){
-    const ms = Array.from(kbActiveNotes.keys()).sort(function(a, b){ return a - b; });
-    return { a: ms[0], b: ms[1], fa: midiToFreq(ms[0]), fb: midiToFreq(ms[1]), live: true };
-  }
+  // 2 notas seguradas no piano, ou as 2 últimas tocadas (com mouse e toque não dá pra segurar duas),
+  // senão o intervalo escolhido a partir da tônica — igual às órbitas
+  const played = ignoreLive ? null : kbPairSince(ljSince);
+  if(played) return played;
   if(ljDir === 'down'){
     const ic = ((-ljInterval) % 12 + 12) % 12, oc = Math.floor(-ljInterval / 12);
     return { a: 60 + tonic - ljInterval, b: 60 + tonic, fa: pitchHz(ic, oc), fb: pitchHz(0, 0), lo: [ic, oc], hi: [0, 0], live: false };
@@ -5036,9 +5036,9 @@ function ljDraw(now){
   const info = document.getElementById('lj-info');
   if(info){
     const canon = ljJustFraction(n.b - n.a);
-    const dirK = { harm: 'intervalo · juntas', up: 'intervalo · subindo', down: 'intervalo · descendo' }[ljDir];
+    const dirK = n.live ? kbPairLabel(n, ljSince) : kbRecentSince(ljSince).length ? kbPairLabel(n, ljSince) + ' (' + { harm: 'juntas', up: 'subindo', down: 'descendo' }[ljDir] + ')' : { harm: 'intervalo · juntas', up: 'intervalo · subindo', down: 'intervalo · descendo' }[ljDir];
     const pair = n.live || ljDir === 'harm' ? rpNoteName(n.a) + ' + ' + rpNoteName(n.b) : ljDir === 'up' ? rpNoteName(n.a) + ' → ' + rpNoteName(n.b) : rpNoteName(n.b) + ' → ' + rpNoteName(n.a);
-    let html = '<span class="k">' + (n.live ? 'tocando' : dirK) + '</span>' + pair +
+    let html = '<span class="k">' + dirK + '</span>' + pair +
       ' · razão ' + r.toFixed(4) + ' · ' + (res.exact ? 'exata' : 'mais próxima') + ' <b>' + pN + ':' + qN + '</b> = ' + (pN / qN).toFixed(4) + '<br>';
     if(beat < 1e-6) html += '<span class="k">batimento</span>nenhum — figura parada';
     else html += '<span class="k">batimento</span>' + beat.toFixed(2) + ' Hz · a forma se repete a cada ' + (1 / beat < 1 ? (1000 / beat).toFixed(0) + ' ms' : (1 / beat).toFixed(1) + ' s') + ' (1 batimento)' +
@@ -5073,6 +5073,7 @@ function renderLissajousRow(id, list){
     if(iv[0] === ljInterval) b.classList.add('active');
     b.addEventListener('click', function(){
       ljInterval = iv[0];
+      ljSince = kbSeq;
       renderLissajousTabs();
       ljPlay();
     });
@@ -5089,6 +5090,7 @@ function renderLissajousRow(id, list){
   document.querySelectorAll('#lj-actions [data-ljdir]').forEach(function(b){
     b.addEventListener('click', function(){
       ljDir = b.dataset.ljdir;
+      ljSince = kbSeq;
       document.querySelectorAll('#lj-actions [data-ljdir]').forEach(function(x){ x.classList.toggle('active', x === b); });
       renderLissajousTabs();
       ljPlay();

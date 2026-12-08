@@ -174,6 +174,7 @@
   <div class="grp g-look">
     <button id="front">vista: lado</button>
     <button id="cam" class="on">câmera segue</button>
+    <button id="giroBtn" class="on" title="o túnel gira em volta do próprio eixo com o tempo · a velocidade fica em ⚙ › desenho › movimento">túnel gira</button>
     <button id="snd" class="on">som ligado</button>
     <select id="temaTop" title="tema de cores"><option value="luz">tema: luz</option><option value="rock">tema: rock</option></select>
     <select id="instr" title="timbre do som do app"><option value="synth">timbre: sintético</option><option value="piano">timbre: piano</option></select>
@@ -219,13 +220,13 @@
 <div id="drum" class="box" style="display:none"><canvas id="drumc"></canvas><div class="cap"><span title="clique nas peças pra tocar">bateria</span><span class="rtabs"><span id="drumSrc"></span><select class="posSel" data-k="posBateria" title="onde fica este quadro"></select></span></div></div>
 <div id="roll" class="box"><canvas id="rollc"></canvas><div class="cap"><span>teclado</span><span class="rtabs"><select class="posSel" data-k="posTeclado" title="onde fica este quadro"></select></span></div></div>
 <div id="fretBox" class="box"><canvas id="fretc"></canvas><div class="cap"><span>guitarra · violão</span><span class="rtabs"><select id="fretPos" title="onde a mão está no braço: automático (pelo som) ou travado numa casa"><option value="auto">posição: auto</option></select><select class="posSel" data-k="posGuitarra" title="onde fica este quadro"></select></span></div></div>
-<div id="band" class="box" style="display:none"><div id="bandList"></div><div class="cap"><span title="cada trilha do MIDI com o seu instrumento · M cala · S ouve só ela">banda</span><span class="rtabs"><span id="bandSrc"></span><button id="bandAll" hidden title="volta a tocar todos">todos</button><select class="posSel" data-k="posBanda" title="onde fica este quadro"></select></span></div></div>
+<div id="band" class="box" style="display:none"><div id="bandList"></div><div class="cap"><span title="cada trilha do MIDI com o seu instrumento · M cala · S ouve só ela">banda</span><span class="rtabs"><span id="bandSrc"></span><button id="bandAll" title="todas as trilhas voltam a tocar (tira mudo e solo)">ouvir todos</button><button id="bandMuteAll" title="cala todas as trilhas · depois ligue só as que quiser com M">calar todos</button><select class="posSel" data-k="posBanda" title="onde fica este quadro"></select></span></div></div>
 <div id="tuner" class="box"><canvas id="tunc"></canvas><div class="cap"><span>afinador</span><span id="tunInfo">A4 = 440 Hz</span></div></div>
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 
 <script src="tunel/midi-parse.js"></script>
 <script src="tunel/bateria.js?v=20261208"></script>
-<script src="tunel/banda.js"></script>
+<script src="tunel/banda.js?v=20261208"></script>
 <!-- ?v= muda quando audio-analysis.js e audio.js mudam juntos: o cache do navegador não mistura versão nova com antiga -->
 <script src="tunel/audio-analysis.js?v=20261208"></script>
 <script src="tunel/audio.js?v=20261208"></script>
@@ -511,6 +512,11 @@ const $=id=>document.getElementById(id);
 const hashT=parseFloat((location.hash.match(/t=([\d.]+)/)||[])[1]); if(!isNaN(hashT)) st.now=hashT;
 const bind=(id,key,fmt)=>{ const el=$(id), out=$(id+'V'); const f=()=>{ st[key]=+el.value; out.textContent=fmt(st[key]); }; el.oninput=f; f(); };
 bind('giro','omega',v=>v===0?'parado':(v===1?'1 volta/comp.':v+' volta/comp.'));
+// liga/desliga o giro direto na barra de cima; desligar lembra a velocidade pra voltar nela
+function syncGiroBtn(){ const on=st.omega>0; $('giroBtn').textContent=on?'túnel gira':'túnel parado'; $('giroBtn').classList.toggle('on',on); $('giroBtn').setAttribute('aria-pressed',on); }
+{ const g=$('giro'), f=g.oninput; g.oninput=()=>{ f(); syncGiroBtn(); }; }
+$('giroBtn').onclick=()=>{ const g=$('giro'); if(+g.value>0){ g.dataset.last=g.value; g.value=0; } else g.value=g.dataset.last||0.5; g.oninput(); $('giroBtn').blur(); };
+syncGiroBtn();
 bind('mem','mem',v=>v+' tempos');
 bind('bpm','bpm',v=>v+' bpm');
 $('cam').onclick=()=>{ st.follow=!st.follow; $('cam').textContent=st.follow?'câmera segue':'câmera fixa'; $('cam').classList.toggle('on',st.follow); };
