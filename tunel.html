@@ -230,7 +230,7 @@
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 
 <script src="tunel/midi-parse.js"></script>
-<script src="tunel/bateria.js?v=20261208d"></script>
+<script src="tunel/bateria.js?v=20261208e"></script>
 <script src="tunel/banda.js?v=20261208b"></script>
 <script src="tunel/timbres.js?v=20261208b"></script>
 <!-- ?v= muda quando audio-analysis.js e audio.js mudam juntos: o cache do navegador não mistura versão nova com antiga -->
@@ -1638,7 +1638,7 @@ function frame(ts){
         // tambor (e o bumbo no eixo): esfera que incha no golpe
         const q0=P2(x,0,0), q1=P2(x,R,0); if(!isFinite(q0[0])||!isFinite(q1[0])||near(q0)) return;
         const rs=Math.hypot(q1[0]-q0[0],q1[1]-q0[1])*(p==='kick'?1.6:1.5);
-        drawDrumBurst(ctx,q0[0],q0[1],rs,c,(NOW-S)*60/st.bpm,v,m,p,S,f,m===40); return; }   // bolha translúcida que estoura   // prato: leque que dura o som
+        drawDrumBurst(ctx,q0[0],q0[1],rs,c,(NOW-S)*60/st.bpm,v,m,p,S,f,m===RIM); return; }   // bolha translúcida que estoura   // prato: leque que dura o som
       else if(drawCymbal(ctx,P2,near,x,m,S,v,NOW-S,f,hot,c,SC,sc)) return;   // anéis no eixo: prato = explosão metálica; tambor segue liso
       ctx.strokeStyle=rgba(c,Math.min(1,(0.15+0.6*f)*(0.55+0.45*v)+0.45*hot)); ctx.lineWidth=lw*(1+1.2*hot)*SC/0.7;
       ctx.beginPath(); let ok=false;
