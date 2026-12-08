@@ -378,6 +378,8 @@
   .meta-intro-btn{font-family:inherit;font-size:11px;font-weight:600;background:transparent;border:1px solid var(--soft);color:var(--mute);width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;margin-left:8px;letter-spacing:0;text-transform:none;line-height:1;vertical-align:middle;padding:0}
   .meta-intro-btn:hover{background:var(--softer);color:var(--ink);border-color:var(--ink)}
   @media(max-width:520px){.welcome-cards{grid-template-columns:1fr}}
+  @media(max-width:520px){.tuning-row{flex-wrap:wrap}.tuning-row .tuning-label{flex-basis:100%;border-right:none;border-bottom:1px solid var(--line);padding:7px 12px}.tuning-row button{flex:1 1 auto;min-width:0}}
+  @media(max-width:520px){.sec-head{flex-wrap:wrap;row-gap:8px}.sec-label{flex-basis:100%}.sec-actions{flex-wrap:wrap;flex-shrink:1;min-width:0;row-gap:6px}}
 
   /* FOOTER */
   footer{padding:22px;border-top:2px solid var(--line);font-size:11px;font-weight:500;letter-spacing:0.04em;color:var(--mute);line-height:1.7}
@@ -1169,7 +1171,7 @@
 <!-- PIANO KEYBOARD STICKY -->
 <div class="keyboard-bar" id="keyboard-bar">
   <div class="kb-toolbar">
-    <button class="kb-toggle" id="kb-toggle" aria-label="abrir/fechar teclado">▾ piano</button>
+    <button class="kb-toggle" id="kb-toggle" aria-label="abrir/fechar teclado" aria-expanded="true" aria-controls="kb-body">▾ piano</button>
     <div class="kb-detected">
       <div class="kb-name empty" id="kb-name">toque para identificar acorde</div>
       <div class="kb-meta" id="kb-meta">teclado: 1 → . = brancas (T = dó central) · Caps Lock ou shift = pretas · espaço = sustain</div>
@@ -3662,10 +3664,15 @@ function applyHarmonicPreset(name){
 }
 
 // ============ PIANO KEYBOARD ============
-// Notas: 2 oitavas, MIDI 60-83 (C4 a B5)
-const KB_MIDI_START = 60;
-const KB_MIDI_END = 96; // 3 oitavas: C4-B6 (60-95, terminando antes de C7)
-const KB_OCTAVES = 3;
+// 3 oitavas a partir do C4 (60–95) na tela larga. Em tela estreita as teclas ficariam finas demais pro dedo:
+// mostra 2 oitavas (até 760 px) ou 1 (até 480 px), e a faixa visível acompanha a oitava escolhida em "8ª"
+let KB_MIDI_START = 60;
+let KB_OCTAVES = 3;
+function kbUpdateRange(){
+  const w = window.innerWidth || document.documentElement.clientWidth;
+  KB_OCTAVES = w <= 480 ? 1 : w <= 760 ? 2 : 3;
+  KB_MIDI_START = KB_OCTAVES < 3 ? 60 + 12 * kbOctaveShift : 60;
+}
 
 // Teclado do computador → piano (padrão dos pianos virtuais):
 // 46 teclas brancas em sequência, 1234567890-= qwertyuiop[]\ asdfghjkl;' zxcvbnm,./ , do 1 (A1) ao . (C8),
@@ -4020,6 +4027,7 @@ function highlightTonnetzChord(chord){
 }
 
 function buildKeyboard(){
+  kbUpdateRange();
   const keysEl = document.getElementById('kb-keys');
   keysEl.innerHTML = '';
   // 21 teclas brancas (3 oitavas: C D E F G A B × 3)
@@ -5693,12 +5701,7 @@ function pianoEcho(pcs, durationMs){
   if(!pcs || !pcs.length) return;
   // Se o piano estiver colapsado, abrir automaticamente para que o eco fique visível
   const bar = document.getElementById('keyboard-bar');
-  if(bar && bar.classList.contains('collapsed')){
-    bar.classList.remove('collapsed');
-    kbCollapsed = false;
-    const btn = document.getElementById('kb-toggle');
-    if(btn) btn.textContent = '▾ piano';
-  }
+  if(bar && bar.classList.contains('collapsed')) setKbCollapsed(false);
   // Para cada pc, marcar a tecla correspondente no piano (preferindo oitava 1, depois 2)
   pcs.forEach(function(pc){
     let target = null;
@@ -5720,12 +5723,7 @@ function pianoEchoMidiList(midiList, durationMs){
   if(!midiList || !midiList.length) return;
   midiList.forEach(function(m){ rpFlash(m, durationMs); });
   const bar = document.getElementById('keyboard-bar');
-  if(bar && bar.classList.contains('collapsed')){
-    bar.classList.remove('collapsed');
-    kbCollapsed = false;
-    const btn = document.getElementById('kb-toggle');
-    if(btn) btn.textContent = '▾ piano';
-  }
+  if(bar && bar.classList.contains('collapsed')) setKbCollapsed(false);
   midiList.forEach(function(targetMidi){
     let target = null;
     // tentar achar tecla com midi exato; se não achar, ajustar a oitava
@@ -5906,13 +5904,22 @@ document.getElementById('harmonic-play').addEventListener('click', playComposite
 document.getElementById('harmonic-arp').addEventListener('click', playHarmonicArpeggio);
 
 // ============ KEYBOARD CONTROLS ============
-document.getElementById('kb-toggle').addEventListener('click', function(){
-  const bar = document.getElementById('keyboard-bar');
-  kbCollapsed = !kbCollapsed;
-  if(kbCollapsed) bar.classList.add('collapsed');
-  else bar.classList.remove('collapsed');
-  document.getElementById('kb-toggle').textContent = kbCollapsed ? '▴ piano' : '▾ piano';
+['(max-width: 480px)', '(max-width: 760px)'].forEach(function(q){
+  const mq = window.matchMedia(q);
+  const onChange = function(){ buildKeyboard(); kbActiveNotes.forEach(function(_, m){ highlightKey(m, true); }); };
+  if(mq.addEventListener) mq.addEventListener('change', onChange); else if(mq.addListener) mq.addListener(onChange);
 });
+function setKbCollapsed(v){
+  kbCollapsed = v;
+  const bar = document.getElementById('keyboard-bar');
+  bar.classList.toggle('collapsed', v);
+  const btn = document.getElementById('kb-toggle');
+  btn.textContent = v ? '▴ piano' : '▾ piano';
+  btn.setAttribute('aria-expanded', v ? 'false' : 'true');
+}
+// celular: o piano começa recolhido pra não cobrir a tela; abre no botão ou quando um exemplo toca
+if(window.matchMedia('(max-width: 520px)').matches) setKbCollapsed(true);
+document.getElementById('kb-toggle').addEventListener('click', function(){ setKbCollapsed(!kbCollapsed); });
 document.getElementById('kb-clear').addEventListener('click', kbClearAll);
 document.querySelectorAll('#kb-mode-row button').forEach(function(b){
   b.addEventListener('click', function(){
