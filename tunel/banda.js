@@ -73,7 +73,10 @@ function renderBand(){
   list.querySelectorAll('button').forEach(b => b.onclick = () => { const p = PARTS[+b.dataset.i]; p[b.dataset.a] = !p[b.dataset.a]; applyParts(); });
   list.querySelectorAll('input.fd').forEach(r => { r.oninput = () => { const p = PARTS[+r.dataset.i]; p.vol = +r.value / 100; r.title = 'volume: ' + r.value + '%'; if(p.drums && typeof setDrumLevel === 'function') setDrumLevel(); };
     r.onchange = () => r.blur(); });
-  document.getElementById('bandAll').hidden = !(anySolo || PARTS.some(p => p.mute)); bandSrcLabel();
+  const all = document.getElementById('bandAll'), none = document.getElementById('bandMuteAll');
+  if(all) all.disabled = !(anySolo || PARTS.some(p => p.mute));
+  if(none) none.disabled = !anySolo && PARTS.every(p => p.mute);
+  bandSrcLabel();
 }
 // medidor de cada canal: acende quando o instrumento está soando agora (força da nota, caindo depois do ataque)
 const METER = {};
@@ -86,7 +89,10 @@ function bandMeters(NOW){
   PARTS.forEach((p, i) => { const el = document.getElementById('mt' + i); if(!el) return; const t = partOn(i) ? (lv[i] || 0) : 0, v = Math.max(t, (METER[i] || 0) * 0.86); METER[i] = v;
     el.style.height = Math.round(Math.min(1, v) * 100) + '%'; el.style.opacity = (0.35 + 0.65 * Math.min(1, v)).toFixed(2); });
 }
-function bindBand(){ const a = document.getElementById('bandAll'); if(a) a.onclick = () => { PARTS.forEach(p => { p.mute = false; p.solo = false; }); applyParts(); }; }
+function bindBand(){
+  const a = document.getElementById('bandAll'); if(a) a.onclick = () => { PARTS.forEach(p => { p.mute = false; p.solo = false; }); applyParts(); };
+  const z = document.getElementById('bandMuteAll'); if(z) z.onclick = () => { PARTS.forEach(p => { p.mute = true; p.solo = false; }); applyParts(); };
+}
 
 // ---------- som por família (timbre "sintético") ----------
 let DRIVE_BUS = null;

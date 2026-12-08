@@ -41,12 +41,13 @@ Cada seção tem botão `?` que abre modal explicativo com profundidade teórica
 
 ## piano interativo (sticky)
 
-Teclado de **3 oitavas** (C4–B6) fixado no rodapé:
+Piano fixado no rodapé: **5 oitavas (C2–C7, 61 teclas)** em tela de 1000 px ou mais, 3 oitavas (C3–B5) no tablet, 2 ou 1 no celular:
 
 - **Cliques** tocam notas com sustentação configurável
-- **QWERTY mapeado** em duas oitavas paralelas:
-  - `Z X C V B N M ,` = oitava 4 (brancas) · `S D G H J` = pretas
-  - `Q W E R T Y U I` = oitava 5 (brancas) · `2 3 5 6 7` = pretas
+- **Teclado do computador no mapa do [Virtual Piano](https://virtualpiano.net/)**, então as partituras em letras de lá tocam igual:
+  - brancas = `1234567890 qwertyuiop asdfghjkl zxcvbnm`, de C2 (`1`) a C7 (`m`); `t` = dó central (C4)
+  - pretas = Shift + tecla (ou Caps Lock), rotuladas como no Virtual Piano: `! @ $ % ^ * (` e maiúsculas
+  - pela posição física da tecla: vale em QWERTY e ABNT2; ↑↓ trocam a oitava; o túnel usa o mesmo mapa
 - **3 modos**: livre · sustain (mantém notas) · snap to mode (só permite notas do modo atual)
 - **Identificação de acordes em tempo real** — toque 3+ notas e o sistema identifica `Cmaj7`, `Dm9`, `Bø7`, etc.
 - **Display de intervalo** — ao tocar duas notas em sequência, mostra a distância (`5J · 5ª justa · 7 semitons ↑`); distingue 2ª de 9ª, 4ª de 11ª, 6ª de 13ª quando ambas as oitavas são conhecidas
