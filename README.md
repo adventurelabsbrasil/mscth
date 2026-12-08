@@ -2,7 +2,7 @@
 
 **Music theory lab — interactive, single-page, browser-native.**
 
-`mscth` é um laboratório audiovisual de teoria musical. Single-file HTML com Web Audio API, sem build, sem dependências em runtime — abre no navegador e funciona. Pensado como ferramenta de exploração para músicos, estudantes e curiosos: ouvir, ver e manipular conceitos que normalmente só vivem em livros.
+`mscth` é um laboratório audiovisual de teoria musical. Duas páginas HTML (`index.html` e o túnel do tempo, `tunel.html`) com Web Audio API, sem build e sem framework — abre no navegador e funciona. Pensado como ferramenta de exploração para músicos, estudantes e curiosos: ouvir, ver e manipular conceitos que normalmente só vivem em livros.
 
 **Live:** https://adventurelabsbrasil.github.io/mscth/
 
@@ -79,13 +79,27 @@ Progresso salvo automaticamente via `localStorage`. Barra superior mostra porcen
 
 ## stack
 
-- **HTML/CSS/JS** vanilla, single file (~3700 linhas)
-- **Web Audio API** — síntese real-time, sem samples
-- **Google Fonts** — JetBrains Mono (única dependência externa)
-- **SVG** — Tonnetz, círculo de quintas, labels flutuantes
+- **HTML/CSS/JS** vanilla: `index.html` (~6500 linhas) e `tunel.html` + `tunel/*.js` (leitor de MIDI, bateria, banda, modo áudio)
+- **Web Audio API** — síntese em tempo real; amostras quando há rede, síntese quando não há
+- **SVG / Canvas** — Tonnetz, círculo de quintas, túnel 3D
 - **localStorage** — persistência de progresso
 
-Sem build step. Sem framework. Sem package.json. Não precisa de servidor — abre `index.html` direto no navegador.
+O núcleo não tem dependência de pacote nem build. O que vem de fora, carregado em tempo de execução:
+
+- **Google Fonts** — JetBrains Mono
+- **VexFlow 4.2.5** (jsDelivr) — partitura; sem ela a notação não aparece e o resto funciona
+- **Salamander Grand Piano** (tonejs.github.io) — amostras de piano; sem rede, cai no piano sintetizado
+- **Virtuosity Drums** (CC0) — amostras de bateria, versionadas no repositório (`tunel/bateria/`)
+
+Sem build step. Sem framework. Sem package.json. Abre `index.html` direto no navegador; o modo áudio do túnel usa um Web Worker e, aberto por `file://`, cai na análise direta (mais lenta, trava a tela durante a análise).
+
+## testes
+
+```sh
+node --test
+```
+
+Roda `tests/*.test.js` (leitor de MIDI e análise de áudio) com o runner nativo do Node, sem instalar nada. O CI (`.github/workflows/testes.yml`) roda o mesmo em todo push e PR.
 
 Compatibilidade: macOS Safari/Chrome/Firefox + iOS Safari testados.
 
@@ -138,12 +152,10 @@ Convenção: cada bloco prefixado com `// ============ NOME ============`. `rend
 
 Versões entregues — ver [CHANGELOG.md](./CHANGELOG.md).
 
-**Atual: v0.18** — base teórica completa para harmonia ocidental tonal.
+**Atual: v0.28** — além da base teórica, notação musical (VexFlow), transformações neo-Riemann (P, L, R) no Tonnetz, MIDI, microfone e o túnel do tempo. Histórico completo no [CHANGELOG.md](./CHANGELOG.md).
 
 Próximos passos candidatos (em ordem aproximada de prioridade):
 
-- **notação musical básica** — clave de sol em SVG mostrando as notas do acorde/escala atual
-- **transformações neo-Riemannianas (P, L, R)** animadas no Tonnetz — Wagner, Liszt, Schubert tardio
 - **harmonia negativa** — espelhamento de Levy / Jacob Collier sobre o eixo C-G
 - **microtonalidade real** — maqamat árabes (bayati, rast, hijaz), ragas indianas (yaman, bhairav), gamelan (slendro, pelog), com 24-TET / shrutis / Pythagorean / 5-limit
 - **construtor de acordes interativo** — empilhar intervalos visualmente, ver qualidade emergente
