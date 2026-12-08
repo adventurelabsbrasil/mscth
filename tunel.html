@@ -94,6 +94,8 @@
   #slot-tr{right:16px;top:var(--top,108px);flex-direction:column;align-items:flex-end}
   #art{order:0} #roll{order:1} #drum{order:2} #fretBox{order:3} #tuner{order:9;display:none}
   #drumc{cursor:pointer;touch-action:none}
+  #cv{touch-action:none}
+  .zoomGrp{display:inline-flex}.zoomGrp button{min-width:30px}.zoomGrp #zReset{min-width:52px}
   /* quadro banda = mesa de som: um canal por instrumento — medidor que pisca quando ele toca, nome + instrumento, fader discreto, LEDs de mudo/solo */
   #band{order:4;width:268px;padding:8px}
   #bandList{display:flex;flex-direction:column;gap:2px}
@@ -109,8 +111,8 @@
   .ch:hover .fd,.ch .fd:focus{opacity:1}
   .led{width:20px;height:18px;padding:0;font-size:10px;font-weight:600;line-height:16px;border-radius:3px;color:var(--ink4);background:transparent;border:1px solid var(--edge)}
   .led:hover{color:var(--ink2)}
-  #band .cap{flex-wrap:nowrap}
-  #band .cap .rtabs{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  #band .cap{flex-wrap:wrap;row-gap:4px}
+  #band .cap .rtabs{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px;white-space:nowrap}
   #bandSrc{font-size:11px;color:var(--ink4)}
   #bandAll{padding:1px 7px;font-size:11px;line-height:16px}
   .led.m.on{color:#fff;background:rgba(229,72,77,.22);border-color:rgba(229,72,77,.75);box-shadow:0 0 6px rgba(229,72,77,.45)}
@@ -174,6 +176,7 @@
   <div class="grp g-look">
     <button id="front">vista: lado</button>
     <button id="cam" class="on">câmera segue</button>
+    <span class="zoomGrp" role="group" aria-label="zoom"><button id="zOut" title="afastar (roda do mouse ou pinça)" aria-label="afastar">−</button><button id="zReset" title="zoom: clique pra voltar ao normal">100%</button><button id="zIn" title="aproximar (roda do mouse ou pinça)" aria-label="aproximar">+</button></span>
     <button id="giroBtn" class="on" title="o túnel gira em volta do próprio eixo com o tempo · a velocidade fica em ⚙ › desenho › movimento">túnel gira</button>
     <button id="snd" class="on">som ligado</button>
     <select id="temaTop" title="tema de cores"><option value="luz">tema: luz</option><option value="rock">tema: rock</option></select>
@@ -181,7 +184,7 @@
     <button id="gear">⚙ camadas</button>
     <button id="expBtn">⤓ exportar</button>
   </div>
-  <div id="hint">arraste pra girar a câmera · ângulo = nota · raio = oitava · fio = duração · espessura e brilho = o som morrendo</div>
+  <div id="hint">arraste pra girar a câmera · roda/pinça = zoom · ângulo = nota · raio = oitava · fio = duração · espessura e brilho = o som morrendo</div>
   <div id="motionHold" hidden><label>giro <input id="giro" type="range" min="0" max="1" step="0.05" value="0.5"><output id="giroV"></output></label><label>memória <input id="mem" type="range" min="4" max="48" step="1" value="16"><output id="memV"></output></label></div></div>
 <div id="panel"></div>
 <div id="cmp">
@@ -507,7 +510,7 @@ function buildPanel(){
 }
 
 // ================= estado e controles =================
-const st={view:'lado',now:0,playing:false,omega:0.5,mem:16,bpm:84,follow:true,yaw:-0.42,pitch:0.32,sound:true};
+const st={view:'lado',now:0,playing:false,zoom:1,omega:0.5,mem:16,bpm:84,follow:true,yaw:-0.42,pitch:0.32,sound:true};
 const $=id=>document.getElementById(id);
 const hashT=parseFloat((location.hash.match(/t=([\d.]+)/)||[])[1]); if(!isNaN(hashT)) st.now=hashT;
 const bind=(id,key,fmt)=>{ const el=$(id), out=$(id+'V'); const f=()=>{ st[key]=+el.value; out.textContent=fmt(st[key]); }; el.oninput=f; f(); };
@@ -1431,7 +1434,7 @@ function drawConst(NOW,dt){
   if(key!==CST.key && (!live0 || performance.now()-CST.built>700)){ CST.key=key; if(!live0){ CST.prev=null; CST.smooth=new Map(); } constBuild(); }
   const PCA=L.constPos==='pca';
   if(!drag){ st.yaw+=dt*2*Math.PI/70; }   // órbita lenta
-  const FB=freeBand(), SC=(FB?FB.sc:Math.min(W/1500,H/900))*1.25, FC=1500, CX=W*0.5, CY=FB?FB.cy:H*0.54;
+  const FB=freeBand(), SC=(FB?FB.sc:Math.min(W/1500,H/900))*1.25*st.zoom, FC=1500, CX=W*0.5, CY=FB?FB.cy:H*0.54;
   const cy=Math.cos(st.yaw), sy=Math.sin(st.yaw), cp=Math.cos(st.pitch), sp=Math.sin(st.pitch);
   const P=(x,y,z)=>{ const x1=x*cy-z*sy, z1=x*sy+z*cy; const y2=y*cp-z1*sp, z2=y*sp+z1*cp; const den=FC-z2; if(den<60) return [NaN,NaN,z2,0]; const k=FC/den; return [CX+x1*k*SC, CY-y2*k*SC, z2, k]; };
   // posição exibida desliza até a posição nova (ao vivo a PCA se refaz e os pontos andam em vez de pular)
@@ -1515,9 +1518,22 @@ function drawConst(NOW,dt){
 // ================= câmera =================
 let drag=null;
 const cv=$('cv'), ctx=cv.getContext('2d');
-cv.onpointerdown=e=>{ drag=[e.clientX,e.clientY,st.yaw,st.pitch]; cv.setPointerCapture(e.pointerId); cv.style.cursor='grabbing'; };
-cv.onpointermove=e=>{ if(!drag) return; st.yaw=drag[2]+(e.clientX-drag[0])*0.006; st.pitch=Math.max(-1.2,Math.min(1.2,drag[3]+(e.clientY-drag[1])*0.006)); };
-cv.onpointerup=()=>{ drag=null; cv.style.cursor='grab'; };
+// zoom (túnel e constelação): roda do mouse, pinça com dois dedos, botões − 100% + na barra; duplo clique volta ao normal
+function setZoom(z){ st.zoom=Math.max(0.4,Math.min(6,z)); $('zReset').textContent=Math.round(st.zoom*100)+'%'; }
+cv.addEventListener('wheel',e=>{ e.preventDefault(); setZoom(st.zoom*Math.exp(-e.deltaY*0.0015)); },{passive:false});
+cv.ondblclick=()=>setZoom(1);
+$('zIn').onclick=()=>{ setZoom(st.zoom*1.25); $('zIn').blur(); };
+$('zOut').onclick=()=>{ setZoom(st.zoom/1.25); $('zOut').blur(); };
+$('zReset').onclick=()=>{ setZoom(1); $('zReset').blur(); };
+const PTRS=new Map(); let pinch=null;
+const pDist=()=>{ const [a,b]=[...PTRS.values()]; return Math.hypot(a[0]-b[0],a[1]-b[1]); };
+cv.onpointerdown=e=>{ PTRS.set(e.pointerId,[e.clientX,e.clientY]); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+  if(PTRS.size===2){ drag=null; pinch=[pDist(),st.zoom]; return; }
+  drag=[e.clientX,e.clientY,st.yaw,st.pitch]; cv.style.cursor='grabbing'; };
+cv.onpointermove=e=>{ if(PTRS.has(e.pointerId)) PTRS.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pinch && PTRS.size===2){ setZoom(pinch[1]*pDist()/Math.max(1,pinch[0])); return; }
+  if(!drag) return; st.yaw=drag[2]+(e.clientX-drag[0])*0.006; st.pitch=Math.max(-1.2,Math.min(1.2,drag[3]+(e.clientY-drag[1])*0.006)); };
+cv.onpointerup=cv.onpointercancel=e=>{ PTRS.delete(e.pointerId); if(PTRS.size<2) pinch=null; drag=null; cv.style.cursor='grab'; };
 let W,H,DPR;
 function resize(){ DPR=Math.min(1.5,window.devicePixelRatio||1); W=innerWidth; H=innerHeight; cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
 addEventListener('resize',()=>{ resize(); placeBoxes(); renderBand(); }); resize();
@@ -1551,7 +1567,7 @@ function frame(ts){
   const ORB=st.view==='orbita';
   if(ORB && !drag){   // órbita: a câmera dá a volta completa em 40 s e sobe e desce devagar (por cima e por baixo do túnel)
     frame.orbT=(frame.orbT||0)+dt; st.yaw+=dt*2*Math.PI/40; st.pitch=0.25+0.75*Math.sin(frame.orbT*2*Math.PI/55); }
-  const FB=freeBand(), SC=(FB?FB.sc:Math.min(W/1500,H/900))*(ORB?0.78:1), SX=46, RMAX=190, RMIN=42;
+  const FB=freeBand(), SC=(FB?FB.sc:Math.min(W/1500,H/900))*(ORB?0.78:1)*st.zoom, SX=46, RMAX=190, RMIN=42;
   const PIV=ORB?st.mem*SX/2:0;   // órbita gira em volta do meio do túnel, não da cabeça
   const CX=(st.follow&&st.view==='lado')?W*(FB?0.6:0.68):W*0.5, CY=FB?FB.cy:H*0.52;
   const FC=st.view==='viagem'?330:1800;   // distância da câmera: na viagem ela fica dentro do túnel, logo atrás da cabeça
