@@ -1,5 +1,7 @@
 # handoff · mscth · v0.18.0
 
+> **Documento histórico** (transferência da v0.18). O estado atual está no [README.md](./README.md) e no [CHANGELOG.md](./CHANGELOG.md); itens marcados aqui como futuros podem já existir.
+
 Documento de transferência para versionamento no repositório `adventurelabsbrasil/mscth`.
 
 ---
