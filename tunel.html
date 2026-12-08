@@ -224,7 +224,7 @@
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 
 <script src="tunel/midi-parse.js"></script>
-<script src="tunel/bateria.js"></script>
+<script src="tunel/bateria.js?v=20261208"></script>
 <script src="tunel/banda.js"></script>
 <!-- ?v= muda quando audio-analysis.js e audio.js mudam juntos: o cache do navegador não mistura versão nova com antiga -->
 <script src="tunel/audio-analysis.js?v=20261208"></script>
@@ -899,14 +899,14 @@ function liveUpdate(NOW){
   if(keyAuto && BASE_RAW.length>6 && NOW-liveKeyTick>4){ liveKeyTick=NOW; KEY=detectKey(); }
 }
 // teclado do computador: uma oitava e meia, a partir do Dó central
-// teclado do computador = o mesmo do app: 46 teclas brancas pela posição física (QWERTY e ABNT2),
-// do 1 (A1) ao . (C8), com o T no Dó central; Caps Lock ligado ou Shift segurado = a preta à direita
-const KB_CODES=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal',
-  'KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP','BracketLeft','BracketRight','Backslash',
-  'KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL','Semicolon','Quote',
-  'KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma','Period','Slash'];
+// teclado do computador = o mesmo do app e do Virtual Piano: 36 teclas brancas pela posição física (QWERTY e ABNT2),
+// do 1 (C2) ao m (C7), com o t no Dó central; Shift segurado (ou Caps Lock ligado) = a preta à direita
+const KB_CODES=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0',
+  'KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP',
+  'KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL',
+  'KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM'];
 const KB_STEPS=[0,2,4,5,7,9,11];
-const kbWhite=i=>{ const j=i+5; return 24+Math.floor(j/7)*12+KB_STEPS[j%7]; };   // índice 0 = A1 (5ª branca a partir de C1)
+const kbWhite=i=>36+Math.floor(i/7)*12+KB_STEPS[i%7];   // índice 0 = C2
 const KEYNOTE={}; let kbSpacePedal=false;
 // troca piano ⇄ bateria: solta o que o piano estava segurando, pra nenhuma nota ficar presa
 function toggleKbMode(){ if(KBMODE==='piano'){ Object.keys(KEYNOTE).forEach(c=>{ liveOff(KEYNOTE[c]); delete KEYNOTE[c]; }); if(SUSTAIN) setSustain(false); }

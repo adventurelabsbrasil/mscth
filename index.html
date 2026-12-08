@@ -1241,7 +1241,7 @@
     <button class="kb-toggle" id="kb-toggle" aria-label="abrir/fechar teclado" aria-expanded="true" aria-controls="kb-body">▾ piano</button>
     <div class="kb-detected">
       <div class="kb-name empty" id="kb-name">toque para identificar acorde</div>
-      <div class="kb-meta" id="kb-meta">teclado: 1 → . = brancas (T = dó central) · Caps Lock ou shift = pretas · espaço = sustain</div>
+      <div class="kb-meta" id="kb-meta">teclado: 1 → m = brancas (t = dó central) · shift = pretas · espaço = sustain · mesmo mapa do Virtual Piano</div>
       <div class="kb-interval" id="kb-interval"></div>
     </div>
     <button class="kb-clear" id="kb-clear" aria-label="limpar">clear</button>
@@ -1755,8 +1755,8 @@ const MODAL_DOCS = {
 <p><b>livre</b> — notas tocam e desligam ao soltar. modo padrão, ideal para dedilhado e melodias.<br>
 <b>sustain</b> — notas permanecem ativas até serem clicadas novamente ou até apertar <em>clear</em>. permite construir acordes complexos uma nota por vez.<br>
 <b>snap ao modo</b> — só permite tocar notas dentro do modo atual. útil para improvisar dentro de um modo específico sem se preocupar com acertar as notas certas.</p>
-<p><b>teclado do computador</b> — mesmo padrão dos pianos virtuais: as 46 teclas de <code>1</code> até <code>/</code>, lidas em sequência (<code>1 2 3 … 0 - =</code>, <code>Q … P [ ] \</code>, <code>A … L ; '</code>, <code>Z … M , . /</code>), são as teclas <b>brancas</b> do grave pro agudo — de A1 (tecla <code>1</code>) até C8 (tecla <code>.</code>, a última do piano; a <code>/</code> passa do piano e fica muda). a tecla <code>T</code> continua sendo o dó central (C4). abaixo do A1, use <b>↓</b> (oitava).</p>
-<p><b>Caps Lock ligado</b> (liga/desliga) ou <b>shift + tecla</b> = a tecla <b>preta</b> logo à direita. ex.: <code>T</code> = C4, <code>shift+T</code> = C♯4 (ou D♭4, conforme a tonalidade). em E e B não há preta, então shift (ou Caps Lock) não toca nada.</p>
+<p><b>teclado do computador</b> — o mesmo mapa do <em>Virtual Piano</em> (virtualpiano.net), então as partituras em letras de lá tocam igual aqui. as 36 teclas <code>1 2 3 … 0</code>, <code>q … p</code>, <code>a … l</code>, <code>z … m</code>, lidas em sequência, são as teclas <b>brancas</b> do grave pro agudo: de C2 (tecla <code>1</code>) até C7 (tecla <code>m</code>). a tecla <code>t</code> é o dó central (C4). abaixo do C2 ou acima do C7, use <b>↓ ↑</b> (oitava).</p>
+<p><b>shift + tecla</b> (ou <b>Caps Lock ligado</b>) = a tecla <b>preta</b> logo à direita. no piano ela aparece com o rótulo do Virtual Piano: o símbolo do shift nos números (<code>! @ $ % ^ * (</code>) e a letra maiúscula nas letras. ex.: <code>t</code> = C4, <code>T</code> = C♯4 (ou D♭4, conforme a tonalidade); <code>1</code> = C2, <code>!</code> = C♯2. em E e B não há preta, então shift não toca nada.</p>
 <p><b>espaço</b> = pedal de sustain enquanto pressionado.<br>
 <b>esc</b> = clear (libera todas as notas).<br>
 <b>← / →</b> = transpor meio tom (o mesmo que os botões <em>transpor − / +</em> do console).<br>
@@ -3710,34 +3710,39 @@ function applyHarmonicPreset(name){
 }
 
 // ============ PIANO KEYBOARD ============
-// 3 oitavas a partir do C4 (60–95) na tela larga. Em tela estreita as teclas ficariam finas demais pro dedo:
-// mostra 2 oitavas (até 760 px) ou 1 (até 480 px), e a faixa visível acompanha a oitava escolhida em "8ª"
-let KB_MIDI_START = 60;
-let KB_OCTAVES = 3;
+// tela larga (≥ 1000 px): 5 oitavas + o dó de cima, C2–C7, as mesmas 61 teclas do teclado do computador.
+// entre 761 e 999 px: 3 oitavas (C3–B5). em tela estreita as teclas ficariam finas demais pro dedo:
+// 2 oitavas (até 760 px) ou 1 (até 480 px), e a faixa visível acompanha a oitava escolhida em "8ª"
+let KB_MIDI_START = 36;
+let KB_OCTAVES = 5;
+let KB_TOP_C = true;
 function kbUpdateRange(){
   const w = window.innerWidth || document.documentElement.clientWidth;
-  KB_OCTAVES = w <= 480 ? 1 : w <= 760 ? 2 : 3;
-  KB_MIDI_START = KB_OCTAVES < 3 ? 60 + 12 * kbOctaveShift : 60;
+  KB_OCTAVES = w <= 480 ? 1 : w <= 760 ? 2 : w < 1000 ? 3 : 5;
+  KB_TOP_C = KB_OCTAVES === 5;
+  KB_MIDI_START = KB_OCTAVES < 3 ? 60 + 12 * kbOctaveShift : KB_OCTAVES === 3 ? 48 : 36;
 }
 
-// Teclado do computador → piano (padrão dos pianos virtuais):
-// 46 teclas brancas em sequência, 1234567890-= qwertyuiop[]\ asdfghjkl;' zxcvbnm,./ , do 1 (A1) ao . (C8),
-// usando a posição física (e.code), então funciona em QWERTY e ABNT2. A tecla T cai no C4 (dó central).
-// Pretas: Caps Lock ligado (liga/desliga) ou Shift segurado = a preta à direita. Mesmo mapa do túnel do tempo.
-const KB_WHITE_CODES = ['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal',
-  'KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP','BracketLeft','BracketRight','Backslash',
-  'KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL','Semicolon','Quote',
-  'KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma','Period','Slash'];
+// Teclado do computador → piano, no mesmo mapa do Virtual Piano (virtualpiano.net), pra partitura em letras tocar igual:
+// 36 teclas brancas em sequência, 1234567890 qwertyuiop asdfghjkl zxcvbnm, do 1 (C2) ao m (C7),
+// usando a posição física (e.code), então funciona em QWERTY e ABNT2. A tecla t cai no C4 (dó central).
+// Pretas: Shift segurado (ou Caps Lock ligado) = a preta à direita, com o rótulo do Virtual Piano (! @ $ % ^ * ( e maiúsculas).
+// Mesmo mapa do túnel do tempo (tests/teclado.test.js confere os dois).
+const KB_WHITE_CODES = ['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0',
+  'KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP',
+  'KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL',
+  'KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM'];
 const KB_WHITE_STEPS = [0,2,4,5,7,9,11];
-const KB_CODE_LABEL = { Minus:'-', Equal:'=', BracketLeft:'[', BracketRight:']', Backslash:'\\', Semicolon:';', Quote:"'", Comma:',', Period:'.', Slash:'/' };
-function kbWhiteMidi(i){ const j = i + 5; return 24 + Math.floor(j/7)*12 + KB_WHITE_STEPS[j % 7]; } // índice 0 = A1
+const KB_SHIFT_LABEL = { Digit1:'!', Digit2:'@', Digit3:'#', Digit4:'$', Digit5:'%', Digit6:'^', Digit7:'&', Digit8:'*', Digit9:'(', Digit0:')' };
+function kbWhiteMidi(i){ return 36 + Math.floor(i/7)*12 + KB_WHITE_STEPS[i % 7]; } // índice 0 = C2
 // midi (sem transposição) → rótulo da tecla do computador
 function kbQwertyHint(midi){
   for(let i = 0; i < KB_WHITE_CODES.length; i++){
     const w = kbWhiteMidi(i);
-    const label = KB_CODE_LABEL[KB_WHITE_CODES[i]] || KB_WHITE_CODES[i].replace(/^(Digit|Key)/, '');
-    if(w === midi) return label;
-    if(w + 1 === midi && [4,11].indexOf(w % 12) < 0) return '⇧' + label;
+    const code = KB_WHITE_CODES[i];
+    const label = code.replace(/^(Digit|Key)/, '');
+    if(w === midi) return label.toLowerCase();
+    if(w + 1 === midi && [4,11].indexOf(w % 12) < 0) return KB_SHIFT_LABEL[code] || label.toUpperCase();
   }
   return null;
 }
@@ -4007,7 +4012,7 @@ function updateChordDetection(){
   if(kbHeldNotes.size === 0){
     nameEl.textContent = 'toque para identificar acorde';
     nameEl.classList.add('empty');
-    metaEl.textContent = 'teclado: 1 → . = brancas (T = dó central) · Caps Lock ou shift = pretas · espaço = sustain';
+    metaEl.textContent = 'teclado: 1 → m = brancas (t = dó central) · shift = pretas · espaço = sustain · mesmo mapa do Virtual Piano';
     // limpar destaques no Tonnetz e círculo
     document.querySelectorAll('.t-tri.kb-detected').forEach(function(t){ t.classList.remove('kb-detected'); });
     document.querySelectorAll('.node-circle.kb-detected circle').forEach(function(c){
@@ -4076,9 +4081,9 @@ function buildKeyboard(){
   kbUpdateRange();
   const keysEl = document.getElementById('kb-keys');
   keysEl.innerHTML = '';
-  // 21 teclas brancas (3 oitavas: C D E F G A B × 3)
+  // 7 brancas por oitava (C D E F G A B) e, na tela larga, o dó de cima
   const whitePattern = [0,2,4,5,7,9,11];
-  const totalWhites = 7 * KB_OCTAVES;
+  const totalWhites = 7 * KB_OCTAVES + (KB_TOP_C ? 1 : 0);
 
   // rótulos das teclas do computador — acompanham transposição e oitava
   const kbShift = kbTranspose + kbOctaveShift*12;
@@ -4097,7 +4102,7 @@ function buildKeyboard(){
     const noteName = NOTES[pc];
     const octaveLabel = Math.floor(midi / 12) - 1; // C4 = MIDI 60 → oct 4
     const hintKey = kbQwertyHint(midi - kbShift);
-    key.innerHTML = '<div class="kb-label">'+noteName+(pcInOct===0 ? '<span class="kb-oct">'+octaveLabel+'</span>' : '')+'</div>' + (hintKey ? '<div class="kb-shortcut">'+hintKey.toUpperCase()+'</div>' : '');
+    key.innerHTML = '<div class="kb-label">'+noteName+(pcInOct===0 ? '<span class="kb-oct">'+octaveLabel+'</span>' : '')+'</div>' + (hintKey ? '<div class="kb-shortcut">'+hintKey+'</div>' : '');
     attachKeyHandlers(key, midi);
     keysEl.appendChild(key);
   }
@@ -4114,7 +4119,7 @@ function buildKeyboard(){
       { idx: 5, midiOffset: 10 }, // A# entre A(5) e B(6)
     ].forEach(function(p){
       const whiteIdx = oct*7 + p.idx;
-      const left = (whiteIdx + 1) * whiteWidth - (whiteWidth * 0.33);
+      const left = (whiteIdx + 1) * whiteWidth - (whiteWidth * 0.31);
       blackPositions.push({ midi: KB_MIDI_START + oct*12 + p.midiOffset, left: left });
     });
   }
@@ -4123,12 +4128,13 @@ function buildKeyboard(){
     key.className = 'kb-key-black';
     key.dataset.midi = b.midi;
     key.style.left = b.left + '%';
+    key.style.width = (whiteWidth * 0.62) + '%'; // largura proporcional: vale pra 1 a 5 oitavas
     const pc = b.midi % 12;
     if(pc === tonic) key.classList.add('tonic-key');
     if(modeContainsChrom(pc) >= 0) key.classList.add('in-mode');
     const noteName = pcName(pc); // tecla preta: ♯ ou ♭ conforme a tonalidade
     const hintKey = kbQwertyHint(b.midi - kbShift);
-    key.innerHTML = '<div class="kb-label">'+noteName+'</div>' + (hintKey ? '<div class="kb-shortcut">'+hintKey.toUpperCase()+'</div>' : '');
+    key.innerHTML = '<div class="kb-label">'+noteName+'</div>' + (hintKey ? '<div class="kb-shortcut">'+hintKey+'</div>' : '');
     attachKeyHandlers(key, b.midi);
     keysEl.appendChild(key);
   });
@@ -6070,7 +6076,7 @@ document.getElementById('harmonic-play').addEventListener('click', playComposite
 document.getElementById('harmonic-arp').addEventListener('click', playHarmonicArpeggio);
 
 // ============ KEYBOARD CONTROLS ============
-['(max-width: 480px)', '(max-width: 760px)'].forEach(function(q){
+['(max-width: 480px)', '(max-width: 760px)', '(max-width: 999px)'].forEach(function(q){
   const mq = window.matchMedia(q);
   const onChange = function(){ buildKeyboard(); kbActiveNotes.forEach(function(_, m){ highlightKey(m, true); }); };
   if(mq.addEventListener) mq.addEventListener('change', onChange); else if(mq.addListener) mq.addListener(onChange);
