@@ -5,23 +5,37 @@ let DRUM_MAXT = 0;         // maior intervalo útil pra procurar batidas antigas
 const DRUM_LIVE = {};      // peça → {t: performance.now() em s, v} das batidas ao vivo (clique ou MIDI)
 
 // General MIDI, canal 10 → peça do kit
-const GM_KIT = {35:'kick',36:'kick',37:'snare',38:'snare',39:'snare',40:'snare',41:'floor',43:'floor',45:'tom2',47:'tom2',48:'tom1',50:'tom1',
-  42:'hh',44:'hh',46:'hh',49:'crash',52:'crash',55:'crash',57:'crash',51:'ride',53:'ride',59:'ride'};
+// 31 baquetas (contagem) · 37 baqueta no aro da caixa (cross-stick) · 40 aro e pele juntos (rimshot) · 54 meia-lua · 56 cowbell
+// 90 chimbal meio aberto: fora do General MIDI (mesma tecla do Virtuosity), só pelo teclado do computador
+const GM_KIT = {31:'sticks',35:'kick',36:'kick',37:'snare',38:'snare',39:'clap',40:'snare',41:'floor2',43:'floor',45:'tom2',47:'tom2',48:'tom1',50:'tom1',
+  42:'hh',44:'hh',46:'hh',90:'hh',49:'crash',57:'crash2',52:'china',55:'splash',51:'ride',53:'ride',59:'ride',54:'tamb',56:'cow'};
 // posição normalizada no quadro (x pela largura, y e raio pela altura); o baterista fica embaixo
+const KX = X => X / 1.667;
 const KIT = [
-  {id:'crash', lab:'crash',    x:.17, y:.24, r:.19, cym:true, gm:49},
-  {id:'ride',  lab:'condução', x:.84, y:.26, r:.19, cym:true, gm:51},
-  {id:'hh',    lab:'chimbal',  x:.09, y:.64, r:.14, cym:true, gm:42},
-  {id:'kick',  lab:'bumbo',    rect:[.36,.14,.28,.42],         gm:36},
-  {id:'tom1',  lab:'tom 1',    x:.40, y:.32, r:.12,            gm:48},
-  {id:'tom2',  lab:'tom 2',    x:.60, y:.32, r:.13,            gm:45},
-  {id:'snare', lab:'caixa',    x:.29, y:.74, r:.14,            gm:38},
-  {id:'floor', lab:'surdo',    x:.75, y:.72, r:.17,            gm:41},
+  {id:'china',  lab:'china',    x:KX(.10), y:.13, r:.10, cym:true, gm:52},
+  {id:'crash',  lab:'ataque',   x:KX(.36), y:.20, r:.15, cym:true, gm:49},
+  {id:'splash', lab:'splash',   x:KX(.62), y:.08, r:.08, cym:true, gm:55},
+  {id:'cow',    lab:'cowbell',  x:KX(.83), y:.10, r:.07,           gm:56, small:true},
+  {id:'crash2', lab:'ataque 2', x:KX(1.16),y:.14, r:.13, cym:true, gm:57},
+  {id:'ride',   lab:'condução', x:KX(1.45),y:.30, r:.18, cym:true, gm:51},
+  {id:'tamb',   lab:'meia-lua', x:KX(.13), y:.40, r:.08, cym:true, gm:54, small:true},
+  {id:'hh',     lab:'chimbal',  x:KX(.17), y:.66, r:.14, cym:true, gm:42},
+  {id:'kick',   lab:'bumbo',    rect:[KX(.62),.18,KX(.43),.42],    gm:36},
+  {id:'tom1',   lab:'tom 1',    x:KX(.71), y:.32, r:.12,           gm:48},
+  {id:'tom2',   lab:'tom 2',    x:KX(.97), y:.33, r:.13,           gm:45},
+  {id:'snare',  lab:'caixa',    x:KX(.50), y:.74, r:.14,           gm:38},
+  {id:'floor',  lab:'surdo',    x:KX(1.08),y:.77, r:.15,           gm:43},
+  {id:'floor2', lab:'surdo 2',  x:KX(1.40),y:.76, r:.16,           gm:41},
+  {id:'sticks', lab:'baquetas', x:KX(.80), y:.92, r:.065,          gm:31, small:true, labUp:true},
 ];
 // anel no eixo do tempo do túnel: [raio, espessura, cor] — tudo dentro do cone das notas (raio mínimo 42)
-const RING_STYLE = {kick:[30,2.6,[232,69,30]], snare:[20,1.7,[240,236,225]], tom1:[24,1.3,[236,130,70]], tom2:[25,1.3,[236,130,70]], floor:[27,1.4,[236,130,70]],
-  hh:[9,1,[240,192,64]], ride:[12,1,[240,192,64]], crash:[38,1.3,[240,192,64]]};
-const KIT_DECAY = {crash:.45, ride:.3, hh:.12, kick:.14, snare:.14, tom1:.16, tom2:.16, floor:.18};   // quanto o brilho dura (s)
+const RING_STYLE = {kick:[30,2.6,[232,69,30]], snare:[20,1.7,[240,236,225]], tom1:[23,1.3,[236,130,70]], tom2:[25,1.3,[236,130,70]], floor:[27,1.4,[236,130,70]],
+  floor2:[29,1.5,[236,130,70]], hh:[9,1,[240,192,64]], ride:[12,1,[240,192,64]], crash:[38,1.3,[240,192,64]], crash2:[44,1.3,[250,214,120]],
+  splash:[30,1.2,[240,192,64]], china:[50,1.3,[226,170,70]], tamb:[13,1,[236,222,170]], cow:[7,1.6,[205,205,215]], sticks:[5,1.2,[214,190,150]], clap:[17,1,[240,236,225]]};
+// por nota, quando a articulação muda o desenho dentro da mesma peça
+const NOTE_RING = {37:[13,0.9,[240,236,225]], 40:[21,2.6,[255,255,255]]};   // cross-stick: anel pequeno e fino · rimshot: caixa mais grossa e branca
+const KIT_DECAY = {crash:.45, crash2:.45, splash:.3, china:.5, ride:.3, hh:.12, kick:.14, snare:.14, tom1:.16, tom2:.16, floor:.18, floor2:.2,
+  tamb:.18, cow:.15, sticks:.08, clap:.1};   // quanto o brilho dura (s)
 
 function setDrums(list){
   DRUMS = (list || []).map(d => [d.m, d.s, d.v]).sort((a, b) => a[1] - b[1]);
@@ -40,7 +54,10 @@ function drumsIn(a, b){   // batidas com início em [a, b), respeitando o loop
 
 // ---------- som ----------
 let DRUM_BUS = null, NOISE_BUF = null;
-function drumBus(){ if(!DRUM_BUS){ DRUM_BUS = ac.createGain(); DRUM_BUS.gain.value = 2.2; DRUM_BUS.connect(master); } return DRUM_BUS; }
+// canal da bateria: ganho → limitador → saída. Bumbo + caixa + 2 pratos na mesma hora somam alto; o limitador segura o pico sem esmagar o resto
+function drumBus(){ if(!DRUM_BUS){ DRUM_BUS = ac.createGain(); DRUM_BUS.gain.value = 2.2;
+  const lim = ac.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 3; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12;
+  DRUM_BUS.connect(lim); lim.connect(master); } return DRUM_BUS; }
 function noiseBuf(){
   if(NOISE_BUF) return NOISE_BUF;
   const n = ac.sampleRate * 2, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
@@ -62,11 +79,16 @@ function dNoise(t, type, freq, q, dec, peak){
 // microfone "mid", 2 a 3 camadas de força por peça, 2 gravações alternadas nas peças mais batidas; tom 2 = tom 1 reafinado.
 const SAMPLE_DIR = 'tunel/bateria/';
 const SAMPLE_SET = {kick:[['kick_1a','kick_1b'],['kick_2a','kick_2b'],['kick_3a','kick_3b']], snare:[['snare_1a','snare_1b'],['snare_2a','snare_2b'],['snare_3a','snare_3b']],
-  stick:[['stick_1a']], hhc:[['hhc_1a','hhc_1b'],['hhc_2a','hhc_2b'],['hhc_3a','hhc_3b']], hho:[['hho_1a'],['hho_2a']], hhp:[['hhp_1a']],
-  tom1:[['tom1_1a'],['tom1_2a']], floor:[['floor_1a'],['floor_2a']], crash:[['crash_1a'],['crash_2a']], ride:[['ride_1a'],['ride_2a']]};
-const GM_SAMPLE = {35:['kick',1],36:['kick',1],37:['stick',1],38:['snare',1],40:['snare',1],42:['hhc',1],44:['hhp',1],46:['hho',1],
-  48:['tom1',1],50:['tom1',1.06],45:['tom1',.84],47:['tom1',.9],41:['floor',.92],43:['floor',1],49:['crash',1],57:['crash',.94],52:['crash',.8],55:['crash',1.25],51:['ride',1],59:['ride',.96],53:['ride',1]};
-const SMP = {raw:{}, buf:{}, state:'idle', rr:{}};   // state: idle → loading → ok | fail
+  stick:[['stick_0a'],['stick_1a']], hhc:[['hhc_1a','hhc_1b'],['hhc_2a','hhc_2b'],['hhc_3a','hhc_3b']], hho:[['hho_1a'],['hho_2a']], hhp:[['hhp_1a']],
+  tom1:[['tom1_1a'],['tom1_2a']], floor:[['floor_1a'],['floor_2a']], crash:[['crash_1a'],['crash_2a']], ride:[['ride_1a'],['ride_2a']],
+  rim:[['rim_1a'],['rim_2a'],['rim_3a']], hhh:[['hhh_1a','hhh_1b'],['hhh_2a']], bell:[['bell_1a'],['bell_2a']], crash2:[['crash2_1a'],['crash2_2a']],
+  china:[['china_1a'],['china_2a']], tamb:[['tamb_1a','tamb_1b','tamb_1c']], cow:[['cow_1a'],['cow_2a']]};
+// [amostra, velocidade de leitura]: os 6 tons do GM saem de 2 tons gravados, afinados; o splash é o ataque mais agudo;
+// o china é o "sizzle" (prato com rebites) um pouco mais grave — não é um china de verdade
+const GM_SAMPLE = {35:['kick',1],36:['kick',1],37:['stick',1],38:['snare',1],40:['rim',1],42:['hhc',1],44:['hhp',1],46:['hho',1],90:['hhh',1],
+  50:['tom1',1.08],48:['tom1',1],47:['tom1',.9],45:['tom1',.84],43:['floor',1],41:['floor',.86],
+  49:['crash',1],57:['crash2',1],52:['china',.86],55:['crash',1.3],51:['ride',1],59:['ride',.96],53:['bell',1],54:['tamb',1],56:['cow',1]};
+const SMP = {raw:{}, buf:{}, state:'idle', rr:{}, last:{}};   // state: idle → loading → ok | fail
 let HH_OPEN = null;   // chimbal aberto que ainda soa: o fechado ou o pedal cortam
 function ensureDrumSamples(){
   if(SMP.state === 'idle'){
@@ -95,11 +117,16 @@ function drumSample(m, when, vel){
   g.gain.value = 0.62 * (0.75 + 0.25 * (li === layers.length - 1 ? v : pos));
   src.connect(g); g.connect(drumBus()); src.start(when);
   if(piece === 'hhc' || piece === 'hhp'){ if(HH_OPEN){ HH_OPEN.gain.cancelScheduledValues(when); HH_OPEN.gain.setTargetAtTime(0, when, 0.03); HH_OPEN = null; } }
-  if(piece === 'hho') HH_OPEN = g;
+  if(piece === 'hho' || piece === 'hhh') HH_OPEN = g;
   return true;
 }
 function drumVoice(m, when, vel){
   if(!ac || !st.sound) return;
+  const prev = SMP.last[m]; if(prev != null && Math.abs(prev - when) < 0.006) return; SMP.last[m] = when;   // a mesma peça não bate duas vezes no mesmo instante
+  if(m === 31){ const v = 0.4 + 0.6 * (vel == null ? 0.8 : vel);   // baquetas uma na outra: estalo de madeira seco
+    dTone(when, 2600, 2300, 0.035, 0.35 * v); dTone(when, 1150, 1050, 0.05, 0.22 * v, 'triangle'); dNoise(when, 'bandpass', 3800, 2.5, 0.03, 0.5 * v); return; }
+  if(m === 39){ const v = 0.4 + 0.6 * (vel == null ? 0.8 : vel);   // palma: três estalos colados + cauda
+    [0, 0.011, 0.023].forEach((o, i) => dNoise(when + o, 'bandpass', 1300, 1.2, i < 2 ? 0.012 : 0.14, 0.55 * v)); return; }
   ensureDrumSamples(); if(drumSample(m, when, vel)) return;
   const v = 0.35 + 0.65 * (vel == null ? 0.8 : vel), t = when, p = GM_KIT[m];
   if(p === 'kick'){ dTone(t, 160, 45, 0.42, 1.0 * v); dNoise(t, 'lowpass', 900, 0.7, 0.02, 0.25 * v); }
@@ -140,6 +167,7 @@ function drawDrums(NOW){
   Object.keys(DRUM_LIVE).forEach(p => { const e = DRUM_LIVE[p], g = e.v * Math.exp(-(nowS - e.t) / KIT_DECAY[p]); if(g > (glow[p] || 0)) glow[p] = g; });
   DRUMG = {w, h};
   X.textAlign = 'center'; X.textBaseline = 'middle';
+  const SMALL_LABELS = [];
   KIT.forEach(k => {
     const g = Math.min(1, (glow[k.id] || 0) * 1.3), hot = k.cym ? [240, 192, 64] : [232, 69, 30];
     const fillA = `rgb(${Math.round(22 + (hot[0] - 22) * g)},${Math.round(22 + (hot[1] - 22) * g)},${Math.round(26 + (hot[2] - 26) * g)})`;
@@ -147,8 +175,8 @@ function drawDrums(NOW){
       const [rx, ry, rw, rh] = k.rect, x = rx * w, y = ry * h, ww = rw * w, hh = rh * h;
       X.fillStyle = fillA; rrect(X, x, y, ww, hh, 5);
       X.strokeStyle = '#3a3a42'; X.lineWidth = 1; X.strokeRect(x + .5, y + .5, ww - 1, hh - 1);
-      X.fillStyle = g > .5 ? '#0b0b0d' : '#8a8a82'; X.font = '11px ui-monospace,Menlo,monospace'; X.fillText(k.lab, x + ww / 2, y + 9);
-      if(LIVE && KBMODE === 'drum'){ X.fillStyle = g > .5 ? '#0b0b0d' : '#e8451e'; X.font = '9px ui-monospace,Menlo,monospace'; X.fillText(DRUM_KEYCAP[k.id], x + ww / 2, y + hh - 8); }
+      X.fillStyle = g > .5 ? '#0b0b0d' : '#8a8a82'; X.font = '11px ui-monospace,Menlo,monospace'; X.fillText(k.lab, x + ww / 2, y + hh - 9);
+      if(LIVE && KBMODE === 'drum'){ X.fillStyle = g > .5 ? '#0b0b0d' : '#e8451e'; X.font = '9px ui-monospace,Menlo,monospace'; X.fillText(DRUM_KEYCAP[k.id], x + ww / 2, y + hh - 21); }
       return;
     }
     const x = k.x * w, y = k.y * h, r = k.r * h;
@@ -156,13 +184,19 @@ function drawDrums(NOW){
       G.addColorStop(0, `rgba(${hot[0]},${hot[1]},${hot[2]},${.45 * g})`); G.addColorStop(1, `rgba(${hot[0]},${hot[1]},${hot[2]},0)`);
       X.fillStyle = G; X.beginPath(); X.arc(x, y, r * 1.9, 0, 7); X.fill(); }
     X.fillStyle = fillA; X.beginPath(); X.arc(x, y, r, 0, 7); X.fill();
-    if(k.cym){ X.strokeStyle = g > .4 ? 'rgba(11,11,13,.35)' : '#3a3424'; X.lineWidth = 1;
+    if(k.cym && !k.small){ X.strokeStyle = g > .4 ? 'rgba(11,11,13,.35)' : '#3a3424'; X.lineWidth = 1;
       [.35, .62, .88].forEach(f => { X.beginPath(); X.arc(x, y, r * f, 0, 7); X.stroke(); }); }
+    else if(k.small){ X.strokeStyle = k.cym ? '#5a5030' : '#4a4a52'; X.lineWidth = 1.2; X.beginPath(); X.arc(x, y, r - .6, 0, 7); X.stroke(); }
     else { X.strokeStyle = '#4a4a52'; X.lineWidth = 2.5; X.beginPath(); X.arc(x, y, r - 1.2, 0, 7); X.stroke();
       X.fillStyle = '#4a4a52'; for(let i = 0; i < 6; i++){ const a = i / 6 * 2 * Math.PI + .3; X.beginPath(); X.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, 1.8, 0, 7); X.fill(); } }
-    X.fillStyle = g > .5 ? '#0b0b0d' : '#b9b9b2'; X.font = '11px ui-monospace,Menlo,monospace'; X.fillText(k.lab, x, y);
-    if(LIVE && KBMODE === 'drum'){ X.fillStyle = g > .5 ? '#0b0b0d' : '#e8451e'; X.font = '9px ui-monospace,Menlo,monospace'; X.fillText(DRUM_KEYCAP[k.id], x, y + 12); }
+    const fs = Math.max(7.5, Math.min(11, r * (k.small ? 0.62 : 0.5)));
+    X.fillStyle = g > .5 ? '#0b0b0d' : '#b9b9b2'; X.font = fs + 'px ui-monospace,Menlo,monospace';
+    if(k.small) SMALL_LABELS.push([k, x, y, r, fs, g]); else X.fillText(k.lab, x, y);
+    if(LIVE && KBMODE === 'drum' && DRUM_KEYCAP[k.id]){ X.fillStyle = g > .5 ? '#0b0b0d' : '#e8451e'; X.font = '9px ui-monospace,Menlo,monospace'; X.fillText(DRUM_KEYCAP[k.id], x, k.small ? y + 1 : y + 12); }
   });
+  SMALL_LABELS.forEach(([k, x, y, r, fs]) => {   // peça pequena: o nome fica fora dela (embaixo, ou em cima se não couber), por cima das outras
+    X.font = fs + 'px ui-monospace,Menlo,monospace'; X.fillStyle = '#b9b9b2';
+    X.fillText(k.lab, x, k.labUp ? y - r - fs * 0.7 : y + r + fs * 0.75); });
 }
 function drumPick(px, py){
   if(!DRUMG) return null; const {w, h} = DRUMG;
@@ -192,10 +226,11 @@ function grooveRock(){
 // ---------- teclado do computador: modo piano ou modo bateria (Tab alterna, só ao vivo) ----------
 // no modo bateria as teclas imitam o kit, com as duas mãos na fileira do meio; o piano não muda no modo dele.
 let KBMODE = 'piano';
-const DRUM_KEYS = {Space:36, KeyF:38, KeyJ:38, KeyD:42, KeyE:46, KeyS:44, KeyG:48, KeyH:45, KeyK:41, KeyR:49, KeyU:51};
-const DRUM_KEYCAP = {kick:'espaço', snare:'F J', hh:'D · E · S', tom1:'G', tom2:'H', floor:'K', crash:'R', ride:'U'};
+const DRUM_KEYS = {Space:36, KeyF:38, KeyJ:38, KeyV:37, KeyB:40, KeyD:42, KeyE:46, KeyA:90, KeyS:44, KeyG:48, KeyH:45, KeyK:43, KeyL:41,
+  KeyQ:52, KeyR:49, KeyT:55, KeyY:57, KeyU:51, KeyI:53, KeyW:54, KeyC:56, KeyZ:31, KeyX:39};
+const DRUM_KEYCAP = {kick:'espaço', snare:'F J · V B', hh:'D E A S', tom1:'G', tom2:'H', floor:'K', floor2:'L', china:'Q', crash:'R', splash:'T', crash2:'Y', ride:'U · I', tamb:'W', cow:'C', sticks:'Z'};
 const PIANO_HINT = 'toque: 1 … / são as brancas (T = dó central) · Caps Lock ou Shift = pretas · ↑↓ oitava · espaço = pedal · Tab = bateria';
-const DRUM_HINT = 'bateria: espaço = bumbo · F J = caixa · D = chimbal · E = aberto · S = pedal · G H = tons · K = surdo · R = crash · U = condução · Tab = piano';
+const DRUM_HINT = 'bateria: espaço = bumbo · F J = caixa · V = no aro · B = rimshot · D E A S = chimbal fechado/aberto/meio/pé · G H K L = tons · R Y = ataques · T = splash · Q = china · U I = condução/cúpula · W = meia-lua · C = cowbell · Z = baquetas · X = palma · Tab = piano';
 function setKbMode(mode){
   KBMODE = mode;
   const b = document.getElementById('kbMode'); if(b){ b.textContent = mode === 'drum' ? '🥁 teclado: bateria' : '🎹 teclado: piano'; b.classList.toggle('on', mode === 'drum'); }
@@ -208,8 +243,8 @@ function setKbMode(mode){
 // R raio · k fios · amp aspereza · sp gotas · ri riscos · dist alcance do espirro · life duração do espirro (tempos) · ping brilho no centro
 const CYM_FX = {
   49:{R:40, k:11, amp:.17, sp:90, ri:34, dist:1.0, life:1.8},           // ataque: largo e longo
-  57:{R:40, k:11, amp:.17, sp:90, ri:34, dist:1.0, life:1.8},
-  52:{R:42, k:12,amp:.26, sp:110,ri:44, dist:1.2, life:1.5},           // china: o mais áspero
+  57:{R:46, k:11, amp:.15, sp:80, ri:30, dist:.9,  life:1.9},           // ataque 2: um pouco maior e mais liso (outro prato, outro anel)
+  52:{R:50, k:12,amp:.28, sp:110,ri:44, dist:1.2, life:1.5},           // china: o maior e o mais áspero
   55:{R:30, k:9, amp:.17, sp:55, ri:20, dist:.8,  life:1.0},           // splash: menor e rápido
   51:{R:16, k:4, amp:.07, sp:12, ri:3,  dist:.5,  life:.8, ping:1},    // condução: contido, com "ping" no centro
   59:{R:16, k:4, amp:.07, sp:12, ri:3,  dist:.5,  life:.8, ping:1},
@@ -217,6 +252,8 @@ const CYM_FX = {
   42:{R:10, k:3, amp:.10, sp:6,  ri:2,  dist:.5,  life:.35},           // chimbal fechado: seco
   44:{R:9,  k:2, amp:.05, sp:0,  ri:0,  dist:0,   life:0},             // chimbal no pedal: quase liso
   46:{R:11, k:7, amp:.24, sp:34, ri:12,  dist:.9,  life:1.0},           // chimbal aberto: chiado espalhado
+  90:{R:10, k:5, amp:.16, sp:16, ri:5,  dist:.7,  life:.6},            // chimbal meio aberto
+  54:{R:13, k:5, amp:.30, sp:20, ri:0,  dist:.6,  life:.7},            // meia-lua: as platinelas chacoalham
 };
 const cymH = n => { n = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return n - Math.floor(n); };   // ruído fixo por batida
 // ruído suave em volta do círculo (fecha a volta): u em [0,1), freq pontos de controle
@@ -269,4 +306,47 @@ function drawCymbal(ctx, P, near, x, m, S, v, age, f, hot, c, SC){
       ctx.beginPath(); ctx.arc(q[0], q[1], (2 + 3 * hot) * px, 0, 6.283); ctx.fill(); }
   }
   return true;
+}
+
+// ── batidas juntas: onda de impacto ─────────────────────────────────────────────
+// hits = [[nota, início, força]] visíveis; quando 3+ peças diferentes batem no mesmo instante, ou bumbo + prato (o "acento" clássico),
+// sai uma onda larga que se abre e some em ~meio tempo. Quanto mais peças, maior e mais forte.
+const IMPACT_CYM = {crash:1, crash2:1, china:1, splash:1, ride:1};
+function drawImpacts(ctx, P, near, hits, NOW, SX, headX, SC){
+  const groups = new Map();
+  hits.forEach(([m, S, v]) => { const p = GM_KIT[m]; if(!p || NOW - S > 0.8) return; const key = Math.round(S * 48);
+    let g = groups.get(key); if(!g){ g = {S, ps:new Set(), v:0}; groups.set(key, g); } g.ps.add(p); g.v = Math.max(g.v, v); });
+  groups.forEach(g => {
+    const n = g.ps.size, acc = g.ps.has('kick') && [...g.ps].some(p => IMPACT_CYM[p]); if(n < 3 && !acc) return;
+    const age = NOW - g.S, life = 0.8, k = age / life; if(k < 0 || k > 1) return;
+    const x = (g.S - NOW) * SX + headX, R = (46 + 10 * Math.min(4, n)) * (1 + 1.4 * (1 - Math.exp(-age * 6))), a = (1 - k) * (1 - k) * (0.35 + 0.15 * Math.min(4, n)) * (0.6 + 0.4 * g.v);
+    [[1, 2.2], [0.82, 1]].forEach(([f, lw]) => {
+      ctx.strokeStyle = rgba([255, 240, 220], a * (f < 1 ? 0.5 : 1)); ctx.lineWidth = lw * (1 + 2 * (1 - k)) * SC / 0.7;
+      ctx.beginPath(); let ok = false;
+      for(let i = 0; i <= 48; i++){ const t = i / 48 * 2 * Math.PI, q = P(x, -R * f * Math.sin(t), R * f * Math.cos(t));
+        if(!isFinite(q[0]) || near(q)){ ok = false; continue; } if(ok) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); ok = true; }
+      ctx.stroke(); });
+  });
+}
+
+// groove do kit completo (8 compassos de 4/4, escrito aqui): contagem nas baquetas → verso com cross-stick e meia-lua →
+// refrão na condução com cúpula e cowbell → china → virada nos 6 tons → final com os dois ataques juntos (onda de impacto)
+function grooveKit(){
+  const d = [], hit = (m, s, v) => d.push({m, s, v});
+  [0, 1, 2, 3].forEach(b => hit(31, b, b === 3 ? .95 : .8));                                   // 1: contagem
+  for(let bar = 1; bar <= 2; bar++){ const o = bar * 4;                                        // 2–3: verso
+    for(let i = 0; i < 8; i++){ const s = o + i / 2; if(bar === 2 && i === 7) hit(90, s, .75); else hit(42, s, i % 2 ? .5 : .75); }
+    hit(36, o, .9); hit(36, o + 2.5, .75); hit(37, o + 1, .85); hit(37, o + 3, .85); hit(54, o + 1, .7); hit(54, o + 3, .7); }
+  for(let bar = 3; bar <= 4; bar++){ const o = bar * 4;                                        // 4–5: refrão
+    hit(bar === 3 ? 49 : 55, o, .95); hit(36, o, .95);
+    for(let i = 0; i < 8; i++){ const s = o + i / 2; if(bar === 3 && i === 0) continue; hit(i % 2 ? 51 : 53, s, i % 2 ? .6 : .8); }
+    [0, 1, 2, 3].forEach(b => hit(56, o + b, .6));
+    hit(38, o + 1, .9); hit(bar === 4 ? 40 : 38, o + 3, .95); hit(36, o + 2, .9); hit(36, o + 2.5, .75); }
+  { const o = 20; hit(52, o, .95); hit(36, o, .95); hit(52, o + 2, .9); hit(36, o + 2, .9);  // 6: china e chimbal abrindo
+    [0.5, 1.5, 2.5, 3.5].forEach(b => hit(46, o + b, .7)); [1, 3].forEach(b => hit(44, o + b, .6)); hit(40, o + 1, .95); hit(40, o + 3, .95); hit(36, o + 2.5, .75); }
+  { const o = 24; [0, .5, 1, 1.5].forEach((b, i) => hit(38, o + b, .55 + .1 * i));               // 7: virada descendo os 6 tons
+    [[50, 2], [48, 2.25], [47, 2.5], [45, 2.75], [43, 3], [43, 3.25], [41, 3.5], [41, 3.75]].forEach(([m, b]) => hit(m, o + b, .85)); hit(36, o + 2, .8); hit(36, o + 3, .8); }
+  { const o = 28; [49, 57, 36, 38].forEach(m => hit(m, o, 1));                                   // 8: dois ataques + bumbo + caixa juntos
+    hit(52, o + 2, .9); hit(36, o + 2, .9); [1, 2, 3].forEach(b => hit(44, o + b, .55)); }
+  return d;
 }

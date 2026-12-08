@@ -104,7 +104,7 @@
   <button id="front">vista: lado</button>
   <button id="snd" class="on">som ligado</button>
   <button id="up">📂 subir MIDI</button><input id="file" type="file" accept=".mid,.midi,audio/midi" hidden>
-  <select id="song" title="música"><option value="live">🎹 tocar ao vivo</option><option value="bach">Prelúdio em Dó · Bach</option><option value="furelise">Für Elise · Beethoven</option><option value="jingle">Jingle Bells · Pierpont</option><option value="joyful">Joyful, Joyful, We Adore Thee · Beethoven</option><option value="demo">exemplo curto: C7M – Am – F – G7</option><option value="groove">🥁 groove de rock com bateria</option><option value="file" hidden>seu MIDI</option><option value="take" hidden>sua gravação</option></select>
+  <select id="song" title="música"><option value="live">🎹 tocar ao vivo</option><option value="bach">Prelúdio em Dó · Bach</option><option value="furelise">Für Elise · Beethoven</option><option value="jingle">Jingle Bells · Pierpont</option><option value="joyful">Joyful, Joyful, We Adore Thee · Beethoven</option><option value="demo">exemplo curto: C7M – Am – F – G7</option><option value="groove">🥁 groove de rock com bateria</option><option value="kit">🥁 kit completo (contagem, aro, meia-lua, 2 ataques)</option><option value="file" hidden>seu MIDI</option><option value="take" hidden>sua gravação</option></select>
   <button id="kbMode" hidden title="o teclado do computador toca piano ou bateria (Tab alterna)">🎹 teclado: piano</button>
   <button id="midiIn" hidden title="usar um teclado MIDI ligado no computador">🎹 conectar teclado MIDI</button>
   <button id="micIn" hidden title="ouvir um piano, violão ou voz pelo microfone e desenhar no túnel (aproximado)">🎤 microfone</button>
@@ -510,11 +510,14 @@ function loadExample(id){
 }
 const loadFurElise=()=>loadExample('furelise');
 // groove: os acordes do exemplo curto com uma bateria de rock por baixo
+// kit completo: 8 compassos; os acordes do exemplo tocam duas vezes (32 tempos) pra a bateria caber no loop
+function loadKit(){ loadDemo(); BASE_RAW=DEMO.map(n=>n.slice()).concat(DEMO.map(n=>{ const c=n.slice(); c[1]+=16; return c; })); LOOP=32; afterLoad();
+  setDrums(grooveKit()); $('bpm').value=100; $('bpm').oninput(); SONG='groove-kit'; $('fname').textContent='kit completo · '+DRUMS.length+' batidas · contagem, aro, meia-lua, 2 ataques'; }
 function loadGroove(){ loadDemo(); setDrums(grooveRock()); $('bpm').value=104; $('bpm').oninput(); SONG='groove-rock'; $('fname').textContent='groove de rock · '+DRUMS.length+' batidas · bateria acende em cima'; }
 $('song').onchange=()=>{ const v=$('song').value; $('song').blur();   // tira o foco: as letras viram notas, não trocam a opção
-  if(v==='live') startLive(); else if(v==='take') loadTake(); else if(EXAMPLES[v]) loadExample(v); else if(v==='demo') loadDemo(); else if(v==='groove') loadGroove(); };
-{ const want=/furelise|embed/.test(location.hash)?'furelise':/jingle/.test(location.hash)?'jingle':/joyful/.test(location.hash)?'joyful':/groove/.test(location.hash)?'groove':/demo/.test(location.hash)?'demo':/aovivo/.test(location.hash)?'live':'bach';   // padrão: Bach
-  $('song').value=want; if(want==='live') setTimeout(startLive,0); else if(want==='demo') loadDemo(); else if(want==='groove') loadGroove(); else loadExample(want).then(()=>{ if(!isNaN(hashT)) st.now=hashT; }); }
+  if(v==='live') startLive(); else if(v==='take') loadTake(); else if(EXAMPLES[v]) loadExample(v); else if(v==='demo') loadDemo(); else if(v==='groove') loadGroove(); else if(v==='kit') loadKit(); };
+{ const want=/furelise|embed/.test(location.hash)?'furelise':/jingle/.test(location.hash)?'jingle':/joyful/.test(location.hash)?'joyful':/kit/.test(location.hash)?'kit':/groove/.test(location.hash)?'groove':/demo/.test(location.hash)?'demo':/aovivo/.test(location.hash)?'live':'bach';   // padrão: Bach
+  $('song').value=want; if(want==='live') setTimeout(startLive,0); else if(want==='demo') loadDemo(); else if(want==='groove') loadGroove(); else if(want==='kit') loadKit(); else loadExample(want).then(()=>{ if(!isNaN(hashT)) st.now=hashT; }); }
 
 
 // ================= quadros 2D =================
@@ -1441,13 +1444,15 @@ function frame(ts){
     ctx.strokeStyle='rgba(255,255,255,0.16)'; ctx.lineWidth=1; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
   // bateria no eixo do tempo: cada batida vira um anel em volta do eixo (raio pela peça, dentro do cone das notas) e vai ficando pra trás
   if(L.ritmo && DRUMS.length){
-    drumsIn(from, NOW+1e-6).forEach(([m,S,v])=>{ const p=GM_KIT[m]; if(!p) return; const [R0,lw,c]=RING_STYLE[p];
+    const hits=drumsIn(from, NOW+1e-6);
+    hits.forEach(([m,S,v])=>{ const p=GM_KIT[m]; if(!p) return; const [R0,lw,c]=NOTE_RING[m]||RING_STYLE[p];
       const f=fadeAt(S), hot=Math.exp(-(NOW-S)*60/st.bpm/0.15), R=R0*(1+0.35*hot), x=(S-NOW)*SX+headX;
       if(drawCymbal(ctx,P,near,x,m,S,v,NOW-S,f,hot,c,SC)) return;   // prato: explosão metálica; tambor segue liso
       ctx.strokeStyle=rgba(c,Math.min(1,(0.15+0.6*f)*(0.55+0.45*v)+0.45*hot)); ctx.lineWidth=lw*(1+1.2*hot)*SC/0.7;
       ctx.beginPath(); let ok=false;
       for(let i=0;i<=28;i++){ const a=i/28*2*Math.PI, q=P(x,-R*Math.sin(a),R*Math.cos(a)); if(!isFinite(q[0])||near(q)){ ok=false; continue; } if(ok) ctx.lineTo(q[0],q[1]); else ctx.moveTo(q[0],q[1]); ok=true; }
       ctx.stroke(); });
+    drawImpacts(ctx,P,near,hits,NOW,SX,headX,SC);   // várias peças juntas: onda de impacto
   }
 
   // trocas de acorde dentro da janela
