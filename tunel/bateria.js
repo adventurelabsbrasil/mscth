@@ -261,9 +261,9 @@ function cymNoise(seed, u, freq){ const x = ((u % 1) + 1) % 1 * freq, i = Math.f
   return cymH(seed + i) * (1 - w) + cymH(seed + (i + 1) % freq) * w - 0.5; }
 const CYM_SPARK = [255, 244, 214];
 // desenha o prato da batida (m, S, v) no ponto x do eixo; age em tempos desde a batida. false = não é prato (fica o anel liso)
-function drawCymbal(ctx, P, near, x, m, S, v, age, f, hot, c, SC){
+function drawCymbal(ctx, P, near, x, m, S, v, age, f, hot, c, SC, scale){
   const fx = CYM_FX[m]; if(!fx) return false;
-  const seed = m * 7.13 + S * 31.7, R = fx.R * (1 + 0.2 * hot), px = SC / 0.7;
+  const seed = m * 7.13 + S * 31.7, R = fx.R * (scale || 1) * (1 + 0.2 * hot), px = SC / 0.7;
   const shake = Math.exp(-age / Math.max(0.3, fx.life)), drift = age * 0.35, N = 96;   // vibração amortecendo; a textura escorre devagar
   const base = (0.16 + 0.55 * f) * (0.55 + 0.45 * v) + 0.6 * hot;
   const col = [0, 1, 2].map(i => c[i] + (CYM_SPARK[i] - c[i]) * Math.min(1, hot * 1.3));   // na batida o metal fica branco-quente
@@ -349,4 +349,43 @@ function grooveKit(){
   { const o = 28; [49, 57, 36, 38].forEach(m => hit(m, o, 1));                                   // 8: dois ataques + bumbo + caixa juntos
     hit(52, o + 2, .9); hit(36, o + 2, .9); [1, 2, 3].forEach(b => hit(44, o + b, .55)); }
   return d;
+}
+
+// ── percussão em volta da órbita ─────────────────────────────────────────────────
+// ângulo = onde a peça fica no kit visto de cima (o mesmo desenho do quadro: fundo do kit em cima, baterista embaixo);
+// distância = frequência do corpo do som, como nas notas (grave por fora). Gira com a órbita, como as notas.
+// o bumbo, no centro do kit, continua anel no eixo: é o pulso que segura tudo.
+const DRUM_FREQ = {sticks:88, clap:76, snare:57, tom1:53, tom2:49, floor:44, floor2:40, hh:101, ride:95, crash:92, crash2:90, splash:98, china:88, tamb:97, cow:73};   // altura equivalente (nota MIDI)
+const NOTE_FREQ = {37:70, 40:60, 53:99, 44:96, 90:100};   // articulação muda o corpo: no aro é mais agudo, cúpula brilha mais
+let KIT_ANG = null;
+function kitAngle(p){
+  if(!KIT_ANG){ KIT_ANG = {}; KIT.forEach(k => { if(k.rect) return; KIT_ANG[k.id] = Math.atan2(k.x * 1.667 - 0.833, -(k.y - 0.5)); }); KIT_ANG.clap = KIT_ANG.snare; }
+  return KIT_ANG[p];
+}
+function drumFreq(m, p){ return NOTE_FREQ[m] != null ? NOTE_FREQ[m] : DRUM_FREQ[p] != null ? DRUM_FREQ[p] : 70; }
+function drumBand(m, p){ return Math.max(0, Math.min(1, (104 - drumFreq(m, p)) / 66)); }   // 0 = agudo (dentro) · 1 = grave (fora)
+
+// constelação: cada peça é uma estrela fixa num cilindro em volta da hélice das notas (ângulo = lugar no kit, altura = frequência);
+// acende e explode na batida e fica acesa fraquinho enquanto a música usa. O bumbo é o chão: um disco embaixo da hélice.
+function drawConstDrums(ctx, P, NOW, SC){
+  if(!DRUMS.length) return;
+  const used = new Set(DRUMS.map(d => GM_KIT[d[0]]).filter(Boolean)), last = {};
+  drumsIn(NOW - st.mem, NOW + 1e-6).forEach(([m, S, v]) => { const p = GM_KIT[m]; if(p && (!last[p] || S >= last[p].S)) last[p] = {m, S, v}; });
+  const px = SC / 0.75;
+  used.forEach(p => {
+    const e = last[p], age = e ? NOW - e.S : 99, hot = Math.exp(-age * 60 / st.bpm / 0.15), m = e ? e.m : (KIT.find(k => k.id === p) || {}).gm;
+    const [R0, lw, c] = NOTE_RING[m] || RING_STYLE[p];
+    if(p === 'kick'){   // bumbo: disco no chão da constelação, pulsa
+      ctx.strokeStyle = rgba(c, 0.12 + 0.75 * hot); ctx.lineWidth = (1 + 2.5 * hot) * px; ctx.beginPath(); let ok = false;
+      const R = 120 + 60 * hot;
+      for(let i = 0; i <= 64; i++){ const a = i / 64 * 2 * Math.PI, q = P(R * Math.cos(a), (24 - 64.5) * 3.8 - 40, R * Math.sin(a)); if(!isFinite(q[0])){ ok = false; continue; } ok ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); ok = true; }
+      ctx.stroke(); return; }
+    const a = -Math.PI / 2 + kitAngle(p), q = P(200 * Math.cos(a), (drumFreq(m, p) - 64.5) * 3.8, 200 * Math.sin(a)); if(!isFinite(q[0])) return;
+    const k = q[3] || 1, f = Math.max(0, 1 - age / st.mem);
+    ctx.fillStyle = rgba(c, 0.25 + 0.3 * f + 0.45 * hot); ctx.beginPath(); ctx.arc(q[0], q[1], (1.6 + 2.5 * hot) * px * k, 0, 7); ctx.fill();
+    if(!e || age > 2) return;
+    const B = (x, y, z) => [q[0] + z * k * 0.9 * px, q[1] - y * k * 0.9 * px, 0, 1];   // de frente pra câmera
+    if(!drawCymbal(ctx, B, () => false, 0, m, e.S, e.v, age, f, hot, c, 0.7, 0.6) && hot > 0.02){
+      ctx.strokeStyle = rgba(c, 0.9 * hot); ctx.lineWidth = lw * (1 + hot) * px; ctx.beginPath(); ctx.arc(q[0], q[1], R0 * 0.6 * (1 + 0.5 * (1 - hot)) * k * 0.9 * px, 0, 7); ctx.stroke(); }
+  });
 }

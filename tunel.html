@@ -345,9 +345,9 @@ const LAYERS=[
   ['fios',[['baixo','baixo'],['acorde','notas do acorde'],['melodia','melodia'],['contorno','contorno da melodia'],['pedal','pedal (sustenta até o fim do compasso)']]],
   ['acordes',[['poligono','forma do acorde agora'],['prisma','forma do acorde em 3D (prisma enquanto soa)'],['fatias','anel na troca de acorde'],['nomes','cifra no eixo'],['comp','composição (C E G)'],['grau','grau no tom (I7M)']]],
   ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
-  ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no eixo do tempo (anéis)']]],
+  ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação']]],
 ];
-const DEF={afinador:true,bateria:true,ritmo:true,posTeclado:'bc',posGuitarra:'off',posBateria:'bc',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
+const DEF={afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'teoria'};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 const saveL=()=>{ try{ localStorage.setItem('tunel-camadas',JSON.stringify(L)); }catch(e){} };
@@ -378,6 +378,8 @@ function buildPanel(){
   h+=`<h2>constelação ✶ <button class="qbtn" id="constQ" title="de onde vem a posição de cada ponto">?</button></h2>
       <select id="constSel"><option value="teoria">posição: teoria · hélice de altura</option><option value="pca">posição: dados · PCA do cromagrama</option></select>
       <div class="help" id="constHelp" hidden></div>`;
+  h+=`<h2>bateria no túnel</h2><select id="ritmoSel"><option value="kit">lugar no kit, em volta da órbita (gira junto)</option><option value="eixo">anéis no eixo do tempo</option></select>
+      <div class="cshort">no kit: ângulo = onde a peça fica na bateria · distância = frequência (grave por fora) · o bumbo segue no eixo, é o pulso</div>`;
   h+=`<h2>cor do acorde</h2><select id="corAcorde">
       <option value="fundamental">fundamental (menor puxa pra 3ª)</option><option value="mistura">mistura das notas</option><option value="branco">branco</option></select>`;
   h+=`<h2>tom</h2><select id="keySel"><option value="auto">automático</option>`;
@@ -394,6 +396,7 @@ function buildPanel(){
   cs.onchange=()=>{ L.cone=cs.value; saveL(); coneText(); if(window.artReady) artClear(); };
   es.onchange=()=>{ L.escala=es.value; saveL(); coneText(); if(window.artReady) artClear(); };
   cq.onclick=()=>{ const hp=document.getElementById('coneHelp'); hp.hidden=!hp.hidden; cq.classList.toggle('on',!hp.hidden); };
+  { const rs=document.getElementById('ritmoSel'); rs.value=L.ritmoPos||'kit'; rs.onchange=()=>{ L.ritmoPos=rs.value; saveL(); }; }
   const cst=document.getElementById('constSel'), cqq=document.getElementById('constQ'); cst.value=L.constPos;
   const constText=()=>{ document.getElementById('constHelp').innerHTML=CONST_HELP[L.constPos]; }; constText();
   cst.onchange=()=>{ L.constPos=cst.value; saveL(); constText(); if(st.view!=='constelacao') setView('constelacao'); };
@@ -1376,6 +1379,7 @@ function drawConst(NOW,dt){
       while(labs.some(([X,Y])=>Math.abs(X-lx)<90 && Math.abs(Y-ly)<lh)) ly+=lh;
       labs.push([lx,ly]); ctx.fillStyle='rgba(240,240,232,0.85)'; ctx.fillText(lab,lx,ly); }
   });
+  if(L.ritmo && !PCA) drawConstDrums(ctx,P,NOW,SC);   // percussão: estrelas em volta da hélice
   ctx.globalCompositeOperation='source-over';
   const cap=PCA?CST.caption:'teoria · hélice de altura: ângulo = nota, altura = oitava';
   if($('hint').dataset.c!==cap){ $('hint').dataset.c=cap; $('hint').textContent='constelação ✶ · '+cap+' · arraste pra girar · ponto = nota · linha = caminho da melodia'; }
@@ -1445,12 +1449,16 @@ function frame(ts){
   // bateria no eixo do tempo: cada batida vira um anel em volta do eixo (raio pela peça, dentro do cone das notas) e vai ficando pra trás
   if(L.ritmo && DRUMS.length){
     const hits=drumsIn(from, NOW+1e-6);
+    const KITPOS=L.ritmoPos!=='eixo';
     hits.forEach(([m,S,v])=>{ const p=GM_KIT[m]; if(!p) return; const [R0,lw,c]=NOTE_RING[m]||RING_STYLE[p];
-      const f=fadeAt(S), hot=Math.exp(-(NOW-S)*60/st.bpm/0.15), R=R0*(1+0.35*hot), x=(S-NOW)*SX+headX;
-      if(drawCymbal(ctx,P,near,x,m,S,v,NOW-S,f,hot,c,SC)) return;   // prato: explosão metálica; tambor segue liso
+      const f=fadeAt(S), hot=Math.exp(-(NOW-S)*60/st.bpm/0.15), x=(S-NOW)*SX+headX;
+      let P2=P, sc=1;   // no kit: a peça mora no seu lugar em volta da órbita (ângulo = lugar no kit, distância = frequência) e gira com as notas
+      if(KITPOS && p!=='kick'){ const a=-Math.PI/2+kitAngle(p)+om*S, RD=RMAX+16+54*drumBand(m,p), y0=-RD*Math.sin(a), z0=RD*Math.cos(a); P2=(xx,y,z)=>P(xx,y+y0,z+z0); sc=0.6; }
+      const R=R0*sc*(1+0.35*hot);
+      if(drawCymbal(ctx,P2,near,x,m,S,v,NOW-S,f,hot,c,SC,sc)) return;   // prato: explosão metálica; tambor segue liso
       ctx.strokeStyle=rgba(c,Math.min(1,(0.15+0.6*f)*(0.55+0.45*v)+0.45*hot)); ctx.lineWidth=lw*(1+1.2*hot)*SC/0.7;
       ctx.beginPath(); let ok=false;
-      for(let i=0;i<=28;i++){ const a=i/28*2*Math.PI, q=P(x,-R*Math.sin(a),R*Math.cos(a)); if(!isFinite(q[0])||near(q)){ ok=false; continue; } if(ok) ctx.lineTo(q[0],q[1]); else ctx.moveTo(q[0],q[1]); ok=true; }
+      for(let i=0;i<=28;i++){ const a=i/28*2*Math.PI, q=P2(x,-R*Math.sin(a),R*Math.cos(a)); if(!isFinite(q[0])||near(q)){ ok=false; continue; } if(ok) ctx.lineTo(q[0],q[1]); else ctx.moveTo(q[0],q[1]); ok=true; }
       ctx.stroke(); });
     drawImpacts(ctx,P,near,hits,NOW,SX,headX,SC);   // várias peças juntas: onda de impacto
   }
