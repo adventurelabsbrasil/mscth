@@ -59,7 +59,7 @@ function analyzeAudio(buf){
   const pca = new Float32Array(F * 3), sd = vars.map(l => Math.sqrt(Math.max(1e-9, l / Math.max(1, used))));
   const sm3 = [0, 0, 0];
   for(let f = 0; f < F; f++){ for(let c = 0; c < 3; c++){ let s = 0; for(let b = 0; b < B; b++) s += (mic[f * B + b] - mean[b]) * comps[c][b];
-      const z = rms[f] < 0.004 ? sm3[c] : s / sd[0] * 2.2; sm3[c] += (z - sm3[c]) * 0.35; pca[f * 3 + c] = sm3[c]; } }   // suaviza o caminho; silêncio fica parado
+      const z = rms[f] < 0.004 ? sm3[c] : s / sd[0] * 2.2; sm3[c] += (z - sm3[c]) * 0.18; pca[f * 3 + c] = sm3[c]; } }   // suaviza o caminho (média móvel ~0,25 s); silêncio fica parado
   // ataques: picos do fluxo espectral acima da média local
   const on = []; const fm = flux.reduce((a, b) => a + b, 0) / F;
   for(let f = 2; f < F - 2; f++){ let lo = Math.max(0, f - 10), hi = Math.min(F, f + 11), s = 0; for(let i = lo; i < hi; i++) s += flux[i]; s /= (hi - lo);
@@ -102,7 +102,8 @@ function loadAudioFile(file){
     op.textContent = '🎧 ' + file.name; sel.value = 'audio';
     const bl = document.getElementById('bpm'); if(bl) bl.closest('label').style.visibility = 'hidden';
     audPlayBtn();
-  }).catch(e => { document.getElementById('fname').textContent = 'erro no áudio: ' + e.message; throw e; });
+  }).catch(e => { const ogg = /\.(ogg|oga|opus)$/i.test(file.name);
+    document.getElementById('fname').textContent = 'não consegui abrir ' + file.name + (ogg ? ' — este navegador não lê .ogg; use .mp3, .m4a ou .wav (ou o Chrome)' : ' — formato não suportado aqui; tente .mp3, .m4a ou .wav') + ' (' + (e && e.message || e) + ')'; throw e; });
 }
 
 // ---------- desenho ----------
@@ -123,12 +124,16 @@ function drawAudio(ctx, W, H, dt, SC0){
     if(!isFinite(p[0] + q[0])) return; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.fillText(l, q[0] + 4, q[1] - 4); });
   // caminho inteiro até agora (fraco) + os últimos 12 s (forte, apagando)
   const REC = Math.round(12 / A.hopS), step = Math.max(1, Math.floor(i / 2500));
-  ctx.strokeStyle = 'rgba(220,220,214,0.06)'; ctx.beginPath(); let ok = false;
-  for(let f = 0; f <= i - REC; f += step){ const q = at(f); if(!isFinite(q[0])){ ok = false; continue; } ok ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); ok = true; }
+  ctx.strokeStyle = 'rgba(220,220,214,0.06)'; ctx.beginPath(); let prev = null;
+  for(let f = 0; f <= i - REC; f += step){ const q = at(f); if(!isFinite(q[0])){ prev = null; continue; }
+    if(!prev) ctx.moveTo(q[0], q[1]); else ctx.quadraticCurveTo(prev[0], prev[1], (prev[0] + q[0]) / 2, (prev[1] + q[1]) / 2);   // curva: sem quinas
+    prev = q; }
   ctx.stroke();
   ctx.globalCompositeOperation = 'lighter';
-  for(let f = Math.max(1, i - REC); f <= i; f++){ const a = at(f - 1), b = at(f); if(!isFinite(a[0] + b[0])) continue; const k = 1 - (i - f) / REC;
-    ctx.strokeStyle = `rgba(225,225,218,${(0.05 + 0.4 * k * k).toFixed(3)})`; ctx.lineWidth = 0.6 + 0.8 * k; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  ctx.lineCap = 'round';
+  for(let f = Math.max(1, i - REC); f < i; f++){ const a = at(f - 1), b = at(f), c = at(f + 1); if(!isFinite(a[0] + b[0] + c[0])) continue; const k = 1 - (i - f) / REC;
+    ctx.strokeStyle = `rgba(225,225,218,${(0.05 + 0.4 * k * k).toFixed(3)})`; ctx.lineWidth = 0.6 + 0.8 * k;
+    ctx.beginPath(); ctx.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); ctx.quadraticCurveTo(b[0], b[1], (b[0] + c[0]) / 2, (b[1] + c[1]) / 2); ctx.stroke(); }   // trecho curvo de meio a meio
   // nós: os ataques (cor = nota dominante, tamanho = volume); antigos ficam pequenos e fracos
   A.on.forEach(f => { if(f > i) return; const q = at(f); if(!isFinite(q[0])) return; const age = (i - f) * A.hopS, recent = Math.exp(-age / 6), p = A.pc[f];
     const c = p >= 0 ? COL[p] : [200, 200, 200], r = (1.4 + 4.5 * A.rms[f] / A.rmax) * (0.55 + 0.9 * recent) * q[3];
