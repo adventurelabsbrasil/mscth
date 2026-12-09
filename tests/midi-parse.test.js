@@ -114,3 +114,24 @@ test('pedal que nunca sobe: nota vai até o fim da trilha', () => {
   const r = parseMidi(midi(header(), track([...cc64(D0, 127), ...on(D0, 60), ...off(D480, 60), ...[0x83, 0x60, 0xff, 0x2f, 0x00]])));
   assert.equal(r.notes[0].d, 2);
 });
+
+// pitch-bend: a curva de cada nota, em semitons (extensão padrão ±2; RPN 0 muda a extensão)
+test('bend dentro da nota vira curva em semitons (extensão padrão ±2)', () => {
+  // nota 0–480; no meio (240) o bend vai a +1 semitom (8192 + 4096 = 12288 → lsb 0, msb 96)
+  const ev = [0x00, 0x90, 60, 100, 0x81, 0x70, 0xe0, 0, 96, 0x81, 0x70, 0x80, 60, 0, ...EOT];
+  const r = parseMidi(midi(header(), track(ev)));
+  assert.deepEqual(r.notes[0].bend, [[0, 0], [0.5, 1]]);
+});
+
+test('RPN 0 muda a extensão do bend (±12)', () => {
+  const rpn = [0x00, 0xb0, 101, 0, 0x00, 0xb0, 100, 0, 0x00, 0xb0, 6, 12];
+  // +2 semitons em ±12: 8192 + 1365 = 9557 → lsb 9557 & 127 = 85, msb 74
+  const ev = [...rpn, 0x00, 0x90, 60, 100, 0x81, 0x70, 0xe0, 85, 74, 0x81, 0x70, 0x80, 60, 0, ...EOT];
+  const r = parseMidi(midi(header(), track(ev)));
+  assert.ok(Math.abs(r.notes[0].bend[1][1] - 2) < 0.01, `${r.notes[0].bend[1][1]}`);
+});
+
+test('nota sem bend não ganha curva', () => {
+  const r = parseMidi(midi(header(), track([...NOTE, ...EOT])));
+  assert.equal(r.notes[0].bend, undefined);
+});

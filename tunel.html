@@ -254,12 +254,18 @@
 <button id="uiShow" hidden title="mostrar a barra de cima" aria-label="mostrar a barra de cima">▾ menu</button>
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 
-<script src="tunel/midi-parse.js"></script>
+<script src="tunel/midi-parse.js?v=20261209"></script>
 <script src="tunel/bateria.js?v=20261208f"></script>
 <script src="tunel/banda.js?v=20261209b"></script>
 <script src="tunel/formas.js?v=20261209"></script>
-<script src="tunel/trajeto.js?v=20261209j"></script>
-<script src="tunel/stems.js?v=20261209e"></script>
+<script src="tunel/trajeto.js?v=20261209n"></script>
+<script src="tunel/pulso.js?v=20261209d"></script>
+<script src="tunel/secoes.js?v=20261209"></script>
+<script src="tunel/tensao.js?v=20261209"></script>
+<script src="tunel/tecnicas.js?v=20261209"></script>
+<script src="tunel/estereo.js?v=20261209"></script>
+<script src="tunel/dobras.js?v=20261209"></script>
+<script src="tunel/stems.js?v=20261209g"></script>
 <script src="tunel/voz.js?v=20261208"></script>
 <script src="tunel/timbres.js?v=20261208b"></script>
 <!-- ?v= muda quando audio-analysis.js e audio.js mudam juntos: o cache do navegador não mistura versão nova com antiga -->
@@ -298,6 +304,47 @@ const scale=(c,k)=>[c[0]*k,c[1]*k,c[2]*k];
 // ================= música =================
 let SONG='exemplo C7M-Am-F-G7';
 let LOOP=16, BASE=[], BASE_RAW=[], MAXD=4, LOW=36, HIGH=84, BPB=4, OFFSET=0;
+// pulso: tempos entre from e to ({t, n}; n=0 é o 1 do compasso). MIDI = grade exata; gravação = tempos detectados (repetem a cada LOOP)
+function pulsoJanela(from,to){
+  const P=(STEMS.T&&SONG.startsWith('faixas · '))?STEMS.pulso:null;
+  if(!P) return pulsoGrade(from,to,BPB,OFFSET);
+  const out=[]; for(let k=Math.floor(from/LOOP);k<=Math.floor(to/LOOP);k++) pulsoEm(P,from-k*LOOP,to-k*LOOP,BPB,OFFSET).forEach(b=>out.push({t:b.t+k*LOOP,n:b.n}));
+  return out;
+}
+// seções: calculadas uma vez por trajeto (some quando o trajeto se refaz: outra música, mudo/solo)
+function secoesDe(T){ if(!T) return null;
+  if(!T.sec) T.sec=secoesAnalisa(T.parts.map(q=>({X:q.fr.X,act:q.act})),T.F,{per:Math.round(1/TRJ_HOP),bpb:BPB,bars:pulsoJanela(0,LOOP).filter(b=>b.n===0).map(b=>b.t)});
+  return T.sec; }
+// túnel: o fundo ganha um tom bem leve por letra de seção, trocando devagar (2 tempos) na virada
+const SEC_TOM=[[11,11,13],[22,14,14],[12,20,17],[15,14,25],[21,19,11],[12,18,23],[20,13,21]];
+function secaoFundo(NOW){
+  const T=(BASE.length||(STEMS.T&&SONG.startsWith('faixas · ')))?trajGet():null, R=secoesDe(T); if(!R||R.seg.length<2) return '#0b0b0d';
+  const x=((NOW%LOOP)+LOOP)%LOOP, i=Math.max(0,Math.min(T.F-1,Math.floor(x/TRJ_HOP))), e=secaoEm(R,i), sg=R.seg[e.k];
+  const tom=l=>SEC_TOM[l%SEC_TOM.length], a=Math.min(1,(i-sg.a)/16), c=e.k?mix(tom(R.seg[e.k-1].lab),tom(sg.lab),a):tom(sg.lab);
+  return 'rgb('+c.map(Math.round).join(',')+')'; }
+// tensão harmônica: refeita quando os acordes ou o tom mudam
+const TEN={tl:null,k:'',K:null};
+function tensaoDe(){ if(LIVE||!TL.length) return null; const k=KEY.tonic+KEY.mode+'|'+LOOP;
+  if(TEN.tl!==TL||TEN.k!==k){ TEN.tl=TL; TEN.k=k; TEN.K=tensaoCurva(TL,KEY,LOOP); } return TEN.K; }
+// pousos que aconteceram nos últimos D tempos: [{age (tempos), forca}]
+function pousosRecentes(NOW,D){ const K=tensaoDe(); if(!K) return [];
+  const x=((NOW%LOOP)+LOOP)%LOOP, out=[]; K.pousos.forEach(p=>{ let a=x-p.t; if(a<0) a+=LOOP; if(a<=D) out.push({age:a,forca:p.forca}); }); return out; }
+// dobras: pares de partes tocando a mesma linha; refeito quando as notas mudam (outra música, mudo/solo, pedal)
+const DOB={base:null,R:null,pp:[]};
+function dobrasDe(){ if(LIVE||!BASE.length) return null;
+  if(DOB.base!==BASE){ DOB.base=BASE; DOB.R=dobrasAnalisa(BASE,{bpb:BPB,offset:OFFSET});
+    DOB.pp=DOB.R.pares.map(([i,j])=>{ const a=BASE[i], b=BASE[j]; return {s:Math.max(a[1],b[1]),e:Math.min(a[1]+a[2],b[1]+b[2]),a,b}; }).filter(p=>p.e>p.s).sort((x,y)=>x.s-y.s); }
+  return DOB.R; }
+const partCor=i=>{ const p=PARTS[i]; return p&&p.drums?[232,69,30]:(L.tema==='rock'?PART_COL_ROCK:PART_COL)[i%PART_COL.length]; };
+// o trecho de dobra que soa agora (para a legenda)
+function dobraAgora(NOW){ const R=dobrasDe(); if(!R) return ''; const x=((NOW%LOOP)+LOOP)%LOOP, nm=i=>{ const p=PARTS[i]; if(!p) return ''; const n=(p.name||'').trim(), rep=PARTS.filter(z=>(z.name||'').trim()===n).length>1; return ((rep&&p.gm)?p.gm:n).trim().toLowerCase(); };   // nome repetido (todas 'WALKTHIS'): vale o instrumento
+  const d=R.runs.filter(r=>x>=r.t0&&x<r.t1).map(r=>nm(r.a)+' + '+nm(r.b)+(r.tipo==='unissono'?' em uníssono':' em oitavas'));
+  return d.length?' · '+d.slice(0,2).join(' · '):''; }
+// o tempo que acabou de passar: quanto ele ainda "soa" (1 no golpe, cai em ~0,12 s) e se é o 1
+function pulsoAgora(NOW){
+  const b=pulsoJanela(NOW-4,NOW+1e-6).pop(); if(!b) return {hot:0,down:false};
+  return {hot:Math.exp(-(NOW-b.t)*60/st.bpm/0.12),down:b.n===0};
+}
 (function demo(){
   const bar=(b,bass,triad,mel)=>{const o=b*4; BASE.push([bass,o,4,'baixo',0.8]); triad.forEach(m=>BASE.push([m,o,4,'acorde',0.7])); mel.forEach(([m,s,d])=>BASE.push([m,o+s,d,'melodia',0.9]));};
   bar(0,36,[48,52,55,59],[[76,0,1.5],[79,1.5,0.5],[76,2,2]]);   // C7M
@@ -323,7 +370,7 @@ function notesIn(a,b){
   for(let k=Math.max(0,Math.floor(a/LOOP)-1);k<=Math.floor(b/LOOP);k++){
     const lo=a-k*LOOP-MAXD, hi=b-k*LOOP;
     let i0=0,i1=BASE.length; while(i0<i1){ const md=(i0+i1)>>1; if(BASE[md][1]<lo) i0=md+1; else i1=md; }
-    for(let i=i0;i<BASE.length && BASE[i][1]<=hi;i++){ const [m,s,d,r,v,p]=BASE[i]; const S=k*LOOP+s; if(S<=b && S+d>=a) out.push([m,S,d,r,v,p]); }
+    for(let i=i0;i<BASE.length && BASE[i][1]<=hi;i++){ const [m,s,d,r,v,p,x]=BASE[i]; const S=k*LOOP+s; if(S<=b && S+d>=a) out.push(x?[m,S,d,r,v,p,x]:[m,S,d,r,v,p]); }
   }
   return out;
 }
@@ -468,9 +515,9 @@ const LAYERS=[
   ['fios',[['baixo','baixo'],['acorde','notas do acorde'],['melodia','melodia'],['contorno','contorno da melodia'],['pedal','pedal (sustenta até o fim do compasso)']]],
   ['acordes',[['poligono','forma do acorde agora'],['prisma','forma do acorde em 3D (prisma enquanto soa)'],['fatias','anel na troca de acorde'],['nomes','cifra no eixo'],['comp','composição (C E G)'],['grau','grau no tom (I7M)']]],
   ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
-  ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação']]],
+  ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação'],['pulso','pulso e compasso (régua no túnel, o espaço respira)'],['secoes','seções e repetição (tom do fundo no túnel, a vez anterior reaparece na constelação)'],['tensao','tensão e resolução (o espaço aperta na tensão e solta no pouso)'],['tecnicas','técnicas de guitarra (bend, vibrato, slide, abafada)'],['estereo','estéreo e ambiente (gravações: lado, abertura, halo)'],['dobras','uníssono e dobras (fios que se trançam)']]],
 ];
-const DEF={rotuloTecla:'nota',corCaminho:'nota',tema:'luz',somBateria:'rock',kitBateria:'estudio',bancoInstr:'musyng',afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'trajeto',constMem:'orbita'};
+const DEF={rotuloTecla:'nota',corCaminho:'nota',tema:'luz',somBateria:'rock',kitBateria:'estudio',bancoInstr:'musyng',afinador:true,bateria:true,ritmo:true,pulso:true,secoes:true,tensao:true,tecnicas:true,estereo:true,dobras:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'trajeto',constMem:'orbita'};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 if(!L.trajetoPadrao){ L.trajetoPadrao=true; L.constPos='trajeto'; }
@@ -684,7 +731,11 @@ function loadParsed(r,label){
     const roleOf=n=>{ if(gmFam(n.prog||0)==='baixo') return 'baixo';   // instrumento de baixo é baixo, venha de onde vier
       if(means.length>=2){ if(n.tr===means[means.length-1][0]) return 'melodia'; if(n.tr===means[0][0]) return 'baixo'; return 'acorde'; }
       return n.m<48?'baixo':(n.m>=72?'melodia':'acorde'); };
-    BASE_RAW=r.notes.map(n=>[n.m,n.s,n.d,roleOf(n),n.v,partIx(n)]); BASE=BASE_RAW.map(n=>n.slice());
+    BASE_RAW=r.notes.map(n=>{ const a=[n.m,n.s,n.d,roleOf(n),n.v,partIx(n)], tec=tecClassifica(n.bend,n.d); if(tec) a[6]={bend:n.bend,tec}; return a; });
+    // técnicas: bend/vibrato/slide (curva de bend da nota) e abafada (palm mute, inferido por parte)
+    { const porParte={}; BASE_RAW.forEach((a,i)=>(porParte[a[5]]=porParte[a[5]]||[]).push(i));
+      Object.values(porParte).forEach(ix=>{ const ab=tecAbafadas(ix.map(i=>BASE_RAW[i]),r.notes[ix[0]].prog); ab.forEach(k=>{ const a=BASE_RAW[ix[k]]; a[6]=Object.assign(a[6]||{},{abaf:true}); }); }); }
+    BASE=BASE_RAW.map(n=>n.slice());
     BPB=r.beatsPerBar; LOOP=Math.max(BPB,r.length);
     // anacruse: o compasso começa onde entra a primeira nota do baixo
     const fb=BASE_RAW.find(n=>n[3]==='baixo'); OFFSET=fb?((fb[1]%BPB)+BPB)%BPB:0;
@@ -1580,7 +1631,7 @@ function drawConst(NOW,dt){
   if(key!==CST.key && (!live0 || performance.now()-CST.built>700)){ CST.key=key; if(!live0){ CST.prev=null; CST.smooth=new Map(); } constBuild(); }
   const PCA=L.constPos==='pca', TRAJ=L.constPos==='trajeto';
   if(!drag){ st.yaw+=dt*2*Math.PI/70; }   // órbita lenta
-  const FB=freeBand()||constFit(), SC=(FB?FB.sc:Math.min(W/1500,H/900))*1.25*st.zoom, FC=1500, CX=(FB&&FB.cx!=null?FB.cx:W*0.5)+st.panX, CY=(FB?FB.cy:H*0.54)+st.panY;
+  const PU=(L.pulso&&!LIVE)?pulsoAgora(NOW):{hot:0}, FB=freeBand()||constFit(), SC=(FB?FB.sc:Math.min(W/1500,H/900))*1.25*st.zoom*(1+(PU.down?0.035:0.016)*PU.hot)*(1-0.1*(L.tensao&&!LIVE?tensaoEm(tensaoDe(),NOW):0)), FC=1500, CX=(FB&&FB.cx!=null?FB.cx:W*0.5)+st.panX, CY=(FB?FB.cy:H*0.54)+st.panY;
   const cy=Math.cos(st.yaw), sy=Math.sin(st.yaw), cp=Math.cos(st.pitch), sp=Math.sin(st.pitch);
   const P=(x,y,z)=>{ const x1=x*cy-z*sy, z1=x*sy+z*cy; const y2=y*cp-z1*sp, z2=y*sp+z1*cp; const den=FC-z2; if(den<60) return [NaN,NaN,z2,0]; const k=FC/den; return [CX+x1*k*SC, CY-y2*k*SC, z2, k]; };
   // posição exibida desliza até a posição nova (ao vivo a PCA se refaz e os pontos andam em vez de pular)
@@ -1612,6 +1663,10 @@ function drawConst(NOW,dt){
   ctx.globalCompositeOperation='lighter'; ctx.lineCap='round'; ctx.lineJoin='round';
   if(TRAJ){   // trajeto: a música vira um caminho no espaço (tunel/trajeto.js), como no modo áudio
     const capT=trajDraw(ctx,P,x,SC);   // a bateria é um caminho como os outros (não fica parada no lugar)
+    if(L.tensao && !LIVE){ const o=P(0,0,0); if(isFinite(o[0])) pousosRecentes(NOW,3).forEach(({age,forca})=>{   // pouso: halo suave que se abre do centro
+      const u=age/3, R=(40+260*Math.sqrt(u))*SC, al=0.22*Math.min(1,forca/0.55)*(1-u)*(1-u); if(al<0.005) return;
+      const G=ctx.createRadialGradient(o[0],o[1],R*0.6,o[0],o[1],R); G.addColorStop(0,rgba([255,232,196],0)); G.addColorStop(0.85,rgba([255,232,196],al)); G.addColorStop(1,rgba([255,232,196],0));
+      ctx.fillStyle=G; ctx.beginPath(); ctx.arc(o[0],o[1],R,0,7); ctx.fill(); }); }
     ctx.globalCompositeOperation='source-over';
     if($('hint').dataset.c!==capT){ $('hint').dataset.c=capT; $('hint').textContent='constelação ✶ · '+capT+' · arraste pra girar'; }
     const curT=chordAt(NOW); return {live:[],cur:curT,curC:chordColor(curT&&curT.ci)}; }
@@ -1736,7 +1791,8 @@ function frame(ts){
   const ORB=st.view==='orbita';
   if(ORB && !drag){   // órbita: a câmera dá a volta completa em 40 s e sobe e desce devagar (por cima e por baixo do túnel)
     frame.orbT=(frame.orbT||0)+dt; st.yaw+=dt*2*Math.PI/40; st.pitch=0.25+0.75*Math.sin(frame.orbT*2*Math.PI/55); }
-  const FB=freeBand(), SC=(FB?FB.sc:Math.min(W/1500,H/900))*(ORB?0.78:1)*st.zoom, SX=46, RMAX=190, RMIN=42;
+  const TENS=L.tensao&&!LIVE?tensaoEm(tensaoDe(),NOW):0;   // tensão harmônica: o túnel aperta até ~12%
+  const FB=freeBand(), SC=(FB?FB.sc:Math.min(W/1500,H/900))*(ORB?0.78:1)*st.zoom, SX=46, RMAX=190*(1-0.12*TENS), RMIN=42;
   const PIV=ORB?st.mem*SX/2:0;   // órbita gira em volta do meio do túnel, não da cabeça
   const CX=((st.follow&&st.view==='lado')?W*(FB?0.6:0.68):W*0.5)+st.panX, CY=(FB?FB.cy:H*0.52)+st.panY;
   const FC=st.view==='viagem'?330:1800;   // distância da câmera: na viagem ela fica dentro do túnel, logo atrás da cabeça
@@ -1753,11 +1809,25 @@ function frame(ts){
   const near=q=>st.view==='viagem' && (FC-q[2])<120;   // perto demais da câmera na viagem: não desenha anel/contorno
 
   ctx.globalCompositeOperation='source-over'; ctx.setLineDash([]);
-  ctx.fillStyle='#0b0b0d'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=(L.secoes&&!LIVE&&st.view!=='constelacao')?secaoFundo(NOW):'#0b0b0d'; ctx.fillRect(0,0,W,H);
   if(st.view==='constelacao'){ const r=drawConst(NOW,dt); hudUpdate(r.live,r.cur,r.curC); drawArt(NOW,r.live,r.curC); drawRoll(NOW); drawDrums(NOW); bandMeters(NOW); drawTuner(); requestAnimationFrame(frame); return; }
 
   if(L.eixo){ const a=P((from-NOW)*SX+headX,0,0), b=P(3*SX+headX,0,0);
     ctx.strokeStyle='rgba(255,255,255,0.16)'; ctx.lineWidth=1; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
+  // pulso: régua por fora das notas — anel fino a cada compasso (o 1), tracejado fraco nos outros tempos; acende quando a cabeça passa
+  if(L.pulso && !LIVE){ const R=RMAX+24, gray=[200,200,192];
+    pulsoJanela(from,NOW+1e-6).forEach(b=>{ const f=fadeAt(b.t), hot=Math.exp(-(NOW-b.t)*60/st.bpm/0.12), d=b.n===0, x=(b.t-NOW)*SX+headX, RR=R*(1+(d?0.05:0.025)*hot);
+      const al=d?(0.06+0.16*f+0.55*hot):(0.03+0.07*f+0.3*hot); if(al<0.01) return;
+      ctx.strokeStyle=rgba(gray,al); ctx.lineWidth=(d?1.2+1.3*hot:0.8+0.6*hot)*SC/0.7; ctx.setLineDash(d?[]:[2*SC/0.7,7*SC/0.7]);
+      ctx.beginPath(); let ok=false;
+      for(let i=0;i<=72;i++){ const a=i/72*2*Math.PI, q=P(x,-RR*Math.sin(a),RR*Math.cos(a)); if(!isFinite(q[0])||near(q)){ ok=false; continue; } ok?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]); ok=true; }
+      ctx.stroke(); });
+    ctx.setLineDash([]); }
+  // pouso na tônica: um anel quente e calmo se abre na cabeça e some em ~2,5 tempos
+  if(L.tensao && !LIVE) pousosRecentes(NOW,2.5).forEach(({age,forca})=>{ const u=age/2.5, R=RMAX*(0.95+0.5*Math.sqrt(u)), al=0.7*Math.min(1,forca/0.55)*(1-u)*(1-u); if(al<0.01) return;
+    ctx.strokeStyle=rgba([255,232,196],al); ctx.lineWidth=(3-1.8*u)*SC/0.7; ctx.beginPath(); let ok=false;
+    for(let i=0;i<=72;i++){ const a=i/72*2*Math.PI, q=P(headX,-R*Math.sin(a),R*Math.cos(a)); if(!isFinite(q[0])||near(q)){ ok=false; continue; } ok?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]); ok=true; }
+    ctx.stroke(); });
   // bateria no eixo do tempo: cada batida vira um anel em volta do eixo (raio pela peça, dentro do cone das notas) e vai ficando pra trás
   if(L.ritmo && DRUMS.length){
     const hits=drumsIn(from, NOW+1e-6);
@@ -1854,11 +1924,18 @@ function frame(ts){
   // fios: cada nota é UMA fita contínua, com espessura e brilho variando ponto a ponto (sem degraus entre pedaços)
   const notes=notesIn(from,NOW).filter(n=>n[1]<=NOW && L[n[3]]);
   const wires=[];
-  notes.forEach(([m,s,d,role,v,pi])=>{
+  // estéreo das faixas gravadas: o fio anda para o lado do balanço; aberto vira dois fios; ambiente acende a ponta que soa
+  const ESQ=L.estereo&&STEMS.T&&SONG.startsWith('faixas · ')?STEMS.T.parts:null, estDe=pi=>{ const q=ESQ&&ESQ.find(z=>z.i===pi); return q&&q.est; };
+  const estF=t=>Math.max(0,Math.floor((((t%LOOP)+LOOP)%LOOP)/TRJ_HOP));
+  notes.forEach(([m,s,d,role,v,pi,x])=>{
     const a0=Math.max(s,from), end=Math.min(s+d,NOW); if(end<=a0) return;
-    const n=Math.max(3,Math.min(120,Math.round((end-a0)*14))), pts=[], ts=[];
-    for(let i=0;i<=n;i++){ const t=a0+(end-a0)*i/n; pts.push(pt(m,t)); ts.push(t); }
-    wires.push({m,s,d,role,v:v==null?0.8:v,pts,ts,live:s+d>NOW,depth:pts[n>>1][2],part:pi!=null?PARTS[pi]:null});
+    const bc=L.tecnicas&&x&&x.bend, n=Math.max(bc?8:3,Math.min(120,Math.round((end-a0)*14))), pts=[], ts=[];   // mesma densidade de sempre (a aspereza da distorção é por ponto)
+    for(let i=0;i<=n;i++){ const t=a0+(end-a0)*i/n; pts.push(pt(bc?m+tecValor(x.bend,t-s):m,t)); ts.push(t); }   // bend/vibrato/slide: o fio vai até o ângulo da nota alcançada
+    const E=estDe(pi), base={m,s,d,role,v:v==null?0.8:v,ts,live:s+d>NOW,part:pi!=null?PARTS[pi]:null,abaf:!!(L.tecnicas&&x&&x.abaf),curva:!!bc};
+    if(E){ const PK=60*SC/0.7; let lg=0; ts.forEach((t,i)=>{ const f=Math.min(E.pan.length-1,estF(t)); pts[i]=[pts[i][0]+E.pan[f]*PK,pts[i][1],pts[i][2]]; lg+=E.larg[f]; }); lg=Math.min(1,Math.max(0,(lg/ts.length-0.12)/0.6));
+      const fN=Math.min(E.amb.length-1,estF(end)); base.amb=base.live?E.amb[fN]:0;
+      if(lg>0){ const o=(3+12*lg)*SC/0.7; [-o,o].forEach(dx=>wires.push(Object.assign({},base,{pts:pts.map(p=>[p[0]+dx,p[1],p[2]]),depth:pts[n>>1][2],split:0.45+0.35*lg}))); if(lg>=1) return; base.solo=1-lg; } }
+    wires.push(Object.assign(base,{pts,depth:pts[n>>1][2]}));
   });
   wires.sort((a,b)=>a.depth-b.depth);
   wires.forEach(w=>{
@@ -1872,6 +1949,9 @@ function frame(ts){
       const zk=st.view==='viagem'?Math.min(5,Math.max(0.6,FC/Math.max(28,FC-w.pts[i][2]))):1;   // perto da câmera, fita mais larga
       HW.push(Math.max(0.35,FIO_W*pitchW(w.m)*(0.1+0.9*e)*(0.5+0.6*w.v)*SC/0.7*zk/2));   // grossura = altura da nota (qualquer instrumento); o instrumento muda a forma, não a grossura
     }
+    if(w.abaf) for(let i=0;i<N;i++){ HW[i]*=0.5; A[i]*=0.55; }
+    if(w.split) for(let i=0;i<N;i++){ HW[i]*=0.55; A[i]*=w.split; } else if(w.solo!=null) for(let i=0;i<N;i++) A[i]*=w.solo;   // estéreo aberto: dois fios finos
+    if(w.amb>0.04){ const p=w.pts[N-1]; if(isFinite(p[0])){ const RH=(14+50*w.amb)*SC/0.7, G=ctx.createRadialGradient(p[0],p[1],RH*0.15,p[0],p[1],RH); G.addColorStop(0,col(w.m,0.14*w.amb)); G.addColorStop(1,col(w.m,0)); ctx.fillStyle=G; ctx.beginPath(); ctx.arc(p[0],p[1],RH,0,7); ctx.fill(); } }   // ambiente: halo na ponta que soa   // abafada (palm mute): fio fino e apagado, em pontinhos (abaixo)
     const fam=w.part&&w.part.fam, drv=fam==='guitarra'?w.part.drive:0;
     const FORMA=formaDe(w.part);   // forma pelo timbre (tunel/formas.js)
     if(FORMA==='baixo') bassWave(w,HW); else formaAntes(w,HW,FORMA);   // baixo: onda grossa e lenta · corda vibra · sopro respira · arco cresce
@@ -1888,7 +1968,7 @@ function frame(ts){
       ctx.beginPath(); ctx.arc(p[0],p[1],HW[i]*k, start?a:a+Math.PI, start?a+Math.PI:a+2*Math.PI); ctx.closePath(); ctx.fillStyle=col(w.m,alpha); ctx.fill(); };
     const CH=3, chunks=[];
     for(let c=0;c<N-1;c+=CH){ const e=Math.min(c+CH,N-1); let ok=true; for(let i=c;i<=e;i++) if(!isFinite(w.pts[i][0])){ ok=false; break; }
-      const al=(A[c]+A[e])/2; chunks.push({c,e,ok:ok&&al>=0.02,al}); }
+      const al=(A[c]+A[e])/2; chunks.push({c,e,ok:ok&&al>=0.02&&!(w.abaf&&(c/CH)%2),al}); }
     if(VOX){   // voz: véu de vapor contínuo (uma fita só, sem emendas), sem núcleo duro nem ponta
       let c0=-1; const flush=e=>{ if(c0<0||e<=c0) return; let al=0; for(let i=c0;i<=e;i++) al+=A[i]; al/=(e-c0+1);
         ribbon(c0,e,3.4,al*0.07); ribbon(c0,e,2,al*0.13); ribbon(c0,e,1,al*0.28); };
@@ -1902,7 +1982,7 @@ function frame(ts){
       if(ix===chunks.length-1 || !chunks[ix+1].ok){ if(glow) cap(k.e,3.2,k.al*0.16,false); cap(k.e,1,k.al,false); }
     });
     formaDepois(ctx,w,HW,NX,NY,A,FORMA,NOW,SC);   // martelo do piano, fibras do arco, tubos do órgão
-    if(drv>=0.3){ roughEdge(ctx,w,HW,NX,NY,A,drv,SC); guitarNow(ctx,w,HW,NX,NY,A,drv,NOW,SC); }   // distorção: rastro áspero; raio só no ataque e na sustentação
+    if(drv>=0.3){ roughEdge(ctx,w,HW,NX,NY,A,drv,SC); if(!w.curva) guitarNow(ctx,w,HW,NX,NY,A,drv,NOW,SC); }   // nota com bend: a curva já é o gesto (o estalo seguindo a curva virava zigue-zague)   // distorção: rastro áspero; raio só no ataque e na sustentação
     if(fam==='baixo') bassKickPulse(ctx,w,NOW,SC);
   });
   // voz: desliza de uma nota pra próxima dentro da frase (portamento) e sopra no começo de cada frase
@@ -1914,6 +1994,21 @@ function frame(ts){
             [[9,0.05],[4.5,0.1],[1.8,0.22]].forEach(([wd,al])=>{ const g=ctx.createLinearGradient(p0[0],p0[1],p1[0],p1[1]); g.addColorStop(0,col(a[0],al*f)); g.addColorStop(1,col(b[0],al*f));
               ctx.strokeStyle=g; ctx.lineWidth=wd*SC/0.7; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(p0[0],p0[1]); ctx.quadraticCurveTo(pc[0],pc[1],p1[0],p1[1]); ctx.stroke(); }); } }
         if(gap>=0.5) vocalBreath(ctx,pt(b[0],b[1]),b[0],(NOW-b[1])*60/st.bpm,SC); }); }); }
+
+  // dobras: as duas notas casadas se trançam — uníssono: dois fios (cor de cada parte) enrolados na linha comum; oitava: espiral ligando as alturas
+  if(L.dobras && dobrasDe()){ ctx.globalCompositeOperation='lighter'; ctx.lineCap='round';
+    const PP=DOB.pp, rr=3.5*SC/0.7;
+    for(let k=Math.max(0,Math.floor(from/LOOP)-1);k<=Math.floor(NOW/LOOP);k++){ const lo=from-k*LOOP-MAXD, hi=NOW-k*LOOP;
+      let i0=0,i1=PP.length; while(i0<i1){ const md=(i0+i1)>>1; if(PP[md].s<lo) i0=md+1; else i1=md; }
+      for(let i=i0;i<PP.length&&PP[i].s<=hi;i++){ const p=PP[i], S=k*LOOP+p.s, E=Math.min(k*LOOP+p.e,NOW), T0=Math.max(S,from); if(E<=T0) continue;
+        if(!L[p.a[3]]&&!L[p.b[3]]) continue;
+        const n=Math.max(4,Math.round((E-T0)*16)), ca=partCor(p.a[5]), cb=partCor(p.b[5]), uni=p.a[0]===p.b[0];
+        [[ca,1],[cb,-1]].forEach(([c,sg])=>{ ctx.beginPath(); let ok=false, al=0;
+          for(let j=0;j<=n;j++){ const t=T0+(E-T0)*j/n, ph=Math.sin(Math.PI*t)*sg; let q;   // fase contínua no tempo (uma volta a cada 2 tempos): as notas seguidas formam uma trança só
+            if(uni){ const q0=pt(p.a[0],t), q1=pt(p.a[0],t+0.02); let nx=-(q1[1]-q0[1]), ny=q1[0]-q0[0]; const l=Math.hypot(nx,ny)||1; q=[q0[0]+nx/l*rr*ph,q0[1]+ny/l*rr*ph,q0[2]]; }
+            else { const qa=pt(p.a[0],t), qb=pt(p.b[0],t), u=0.5+0.5*ph; q=[qa[0]+(qb[0]-qa[0])*u,qa[1]+(qb[1]-qa[1])*u,qa[2]]; }
+            if(!isFinite(q[0])||near(q)){ ok=false; continue; } ok?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]); ok=true; al+=fadeAt(t); }
+          ctx.strokeStyle=rgba(c,(uni?0.55:0.35)*al/(n+1)); ctx.lineWidth=(uni?1.3:0.9)*SC/0.7; ctx.stroke(); }); } } }
 
   // cabeça
   ctx.globalCompositeOperation='source-over';

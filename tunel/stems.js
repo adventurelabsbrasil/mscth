@@ -77,15 +77,16 @@ function stemsMontar(faixas, nome){   // faixas: [{nome, buf}]
   stemsParar(); if(typeof audExit === 'function') audExit(); if(typeof stopLive === 'function') stopLive();
   const dur = Math.max(...faixas.map(s => s.buf.duration));
   PARTS = faixas.map((s, i) => { const r = stemPapel(s.nome); return Object.assign({id: 'stem' + i, gm: r.name, n: 0, mute: false, solo: false, drive: 0, stem: s.nome, gravada: true}, r); });   // gravada: o som é a faixa, as notas só desenham
-  const pal = (typeof L !== 'undefined' && L.tema === 'rock') ? PART_COL_ROCK : PART_COL, parts = [], notas = [], batidas = [];
+  const pal = (typeof L !== 'undefined' && L.tema === 'rock') ? PART_COL_ROCK : PART_COL, parts = [], notas = [], batidas = [], ans = [];
   faixas.forEach((s, i) => { const p = PARTS[i], mono = audMono(s.buf), A = analyzeSignal(mono, s.buf.sampleRate), fr = stemQuadros(A, dur, !!p.drums), act = trajHold(fr, p.drums ? TRJ_CALA_BAT : TRJ_CALA);
-    const nt = stemNotas(A, p, i, p.drums ? stemGraves(mono, s.buf.sampleRate, A) : null);
+    const gr = p.drums ? stemGraves(mono, s.buf.sampleRate, A) : null, nt = stemNotas(A, p, i, gr); ans.push({A, p, gr});
     if(nt.notes){ const dq = TRJ_HOP; fr.cen.fill(0); nt.notes.forEach(n => { const hz = 440 * Math.pow(2, (n[0] - 69) / 12); for(let f = Math.round(n[1] / dq); f < Math.min(fr.F, Math.round((n[1] + n[2]) / dq) + 1); f++) fr.cen[f] = hz; }); }   // altura = a nota ouvida (o brilho da faixa fica bem acima do fundamental)
     const pw = new Float32Array(fr.F); for(let f = 0; f < fr.F; f++){ const hz = fr.cen[f]; pw[f] = hz > 0 ? pitchW(69 + 12 * Math.log2(hz / 440)) : (p.drums ? 1.3 : 1); }
     p.n = A.on.length; if(nt.drums) batidas.push(...nt.drums); else notas.push(...nt.notes);
+    const est = s.buf.numberOfChannels > 1 && typeof estereoQuadros === 'function' ? estereoQuadros(s.buf.getChannelData(0), s.buf.getChannelData(1), s.buf.sampleRate, TRJ_HOP * 60 / STEM_BPM, fr.F) : null;   // estéreo: balanço, abertura, ambiente
     const dt = TRJ_HOP * 60 / STEM_BPM, ALT = {36: 28, 38: 50, 42: 82};   // bateria: a peça vem do grave do golpe (o brilho médio engana)
     const onB = nt.drums ? nt.drums.map(d => ({f: Math.round(d.s * 60 / STEM_BPM / dt), m: -1, hz: ALT[d.m], cym: d.m === 42, pk: d.m === 36 ? 'kick' : d.m === 38 ? 'snare' : 'hh', v: d.v, n: 1, fo: 'piano'})) : null;
-    parts.push({i, name: p.name, c: p.drums ? [232, 69, 30] : pal[i % pal.length], drums: !!p.drums, fo: p.drums ? 'bateria' : formaDe(p), fr, act, pw, on: onB || stemAtaques(A, false)}); });
+    parts.push({i, name: p.name, c: p.drums ? [232, 69, 30] : pal[i % pal.length], drums: !!p.drums, fo: p.drums ? 'bateria' : formaDe(p), fr, act, pw, est, on: onB || stemAtaques(A, false)}); });
   const stack = []; parts.forEach(q => { const k = Math.max(1, Math.floor(q.fr.F / 4000)); for(let f = 0; f < q.fr.F; f += k) if(q.act[f] > 0.5) stack.push(q.fr.X[f]); });
   const D = 23, pca = pcaN(stack.length >= 3 ? stack : parts[0].fr.X, D), sd = Math.sqrt(Math.max(pca.vals[0], 1e-9));
   parts.forEach(q => { const F = q.fr.F; q.pos = new Float32Array(F * 3);
@@ -94,15 +95,30 @@ function stemsMontar(faixas, nome){   // faixas: [{nome, buf}]
   mags.sort((a, b) => a - b);
   STEMS.T = {F: parts[0].fr.F, parts, lim: Math.max(1e-6, mags.length ? mags[Math.floor(mags.length * 0.95)] : 1), explained: pca.tot > 0 ? pca.vals.map(x => x / pca.tot) : [0, 0, 0], stems: true};
   STEMS.bufs = faixas.map(s => s.buf); STEMS.nome = nome;
+  STEMS.pulso = stemsPulso(ans);
   // a música: sem notas MIDI; o túnel conta tempos a 120 e a duração é a da gravação
   notas.sort((a, b) => a[1] - b[1]); BASE_RAW = notas; BASE = notas.map(n => n.slice()); if(typeof setDrums === 'function') setDrums(batidas);
   BPB = 4; OFFSET = 0; LOOP = Math.ceil(dur * STEM_BPM / 60); MAXD = Math.max(0.05, ...notas.map(n => n[2]), 0.05);
   LOW = notas.length ? Math.min(...notas.map(n => n[0])) : 36; HIGH = notas.length ? Math.max(...notas.map(n => n[0])) : 84; if(HIGH - LOW < 24){ LOW = Math.min(LOW, 36); HIGH = Math.max(HIGH, 72); }
   $('bpm').value = STEM_BPM; $('bpm').oninput(); st.now = 0; schedUntil = 0;
   SONG = 'faixas · ' + nome; if(typeof afterLoad === 'function') afterLoad();
-  $('fname').textContent = nome + ' · ' + faixas.length + ' faixas separadas · ' + Math.floor(dur / 60) + ':' + String(Math.round(dur % 60)).padStart(2, '0');
+  $('fname').textContent = nome + ' · ' + faixas.length + ' faixas separadas · ' + Math.floor(dur / 60) + ':' + String(Math.round(dur % 60)).padStart(2, '0') + (STEMS.pulso ? ' · ~' + Math.round(STEMS.pulso.bpm) + ' bpm' : '');
   if(typeof renderBand === 'function') renderBand();
   if(typeof L !== 'undefined'){ L.constPos = 'trajeto'; } if(typeof setView === 'function') setView('constelacao');
+}
+
+// pulso da gravação: a força de ataque de todas as faixas (bateria e baixo pesam mais) dá o andamento; o bumbo (e o baixo) marcam o 1.
+// os tempos saem em segundos e viram tempos do túnel (que conta a STEM_BPM)
+const STEM_PESO_PULSO = {bateria: 2, baixo: 1, voz: 0.3};
+function stemsPulso(ans){
+  if(!ans.length || typeof pulsoDetecta !== 'function') return null;
+  const hopS = ans[0].A.hopS, F = Math.min(...ans.map(a => a.A.F)), env = new Float32Array(F), fortes = new Float32Array(F);
+  ans.forEach(({A, p, gr}) => { let m = 1e-9; for(let k = 0; k < F; k++) m = Math.max(m, A.flux[k]);
+    const w = STEM_PESO_PULSO[p.fam] || 0.5; for(let k = 0; k < F; k++) env[k] += w * A.flux[k] / m;
+    A.on.forEach((k, j) => { if(k >= F) return; if(gr && gr[j] > STEM_BUMBO) fortes[k] += A.rms[k] / A.rmax; else if(p.fam === 'baixo') fortes[k] += 0.4 * A.rms[k] / A.rmax; }); });
+  const r = pulsoDetecta(env, hopS, {bpb: 4, fortes: fortes.some(v => v > 0) ? fortes : null});
+  if(r.beats.length < 8) return null;
+  return {bpm: r.bpm, down: r.down, bpb: 4, beats: r.beats.map(t => t * STEM_BPM / 60)};
 }
 
 function stemsCarrega(arquivos, nome){   // arquivos: [{nome, blob}] (ou File)
@@ -132,4 +148,4 @@ function stemsSync(){
   STEMS.t0 = t; STEMS.off0 = alvo; STEMS.rate = rate;
 }
 
-if(typeof module !== 'undefined') module.exports = {stemPapel, stemNotas};
+if(typeof module !== 'undefined') module.exports = {stemPapel, stemNotas, stemsPulso};
