@@ -14,7 +14,8 @@ Ponteiros para agentes. Estado e histórico: [README.md](./README.md) e [CHANGEL
 - **Link pronto:** ao pedir que um humano teste, mande o link já carregado: `tunel.html?r=N#midi=/teste/midis/<arquivo>.mid`, com `&view=constelacao` para a constelação. Trocar o `r` força a recarga do JS.
 - **Faixas gravadas** (`.wav` separados): pelo 📂 da página, ou `stemsCarrega([{nome, blob}, …], 'nome')` no console.
 - **Áudio:** só começa com um clique real no ▶.
-- **Dados de teste:** MIDIs e gravações ficam **fora do repo**, por copyright, e nunca são commitados.
+- **MIDIs no repo:** só peças em domínio público com o arquivo também livre, em [`midis/`](./midis/README.md), com a fonte e a licença anotadas lá. Link: `tunel.html#midi=midis/<arquivo>.mid`.
+- **Uso local e pessoal:** qualquer MIDI ou gravação pode ser usado para testar na própria máquina, por `/teste/midis/` e `/teste/audio/` do servidor de teste. Esses arquivos não entram no repo, que é público.
 
 ## Desenho do túnel
 

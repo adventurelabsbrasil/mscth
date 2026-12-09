@@ -6,7 +6,7 @@
 #   app/          → este repositório (symlink)
 #   teste/midis/  → $MSCTH_MIDIS  (padrão ~/Downloads/rock-midis-teste)
 #   teste/audio/  → $MSCTH_AUDIO  (padrão ~/Downloads/audio-teste; uma subpasta por música com as faixas .wav)
-# os dados de teste ficam FORA do repo (copyright) e nunca são commitados.
+# os dados de teste locais (uso pessoal) ficam FORA do repo, que é público; MIDIs em domínio público moram em midis/ (app/midis/).
 set -eu
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
