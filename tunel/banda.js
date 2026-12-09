@@ -4,20 +4,34 @@
 
 const GM_FAM = ['piano', 'percussão cromática', 'órgão', 'guitarra', 'baixo', 'cordas', 'conjunto', 'metais',
   'palhetas', 'sopros', 'synth solo', 'synth pad', 'synth efeito', 'étnico', 'percussão', 'efeito'];
-const GM_NAME = {0:'piano', 1:'piano brilhante', 2:'piano elétrico', 4:'piano elétrico', 5:'piano elétrico', 6:'cravo', 11:'vibrafone', 16:'órgão', 19:'órgão de tubos',
-  24:'violão nylon', 25:'violão aço', 26:'guitarra jazz', 27:'guitarra limpa', 28:'guitarra abafada', 29:'guitarra overdrive', 30:'guitarra distorcida', 31:'guitarra harmônicos',
-  32:'baixo acústico', 33:'baixo (dedo)', 34:'baixo (palheta)', 35:'baixo fretless', 36:'baixo slap', 37:'baixo slap', 38:'baixo synth', 39:'baixo synth',
-  40:'violino', 41:'viola', 42:'violoncelo', 43:'contrabaixo', 48:'cordas', 49:'cordas', 52:'coro', 53:'voz (ooh)', 54:'voz sintética', 85:'voz solo (synth)', 56:'trompete', 57:'trombone', 60:'trompa', 61:'metais',
-  65:'sax alto', 66:'sax tenor', 71:'clarinete', 73:'flauta', 80:'synth solo', 81:'synth solo', 88:'synth pad'};
+// nomes dos instrumentos em inglês (a lista oficial do General MIDI), pra padronizar com os arquivos e os programas de música
+const GM_NAME_EN = ['Acoustic Grand Piano','Bright Acoustic Piano','Electric Grand Piano','Honky-tonk Piano','Electric Piano 1','Electric Piano 2','Harpsichord','Clavinet',
+  'Celesta','Glockenspiel','Music Box','Vibraphone','Marimba','Xylophone','Tubular Bells','Dulcimer','Drawbar Organ','Percussive Organ','Rock Organ','Church Organ',
+  'Reed Organ','Accordion','Harmonica','Tango Accordion','Nylon Guitar','Steel Guitar','Jazz Guitar','Clean Guitar','Muted Guitar','Overdriven Guitar',
+  'Distortion Guitar','Guitar Harmonics','Acoustic Bass','Finger Bass','Pick Bass','Fretless Bass','Slap Bass 1','Slap Bass 2','Synth Bass 1','Synth Bass 2',
+  'Violin','Viola','Cello','Contrabass','Tremolo Strings','Pizzicato Strings','Orchestral Harp','Timpani','String Ensemble 1','String Ensemble 2',
+  'Synth Strings 1','Synth Strings 2','Choir Aahs','Voice Oohs','Synth Voice','Orchestra Hit','Trumpet','Trombone','Tuba','Muted Trumpet',
+  'French Horn','Brass Section','Synth Brass 1','Synth Brass 2','Soprano Sax','Alto Sax','Tenor Sax','Baritone Sax','Oboe','English Horn',
+  'Bassoon','Clarinet','Piccolo','Flute','Recorder','Pan Flute','Blown Bottle','Shakuhachi','Whistle','Ocarina',
+  'Square Lead','Saw Lead','Calliope Lead','Chiff Lead','Charang Lead','Voice Lead','Fifths Lead','Bass + Lead','New Age Pad','Warm Pad',
+  'Polysynth Pad','Choir Pad','Bowed Pad','Metallic Pad','Halo Pad','Sweep Pad','Rain FX','Soundtrack FX','Crystal FX','Atmosphere FX',
+  'Brightness FX','Goblins FX','Echoes FX','Sci-fi FX','Sitar','Banjo','Shamisen','Koto','Kalimba','Bagpipe',
+  'Fiddle','Shanai','Tinkle Bell','Agogo','Steel Drums','Woodblock','Taiko Drum','Melodic Tom','Synth Drum','Reverse Cymbal',
+  'Guitar Fret Noise','Breath Noise','Seashore','Bird Tweet','Telephone Ring','Helicopter','Applause','Gunshot'];
+// o que dá pra escolher como som de cada trilha (menu do instrumento no quadro da banda)
+const SOM_OPCOES = [0, 4, 6, 11, 16, 19, 24, 25, 27, 29, 30, 32, 33, 34, 35, 38, 40, 42, 43, 45, 48, 52, 56, 57, 61, 65, 66, 71, 73, 80, 81, 88];
 // distorção da guitarra (0 limpa → 1 saturada): é o que vai virar "raio" no desenho
 const GM_DRIVE = {24:0, 25:0, 26:.05, 27:.1, 28:.15, 29:.6, 30:1, 31:.25};
-const PART_COL = [[120,200,255],[255,170,80],[180,255,140],[255,120,200],[200,160,255],[255,230,120],[120,255,220],[255,140,120]];
-const PART_COL_ROCK = [[214,220,230],[236,196,100],[176,186,200],[226,172,70],[236,226,200],[205,145,62],[200,200,200],[240,214,150]];   // tema rock: metais
+// 16 cores de instrumento sem repetir (banda grande): tons bem separados, um pouco claros, pra não confundir com as cores das notas
+const PART_COL = [[120,200,255],[255,170,80],[180,255,140],[255,120,200],[200,160,255],[255,230,120],[120,255,220],[255,140,120],
+  [150,150,255],[220,255,120],[255,200,230],[120,230,170],[255,200,150],[190,120,255],[160,220,240],[240,180,255]];
+const PART_COL_ROCK = [[214,220,230],[236,196,100],[176,186,200],[226,172,70],[236,226,200],[205,145,62],[200,200,200],[240,214,150],
+  [190,200,215],[220,180,120],[160,170,185],[245,225,170],[210,160,90],[230,230,230],[180,150,110],[250,235,200]];   // tema rock: metais
 
 let PARTS = [];          // [{id, name, prog, fam, drive, n, mute, solo, drums}]
 let DRUMS_SRC = [];      // batidas originais (a parte "bateria" calada esvazia DRUMS sem perder isso)
 
-function gmName(prog){ return GM_NAME[prog] || GM_FAM[prog >> 3]; }
+function gmName(prog){ return GM_NAME_EN[prog] || 'Program ' + (prog + 1); }
 function gmFam(prog){ return GM_FAM[prog >> 3]; }
 
 // monta as partes a partir do que o leitor devolveu: uma por trilha+canal; devolve o índice da parte de cada nota
@@ -36,7 +50,7 @@ function buildParts(r){
   parts.forEach((p, i) => { p.cv = cvG(p.cvs); delete p.cvs; p.vol = 1;
     const ev = []; r.notes.forEach(n => { if(idx[key(n)] === i){ ev.push([n.s, 1]); ev.push([n.s + n.d, -1]); } }); ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     let cur = 0, peak = 1; ev.forEach(e => { cur += e[1]; if(cur > peak) peak = cur; }); p.poly = Math.min(1, 2.2 / Math.sqrt(peak * 1.2)); });
-  if(r.drums && r.drums.length) parts.push({id:'drums', name:'bateria', gm:'bateria', prog:-1, fam:'bateria', drive:0, n:r.drums.length, mute:false, solo:false, drums:true,
+  if(r.drums && r.drums.length) parts.push({id:'drums', name:'Drums', gm:'Drums', prog:-1, fam:'bateria', drive:0, n:r.drums.length, mute:false, solo:false, drums:true,
     cv: cvG(r.drums.map(d => d.cv == null ? 100 / 127 : d.cv)), vol:1, poly:1});
   PARTS = parts; DRUMS_SRC = (r.drums || []).slice(); if(typeof setDrumLevel === 'function') setDrumLevel();
   parts.forEach(p => { ensureInst(instTag(p)); if(typeof tbEnsure === 'function') tbEnsure(p); });   // já começa a baixar o som gravado de cada instrumento
@@ -50,6 +64,12 @@ function partGain(part){ return part ? (part.cv == null ? 1 : part.cv) * (part.v
 function drumLevel(){ const p = PARTS.find(x => x.drums); return p ? (p.cv == null ? 1 : p.cv) * (p.vol == null ? 1 : p.vol) : 1; }
 function partOf(n){ return n && n[5] != null ? PARTS[n[5]] : null; }
 
+// troca o som de uma trilha: o programa GM decide família (forma), distorção, gravação e nome do instrumento
+function somTroca(p, prog){
+  p.prog = prog; p.fam = gmFam(prog); p.drive = GM_DRIVE[prog] != null ? GM_DRIVE[prog] : 0; p.gm = gmName(prog);
+  const t = instTag(p); if(t) ensureInst(t); if(typeof tbEnsure === 'function') tbEnsure(p);
+  if(typeof TRJ !== 'undefined') TRJ.key = '';   // a constelação refaz as formas
+  renderBand(); }
 function applyParts(){   // depois de mudar mudo/solo: refiltra notas e bateria
   applyPedal(); if(typeof buildTimeline === 'function') buildTimeline(); if(window.artReady) artClear();
   const di = PARTS.findIndex(p => p.drums); if(di >= 0) setDrums(partOn(di) ? DRUMS_SRC : []);
@@ -69,20 +89,28 @@ function renderBand(){
     const bk = typeof tbEligible === 'function' && tbEligible(p) ? `<select class="bk" data-i="${i}" title="som desta trilha" aria-label="som de ${p.name}">` +
         Object.entries(TB_BANKS).map(([id, b]) => `<option value="${id}"${tbBank(p) === id ? ' selected' : ''} title="${b.tip}">${b.nome}</option>`).join('') +
         `<option value="sint"${tbBank(p) === 'sint' ? ' selected' : ''}>sintético</option></select>` : '';
-    return `<div class="ch${on ? '' : ' off'}" title="${tip}"><span class="meter"><i id="mt${i}" style="background:rgb(${c})"></i></span>` +
-      `<span class="nm"><b><span class="pid" style="color:rgb(${c})" title="número deste instrumento na constelação">${i + 1}</span>${p.name}</b>${sub}${bk}</span>` +
-      `<canvas class="mini" id="mini${i}" width="108" height="56" title="o caminho de ${p.name.replace(/"/g, '')} no espaço da música (PC1 × PC2, mesma escala para todos): os últimos 8 s fortes, a história fraquinha"></canvas>` +
+    const som = p.drums ? '' : `<select class="bk som" data-i="${i}" title="o som desta trilha (muda também a forma no túnel e na constelação)" aria-label="som de ${p.name}">` +
+        SOM_OPCOES.concat(SOM_OPCOES.includes(p.prog) ? [] : [p.prog]).map(g => `<option value="${g}"${g === p.prog ? ' selected' : ''}>${GM_NAME_EN[g]}</option>`).join('') + `</select>`;
+    const menu = p.menu ? `<span class="menu">${som}${bk}</span>` : '';
+    return `<div class="ch${on ? '' : ' off'}${p.hide ? ' oculto' : ''}" title="${tip}"><span class="meter"><i id="mt${i}" style="background:rgb(${c})"></i></span>` +
+      `<span class="nm"><b class="nmb" data-i="${i}" title="abrir o menu do instrumento (som e banco)"><span class="pid" style="color:rgb(${c})" title="número deste instrumento na constelação">${i + 1}</span>${p.name}<i class="car">${p.menu ? '▾' : '▸'}</i></b>${sub}${menu}</span>` +
+      `<canvas class="mini" id="mini${i}" width="108" height="56" title="o caminho de ${p.name.replace(/"/g, '')} no espaço da música (PC1 × PC2, mesma escala para todos): os últimos 8 s fortes, a história fraquinha · clique para ver grande"></canvas>` +
       `<input type="range" class="fd" min="0" max="150" step="5" value="${vol}" data-i="${i}" title="volume: ${vol}%" aria-label="volume de ${p.name}">` +
       `<button class="led m${p.mute ? ' on' : ''}" data-i="${i}" data-a="mute" title="calar" aria-pressed="${p.mute}">M</button>` +
       `<button class="led s${p.solo ? ' on' : ''}" data-i="${i}" data-a="solo" title="ouvir só esta" aria-pressed="${p.solo}">S</button>` +
-      (p.fam === 'guitarra' ? `<button class="led r${partSoar(p) ? ' on' : ''}" data-i="${i}" data-a="soar" title="deixar soar: cada nota continua vibrando por baixo das próximas, como corda solta (até a mesma nota voltar)" aria-pressed="${partSoar(p)}">~</button>` : '') + `</div>`; }).join('');
+      `<button class="led e${p.hide ? '' : ' on'}" data-i="${i}" data-a="hide" title="${p.hide ? 'mostrar' : 'esconder'} este instrumento na constelação (o som continua)" aria-pressed="${!p.hide}">👁</button>` +
+      (p.fam === 'guitarra' ? `<button class="led r${partSoar(p) ? ' on' : ''}" data-i="${i}" data-a="soar" title="deixar soar: cada nota continua vibrando por baixo das próximas, como corda solta (até a mesma nota voltar)" aria-pressed="${partSoar(p)}">~</button>` : '<span></span>') + `</div>`; }).join('');
   list.querySelectorAll('button').forEach(b => b.onclick = () => { const p = PARTS[+b.dataset.i];
     if(b.dataset.a === 'soar'){ p.soar = !partSoar(p); renderBand(); return; }   // só muda o som: não precisa refiltrar as notas
+    if(b.dataset.a === 'hide'){ p.hide = !p.hide; renderBand(); return; }   // só esconde no desenho da constelação
     p[b.dataset.a] = !p[b.dataset.a]; applyParts(); });
   list.querySelectorAll('input.fd').forEach(r => { r.oninput = () => { const p = PARTS[+r.dataset.i]; p.vol = +r.value / 100; r.title = 'volume: ' + r.value + '%'; if(p.drums && typeof setDrumLevel === 'function') setDrumLevel(); };
     r.onchange = () => r.blur(); });
-  list.querySelectorAll('select.bk').forEach(sl => sl.onchange = () => { const p = PARTS[+sl.dataset.i]; p.bank = sl.value; tbEnsure(p); bandSrcLabel(); sl.blur(); });
+  list.querySelectorAll('select.bk:not(.som)').forEach(sl => sl.onchange = () => { const p = PARTS[+sl.dataset.i]; p.bank = sl.value; tbEnsure(p); bandSrcLabel(); sl.blur(); });
+  list.querySelectorAll('select.som').forEach(sl => sl.onchange = () => { const p = PARTS[+sl.dataset.i]; somTroca(p, +sl.value); sl.blur(); });
+  list.querySelectorAll('b.nmb').forEach(b => b.onclick = e => { const p = PARTS[+b.dataset.i]; p.menu = !p.menu; renderBand(); });
   if(typeof vozRow === 'function') vozRow(list);   // voz gravada (voz.js) entra no topo
+  if(typeof fretTrkFill === 'function') fretTrkFill();   // braço da guitarra: escolher a trilha
   const all = document.getElementById('bandAll'), none = document.getElementById('bandMuteAll');
   if(all) all.disabled = !(anySolo || PARTS.some(p => p.mute));
   if(none) none.disabled = !anySolo && PARTS.every(p => p.mute);
@@ -157,7 +185,7 @@ function bandDemo(){
                 [81,12,.25],[79,12.25,.25],[76,12.5,.25],[74,12.75,.25],[71,13,.5],[69,13.5,.5],[67,14,.5],[64,14.5,1.5]];
   solo.forEach(([m, b, d]) => add(3, 3, 30, m, 48 + b, d, .9));
   return {notes: notes.sort((a, b) => a.s - b.s || a.m - b.m), drums: drums.sort((a, b) => a.s - b.s || a.m - b.m), bpm: 112, beatsPerBar: 4, length: 64,
-    names: {0:'guitarra limpa', 1:'baixo', 2:'guitarra base (overdrive)', 3:'guitarra solo (distorcida)'}};
+    names: {0:'Clean Guitar', 1:'Bass', 2:'Rhythm Guitar (overdrive)', 3:'Lead Guitar (distortion)'}};
 }
 
 // ---------- som gravado por instrumento (FluidR3 GM, CC BY 3.0) ----------

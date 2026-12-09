@@ -106,7 +106,7 @@ function formaAtaque(ctx, x, y, forma, m, age, FL, v, R0){
     g.addColorStop(0, rgba(core, al)); g.addColorStop(0.3, rgba(c, al * 0.45)); g.addColorStop(1, rgba(c, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill(); };
   const ring = (R, al, lw) => { ctx.strokeStyle = rgba(c, al); ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke(); };
   if(forma === 'piano'){ if(u > 0.6) return; const a = Math.pow(1 - u / 0.6, 2);   // martelo: faísca curta e pequena, branca no miolo
-    glow(R0 * 0.45 * (0.6 + 0.4 * vv), 0.85 * a, mix(c, [255, 255, 255], 0.75)); return; }
+    glow(R0 * 0.35 * (0.6 + 0.4 * vv), 0.5 * a, mix(c, [255, 255, 255], 0.3)); return; }   // menor e quase sem branco
   if(forma === 'corda'){ const a = Math.pow(1 - u, 1.5);   // beliscada: dois anéis finos na cor da nota, sem branco
     ring(R0 * (0.15 + 0.5 * u), 0.7 * a, 1.2); ring(R0 * (0.1 + 0.3 * u), 0.45 * a, 0.8); return; }
   if(forma === 'baixo' || forma === 'contrabaixo'){ const a = Math.pow(1 - u, 1.2);   // grave: pulso largo e escuro, devagar

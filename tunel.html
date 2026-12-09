@@ -97,13 +97,13 @@
   #cv{touch-action:none}
   .zoomGrp{display:inline-flex}.zoomGrp button{min-width:30px}.zoomGrp #zReset{min-width:52px}
   /* quadro banda = mesa de som: um canal por instrumento — medidor que pisca quando ele toca, nome + instrumento, fader discreto, LEDs de mudo/solo */
-  #band{order:4;width:330px;padding:8px}
+  #band{order:4;width:356px;padding:8px}
   .ch .pid{display:inline-block;min-width:14px;margin-right:5px;font-variant-numeric:tabular-nums;font-weight:700}
   .ch canvas.mini{width:54px;height:28px;border-radius:3px;border:1px solid var(--edge)}
   #bandList{display:flex;flex-direction:column;gap:2px}
   .ch .bk{display:block;margin-top:2px;font-size:11px;padding:0 2px;max-width:100%;opacity:.8}
   .ch .bk:hover,.ch .bk:focus{opacity:1}
-  .ch{display:grid;grid-template-columns:4px minmax(0,1fr) 54px 60px 20px 20px 20px;align-items:center;gap:8px;min-height:30px;padding:2px 4px;border-radius:4px}
+  .ch{display:grid;grid-template-columns:4px minmax(0,1fr) 54px 60px 20px 20px 20px 20px;align-items:center;gap:8px;min-height:30px;padding:2px 4px;border-radius:4px}
   .ch:hover{background:rgba(255,255,255,.03)}
   .ch.off .nm,.ch.off .meter{opacity:.35}
   .meter{width:4px;height:22px;border-radius:2px;background:rgba(255,255,255,.06);position:relative;overflow:hidden}
@@ -122,6 +122,10 @@
   .led.m.on{color:#fff;background:rgba(229,72,77,.22);border-color:rgba(229,72,77,.75);box-shadow:0 0 6px rgba(229,72,77,.45)}
   .led.s.on{color:#141414;background:var(--solo);border-color:var(--solo);box-shadow:0 0 6px rgba(240,176,60,.5)}
   #seek{width:120px;vertical-align:middle}#seekV{display:inline-block;min-width:76px;font-variant-numeric:tabular-nums}
+  .led.e{font-size:9px;opacity:.55} .led.e.on{opacity:1;border-color:rgba(255,255,255,.35)}   /* olho: aparece na constelação */
+  .ch.oculto .nm b{opacity:.45;text-decoration:line-through}
+  .ch b.nmb{cursor:pointer} .ch b.nmb .car{font-style:normal;font-size:9px;margin-left:4px;opacity:.5}
+  .ch .menu{display:flex;flex-direction:column;gap:3px;margin-top:3px}
   .led.r.on{color:#fff;background:rgba(80,190,220,.2);border-color:rgba(80,190,220,.7);box-shadow:0 0 6px rgba(80,190,220,.4)}   /* deixar soar */
   /* posição do quadro: só aparece ao passar o mouse (no toque fica sempre) */
   .box .posSel{opacity:0;transition:opacity .15s}
@@ -184,11 +188,13 @@
   <div class="grp g-look">
     <button id="front">vista: lado</button>
     <select id="memSel" hidden title="memória da constelação: órbita = o passado gira em volta e se afasta, preenchendo o espaço · rastro = os últimos 12 s fortes e o resto quase some · escultura = tudo fica e a forma vai se solidificando" aria-label="memória da constelação"><option value="orbita">memória: órbita</option><option value="rastro">memória: rastro</option><option value="escultura">memória: escultura</option></select>
+    <select id="corSel" hidden title="cor do caminho: a nota que o instrumento toca (o instrumento se reconhece pela textura do traço) · ou a cor de cada instrumento" aria-label="cor do caminho"><option value="nota">caminho: cor da nota</option><option value="instrumento">caminho: cor do instrumento</option></select>
+    <label id="memAlphaL" hidden title="quanto a memória aparece (transparência da história): 0% = só o presente · 100% = normal · 200% = memória forte"><input id="memAlpha" type="range" min="0" max="200" step="5" value="100" aria-label="força da memória"><output id="memAlphaV">100%</output></label>
     <button id="cam" class="on">câmera segue</button>
     <span class="zoomGrp" role="group" aria-label="zoom"><button id="zOut" title="afastar (roda do mouse ou pinça)" aria-label="afastar">−</button><button id="zReset" title="volta ao zoom normal e recentraliza a cena">100%</button><button id="zIn" title="aproximar (roda do mouse ou pinça)" aria-label="aproximar">+</button></span>
     <button id="giroBtn" class="on" title="o túnel gira em volta do próprio eixo com o tempo · a velocidade fica em ⚙ › desenho › movimento">túnel gira</button>
     <button id="snd" class="on">som ligado</button>
-    <select id="temaTop" title="tema de cores"><option value="luz">tema: luz</option><option value="rock">tema: rock</option></select>
+    <select id="temaTop" title="tema de cores: luz = 12 cores bem distintas (padrão) · luz física = a nota levada à luz (F♯, G e G♯ ficam vermelhos) · rock = metais"><option value="luz">tema: luz</option><option value="fisica">tema: luz física</option><option value="rock">tema: rock</option></select>
     <select id="instr" title="timbre do som do app"><option value="synth">timbre: sintético</option><option value="piano">timbre: piano</option></select>
     <button id="gear">⚙ camadas</button>
     <button id="expBtn">⤓ exportar</button>
@@ -231,16 +237,16 @@
 <div id="art" class="box"><canvas id="artc"></canvas><div class="cap"><span>teia da música</span><span><button id="artClr">limpar</button> <button id="artSave">⤓ png</button></span></div></div>
 <div id="drum" class="box" style="display:none"><canvas id="drumc"></canvas><div class="cap"><span title="clique nas peças pra tocar">bateria</span><span class="rtabs"><span id="drumSrc"></span><select class="posSel" data-k="posBateria" title="onde fica este quadro"></select></span></div></div>
 <div id="roll" class="box"><canvas id="rollc"></canvas><div class="cap"><span>teclado</span><span class="rtabs"><select id="rollLbl" title="o que aparece escrito nas teclas" aria-label="nomes nas teclas"><option value="nota">nome da nota</option><option value="mac">tecla do computador</option><option value="nada">sem nomes</option></select><select class="posSel" data-k="posTeclado" title="onde fica este quadro"></select></span></div></div>
-<div id="fretBox" class="box"><canvas id="fretc"></canvas><div class="cap"><span>guitarra · violão</span><span class="rtabs"><select id="fretPos" title="onde a mão está no braço: automático (pelo som) ou travado numa casa"><option value="auto">posição: auto</option></select><select class="posSel" data-k="posGuitarra" title="onde fica este quadro"></select></span></div></div>
+<div id="fretBox" class="box"><canvas id="fretc"></canvas><div class="cap"><span id="fretCap">guitarra · violão</span><span class="rtabs"><select id="fretTrk" title="que trilha o braço mostra: base, solo ou todas (cada nota leva o número da trilha)" aria-label="trilha do braço"><option value="auto">todas as guitarras</option></select><select id="fretAfin" title="afinação do braço (Guns N' Roses e muito rock: meio tom abaixo) · baixo: 4 cordas" aria-label="afinação"></select><select id="fretPos" title="onde a mão está no braço: automático (pelo som) ou travado numa casa"><option value="auto">posição: auto</option></select><select class="posSel" data-k="posGuitarra" title="onde fica este quadro"></select></span></div></div>
 <div id="band" class="box" style="display:none"><div id="bandList"></div><div class="cap"><span title="cada trilha do MIDI com o seu instrumento · M cala · S ouve só ela">banda</span><span class="rtabs"><span id="bandSrc"></span><button id="bandAll" title="todas as trilhas voltam a tocar (tira mudo e solo)">ouvir todos</button><button id="bandMuteAll" title="cala todas as trilhas · depois ligue só as que quiser com M">calar todos</button><button id="vozBtn" title="juntar uma voz gravada (wav, mp3…) que começa no tempo 0 desta música: ela toca junto com a banda, no lugar da trilha de voz do MIDI">🎤 juntar voz</button><select class="posSel" data-k="posBanda" title="onde fica este quadro"></select></span></div></div>
 <div id="tuner" class="box"><canvas id="tunc"></canvas><div class="cap"><span>afinador</span><span id="tunInfo">A4 = 440 Hz</span></div></div>
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 
 <script src="tunel/midi-parse.js"></script>
 <script src="tunel/bateria.js?v=20261208f"></script>
-<script src="tunel/banda.js?v=20261208h"></script>
-<script src="tunel/formas.js?v=20261208c"></script>
-<script src="tunel/trajeto.js?v=20261208h"></script>
+<script src="tunel/banda.js?v=20261209b"></script>
+<script src="tunel/formas.js?v=20261209"></script>
+<script src="tunel/trajeto.js?v=20261209d"></script>
 <script src="tunel/voz.js?v=20261208"></script>
 <script src="tunel/timbres.js?v=20261208b"></script>
 <!-- ?v= muda quando audio-analysis.js e audio.js mudam juntos: o cache do navegador não mistura versão nova com antiga -->
@@ -265,7 +271,11 @@ const COL_LUZ=COL.map(c=>c.slice());
 const COL_ROCK=(()=>{ const byFifth=[[214,220,230],[226,228,226],[236,226,200],[240,214,150],[236,196,100],[226,172,70],[205,145,62],[215,165,110],[222,190,160],[200,200,200],[176,186,200],[196,206,220]];
   const out=[]; for(let k=0;k<12;k++) out[(k*7)%12]=byFifth[k]; return out; })();
 let ACC=[232,69,30];   // destaque: laranja (luz) ou âmbar do LED do amplificador (rock)
-function applyTheme(){ ACC=L.tema==='rock'?[224,165,64]:[232,69,30]; document.body.classList.toggle('rock',L.tema==='rock'); const src=L.tema==='rock'?COL_ROCK:COL_LUZ; for(let i=0;i<12;i++) COL[i]=src[i].slice(); if(window.artReady) artClear();
+// luz (padrão): as 12 notas em 12 tons igualmente espaçados, na mesma ordem do espectro da luz física (C verde → D azul → E violeta →
+// F♯ magenta → G♯ vermelho → A laranja → A♯ amarelo), mas sem as três vermelhas iguais da física (F♯, G, G♯)
+const COL_DIST=(()=>{ const hsl=(h,s,l)=>{ const k=n=>(n+h/30)%12, a=s*Math.min(l,1-l), f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1)); return [Math.round(255*f(0)),Math.round(255*f(8)),Math.round(255*f(4))]; };
+  const out=[]; for(let pc=0;pc<12;pc++){ const h=(120+pc*30)%360; out.push(hsl(h,0.95,h>=200&&h<=280?0.62:0.55)); } return out; })();
+function applyTheme(){ ACC=L.tema==='rock'?[224,165,64]:[232,69,30]; document.body.classList.toggle('rock',L.tema==='rock'); const src=L.tema==='rock'?COL_ROCK:L.tema==='fisica'?COL_LUZ:COL_DIST; for(let i=0;i<12;i++) COL[i]=src[i].slice(); if(window.artReady) artClear();
   const tt=document.getElementById('temaTop'); if(tt) tt.value=L.tema||'luz'; const ts=document.getElementById('temaSel'); if(ts) ts.value=L.tema||'luz'; if(typeof renderBand==='function') renderBand(); }
 const rgba=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
 const col=(m,a=1)=>rgba(COL[((m%12)+12)%12],a);
@@ -447,7 +457,7 @@ const LAYERS=[
   ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
   ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação']]],
 ];
-const DEF={rotuloTecla:'nota',tema:'luz',somBateria:'rock',kitBateria:'estudio',bancoInstr:'musyng',afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'trajeto',constMem:'orbita'};
+const DEF={rotuloTecla:'nota',corCaminho:'nota',tema:'luz',somBateria:'rock',kitBateria:'estudio',bancoInstr:'musyng',afinador:true,bateria:true,ritmo:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'trajeto',constMem:'orbita'};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 if(!L.trajetoPadrao){ L.trajetoPadrao=true; L.constPos='trajeto'; }
@@ -502,7 +512,7 @@ function buildPanel(){
   tab.som+=`<div class="cshort">timbre na barra de cima · volume, mudo e solo de cada instrumento na mesa de som (quadro banda)</div>`;
   tab.qua+=`<h2>quadros dos instrumentos</h2>`+POS_BOXES.map(([k,lab])=>`<label class="posRow">${lab} <select class="posSel" data-k="${k}"></select></label>`).join('');
   const aba=L.aba||'des';
-  let h=`<div class="ptop"><select id="temaSel" title="tema de cores"><option value="luz">tema: luz</option><option value="rock">tema: rock</option></select>
+  let h=`<div class="ptop"><select id="temaSel" title="tema de cores"><option value="luz">tema: luz</option><option value="fisica">tema: luz física</option><option value="rock">tema: rock</option></select>
       <div class="presets"><button id="pClean" title="só o essencial">limpo</button><button id="pFull" title="tudo ligado">completo</button></div></div>
     <div class="ptabs" role="tablist">`+[['des','desenho'],['som','som'],['qua','quadros']].map(([k,t])=>`<button role="tab" data-t="${k}" class="${aba===k?'on':''}" aria-selected="${aba===k}">${t}</button>`).join('')+`</div>`;
   ['des','som','qua'].forEach(k=>{ h+=`<div class="pane" data-t="${k}" role="tabpanel"${aba===k?'':' hidden'}>${tab[k]}</div>`; });
@@ -554,10 +564,12 @@ bind('bpm','bpm',v=>v+' bpm');
 $('cam').onclick=()=>{ st.follow=!st.follow; $('cam').textContent=st.follow?'câmera segue':'câmera fixa'; $('cam').classList.toggle('on',st.follow); };
 const VIEWS={lado:{yaw:-0.42,pitch:0.32,label:'vista: lado'},frente:{yaw:1.5707,pitch:0.12,label:'vista: frente'},viagem:{yaw:-1.5707,pitch:0.0001,label:'vista: viagem ✈'},orbita:{yaw:-0.42,pitch:0.3,label:'vista: órbita ⟳'},constelacao:{yaw:-0.5,pitch:0.32,label:'vista: constelação ✶'}};
 const HINT0=document.getElementById('hint').textContent;
-function memSync(){ const el=$('memSel'); if(!el) return; el.hidden=!(st.view==='constelacao'&&L.constPos==='trajeto'); el.value=L.constMem||'orbita'; }
+function memSync(){ const el=$('memSel'); if(!el) return; const on=st.view==='constelacao'&&L.constPos==='trajeto'; el.hidden=!on; el.value=L.constMem||'orbita'; $('memAlphaL').hidden=!on; $('corSel').hidden=!on; $('corSel').value=L.corCaminho||'nota'; const v=L.memAlpha==null?100:L.memAlpha; $('memAlpha').value=v; $('memAlphaV').textContent=v+'%'; }
 function setView(v){ st.view=v; memSync(); st.yaw=VIEWS[v].yaw; st.pitch=VIEWS[v].pitch; $('front').textContent=VIEWS[v].label; $('front').classList.toggle('on',v!=='lado');
   if(v!=='constelacao'){ $('hint').textContent=HINT0; $('hint').dataset.c=''; } }
 $('memSel').onchange=()=>{ L.constMem=$('memSel').value; saveL(); $('memSel').blur(); };
+$('corSel').onchange=()=>{ L.corCaminho=$('corSel').value; saveL(); $('corSel').blur(); };
+$('memAlpha').oninput=()=>{ L.memAlpha=+$('memAlpha').value; $('memAlphaV').textContent=L.memAlpha+'%'; }; $('memAlpha').onchange=()=>{ saveL(); $('memAlpha').blur(); };
 $('front').onclick=()=>{ const order=['lado','frente','viagem','orbita','constelacao']; setView(order[(order.indexOf(st.view)+1)%order.length]); };
 { const hv=(location.hash.match(/view=(\w+)/)||[])[1]; if(hv&&VIEWS[hv]) setView(hv); }
 $('snd').onclick=()=>{ st.sound=!st.sound; $('snd').textContent=st.sound?'som ligado':'som desligado'; $('snd').classList.toggle('on',st.sound); };
@@ -566,7 +578,7 @@ $('expBtn').onclick=()=>{ $('panel').classList.remove('open'); $('gear').classLi
 if(/pedal/.test(location.hash)){ L.pedal=true; }
 { const hc=(location.hash.match(/cone=(ouvido|kepler|ar)/)||[])[1]; if(hc) L.cone=hc; if(/[#&]inverter\b/.test(location.hash)) L.inverter=true; }
 { const hp=(location.hash.match(/pos=(teoria|pca|trajeto)/)||[])[1]; if(hp) L.constPos=hp; }
-{ const ht=(location.hash.match(/tema=(luz|rock)/)||[])[1]; if(ht) L.tema=ht; }
+{ const ht=(location.hash.match(/tema=(luz|fisica|rock)/)||[])[1]; if(ht) L.tema=ht; }
 $('temaTop').onchange=()=>{ L.tema=$('temaTop').value; saveL(); applyTheme(); $('temaTop').blur(); };
 applyTheme();
 if(/panel/.test(location.hash)){ $('panel').classList.add('open'); $('gear').classList.add('on'); }
@@ -782,7 +794,7 @@ function drawPianoRoll(NOW){
   if(rollc.width!==w*dpr||rollc.height!==h*dpr){ rollc.width=w*dpr; rollc.height=h*dpr; rollc.style.width=w+'px'; rollc.style.height=h+'px'; }
   const X=rctx; X.setTransform(dpr,0,0,dpr,0,0);
   X.globalCompositeOperation='source-over'; X.fillStyle='#050506'; X.fillRect(0,0,w,h);
-  const PASTH=LIVE?0:Math.round(h*0.26);   // tocando MIDI: o que já soou continua descendo abaixo do teclado
+  const PASTH=0;   // a nota que já tocou some (sem memória embaixo do teclado: limpa a leitura)
   const lo=Math.max(21,LOW-1), hi=Math.min(108,HIGH+1), n=hi-lo+1, kw=w/n, KH=Math.min(34,h*0.18), top=h-KH-PASTH;
   ROLLG={lo,hi,kw,top,w,h};
   const AHEAD=6, PX=top/AHEAD;   // 6 tempos de futuro caindo
@@ -812,9 +824,9 @@ function drawPianoRoll(NOW){
   // clarão no ataque
   X.globalCompositeOperation='lighter';
   Object.keys(lit).forEach(k=>{ const m=+k, a=lit[k].age; if(!L.clarao||a>FL) return; const al=Math.pow(1-a/FL,1.6);
-    const cx=(m-lo+0.5)*kw, g=X.createRadialGradient(cx,top,0,cx,top,kw*4+10);
-    g.addColorStop(0,`rgba(255,255,255,${0.9*al})`); g.addColorStop(1,'rgba(255,255,255,0)');
-    X.fillStyle=g; X.fillRect(cx-kw*4-10,top-kw*4-10,kw*8+20,kw*8+20); });
+    const cx=(m-lo+0.5)*kw, R=kw*2+6, g=X.createRadialGradient(cx,top,0,cx,top,R);   // clarão do ataque: pequeno e na cor da nota (antes branco e grande)
+    g.addColorStop(0,col(m,0.55*al)); g.addColorStop(1,col(m,0));
+    X.fillStyle=g; X.fillRect(cx-R,top-R,R*2,R*2); });
   X.globalCompositeOperation='source-over';
   X.fillStyle='rgba(255,255,255,0.5)'; X.fillRect(0,top,w,1);
 }
@@ -1335,22 +1347,39 @@ if(typeof window!=='undefined'){ window.__takeToMidi=takeToMidi; window.__audioO
 // ================= braço do violão (aba do piano roll) =================
 // afinação padrão, 15 trastes; escolhe a digitação: a janela de 4 trastes (+ cordas soltas) que cobre mais notas,
 // perto da pestana e sem pular à toa; as outras posições possíveis da mesma nota aparecem apagadas
-const TUNING=[40,45,50,55,59,64], NFRET=19; let FRETG=null, fretP=0, fretBand=0; const STRING_OF={};   // nota → corda (guitarra MIDI)
+const TUNING=[40,45,50,55,59,64], NFRET=19;   // afinação atual (muda pelo seletor: o array é o mesmo, o conteúdo troca)
+const AFINACOES={padrao:{n:'guitar · standard (E)',t:[40,45,50,55,59,64]}, meio:{n:'guitar · ½ step down (E♭)',t:[39,44,49,54,58,63]}, inteiro:{n:'guitar · 1 step down (D)',t:[38,43,48,53,57,62]}, dropd:{n:'guitar · drop D',t:[38,45,50,55,59,64]},
+  baixo:{n:'bass 4 · standard (E)',t:[28,33,38,43]}, baixomeio:{n:'bass 4 · ½ step down (E♭)',t:[27,32,37,42]}, baixo5:{n:'bass 5 · B E A D G',t:[23,28,33,38,43]}};
+const NOTE_EN=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function afinacao(k){ const a=AFINACOES[k]||AFINACOES.padrao; TUNING.length=0; a.t.forEach(x=>TUNING.push(x)); for(const m in STRING_OF) delete STRING_OF[m]; }
+// trilha de baixo escolhida: o braço vira baixo (na mesma "família" de afinação: meio tom abaixo continua meio tom abaixo)
+function afinacaoAuto(){ const v=$('fretTrk')&&$('fretTrk').value, p=v&&/^\d+$/.test(v)?PARTS[+v]:null, k=L.afinacao||'padrao', bass=!!(p&&p.fam==='baixo');
+  const kk=bass&&!/^baixo/.test(k)?(k==='meio'?'baixomeio':'baixo'):(!bass&&/^baixo/.test(k)?(k==='baixomeio'?'meio':'padrao'):k); if(TUNING.join()!==(AFINACOES[kk]||AFINACOES.padrao).t.join()) afinacao(kk);
+  const cap=$('fretCap'), ct=bass?'baixo · '+TUNING.length+' cordas':'guitarra · violão'; if(cap&&cap.textContent!==ct) cap.textContent=ct; } let FRETG=null, fretP=0, fretBand=0; const STRING_OF={};   // nota → corda (guitarra MIDI)
 const fretc=document.getElementById('fretc'), fctx=fretc.getContext('2d');
 const fretX=(f,x0,x1)=>{ const k=1/(1-Math.pow(2,-(NFRET+0.6)/12)); return x0+(x1-x0)*k*(1-Math.pow(2,-f/12)); };
 function fretPlace(ms,p){ const used=new Set(), out=[]; let lastS=-1;
   if(L.violaoMidi && ms.length && ms.every(m=>STRING_OF[m]!=null)) return ms.map(m=>({m,s:STRING_OF[m],f:m-TUNING[STRING_OF[m]]})).filter(x=>x.f>=0&&x.f<=NFRET);   // corda exata
-  ms.forEach(m=>{ for(let s2=lastS+1;s2<6;s2++){ if(used.has(s2)) continue; const f=m-TUNING[s2]; if(f<0||f>NFRET) continue;
+  ms.forEach(m=>{ for(let s2=lastS+1;s2<TUNING.length;s2++){ if(used.has(s2)) continue; const f=m-TUNING[s2]; if(f<0||f>NFRET) continue;
       if(f===0||(f>=p&&f<=p+4)){ used.add(s2); out.push({m,s:s2,f}); lastS=s2; return; } } });
   return out; }
-function fretMidiAt(x,y){ if(!FRETG) return null; const {x0,x1,y0,y1,sg}=FRETG; const s2=Math.round((y1-y)/sg); if(s2<0||s2>5) return null;
+function fretMidiAt(x,y){ if(!FRETG) return null; const {x0,x1,y0,y1,sg}=FRETG; const s2=Math.round((y1-y)/sg); if(s2<0||s2>TUNING.length-1) return null;
   let f=0; if(x>=x0){ f=NFRET; for(let k=1;k<=NFRET;k++){ if(x<fretX(k,x0,x1)){ f=k; break; } } } return TUNING[s2]+f; }
+// braço da guitarra por trilha: base e solo separados (ou todas, com o número da trilha em cada nota)
+function fretTrkFill(){ const s=$('fretTrk'); if(!s) return; const prev=s.value||'auto';
+  const gs=PARTS.map((p,i)=>[p,i]).filter(([p])=>!p.drums&&(p.fam==='guitarra'||p.fam==='baixo'));
+  s.innerHTML='<option value="auto">todas as guitarras</option>'+gs.map(([p,i])=>`<option value="${i}">${i+1} · ${p.name.trim().replace(/[<>&"]/g,'')}</option>`).join('')+'<option value="tudo">tudo (todas as trilhas)</option>';
+  s.value=[...s.options].some(o=>o.value===prev)?prev:'auto'; }
+function fretOk(n){ const v=$('fretTrk').value; if(LIVE||v==='tudo') return true; const p=n[5]!=null?PARTS[n[5]]:null;
+  if(v==='auto'){ const hasG=PARTS.some(q=>q.fam==='guitarra'); return !hasG||(p&&p.fam==='guitarra'); } return n[5]===+v; }
+function fretMulti(){ const v=$('fretTrk').value; return !LIVE&&(v==='auto'||v==='tudo')&&PARTS.filter(p=>p.fam==='guitarra').length>1; }
 function drawFret(X,w,h,NOW){
-  const x0=24, x1=w-6, y0=13, y1=h-15, sg=(y1-y0)/5; FRETG={x0,x1,y0,y1,sg};
+  afinacaoAuto(); const NS=TUNING.length;
+  const x0=24, x1=w-6, y0=13, y1=h-15, sg=(y1-y0)/(NS-1); FRETG={x0,x1,y0,y1,sg};
   const sy=s2=>y1-s2*sg;   // corda mais grave embaixo, Mi agudo em cima (como na tablatura)
   X.fillStyle='#17120d'; X.fillRect(x0,y0-6,x1-x0,y1-y0+12);
   // janela da mão
-  const act=notesIn(NOW-1.5,NOW).filter(n=>n[1]<=NOW && L[n[3]]);
+  const act=notesIn(NOW-1.5,NOW).filter(n=>n[1]<=NOW && L[n[3]] && fretOk(n));
   const live=act.filter(n=>n[1]+n[2]>NOW+(LIVE?-1e-9:0)||(LIVE&&HELD[n[0]]&&HELD[n[0]].note[1]===n[1]));
   const ms=[...new Set(live.map(n=>n[0]))].sort((a,b)=>a-b);
   const lock=$('fretPos').value;
@@ -1366,16 +1395,16 @@ function drawFret(X,w,h,NOW){
   X.fillStyle='#d8d2c2'; X.fillRect(x0-2,y0-6,3,y1-y0+12);
   X.font='9px Menlo'; X.fillStyle='#77776f'; X.textAlign='center';
   [3,5,7,9,12,15,17,19].forEach(f=>X.fillText(f,(fretX(f-1,x0,x1)+fretX(f,x0,x1))/2,h-3));
-  for(let s2=0;s2<6;s2++){ X.strokeStyle='rgba(220,215,200,0.55)'; X.lineWidth=0.7+(5-s2)*0.22; X.lineCap='round'; X.beginPath(); X.moveTo(x0,sy(s2)); X.lineTo(x1,sy(s2)); X.stroke();
-    X.fillStyle='#8a8a82'; X.fillText(['E','A','D','G','B','e'][s2],10,sy(s2)+3); }
+  for(let s2=0;s2<NS;s2++){ X.strokeStyle='rgba(220,215,200,0.55)'; X.lineWidth=0.7+(NS-1-s2)*0.22*(NS<6?1.6:1); X.lineCap='round'; X.beginPath(); X.moveTo(x0,sy(s2)); X.lineTo(x1,sy(s2)); X.stroke();
+    X.fillStyle='#8a8a82'; const sn=NOTE_EN[TUNING[s2]%12]; X.fillText(s2===NS-1&&NS===6?sn.toLowerCase():sn,10,sy(s2)+3); }
   const posX=f=>f===0?x0-9:(fretX(f-1,x0,x1)+fretX(f,x0,x1))/2;
   // outras posições possíveis (apagadas)
-  ms.forEach(m=>{ for(let s2=0;s2<6;s2++){ const f=m-TUNING[s2]; if(f<0||f>NFRET) continue; X.strokeStyle=col(m,0.35); X.lineWidth=1; X.beginPath(); X.arc(posX(f),sy(s2),Math.min(6,sg*0.36),0,7); X.stroke(); } });
+  ms.forEach(m=>{ for(let s2=0;s2<NS;s2++){ const f=m-TUNING[s2]; if(f<0||f>NFRET) continue; X.strokeStyle=col(m,0.35); X.lineWidth=1; X.beginPath(); X.arc(posX(f),sy(s2),Math.min(6,sg*0.36),0,7); X.stroke(); } });
   // rastro curto das notas que acabaram de soar
   act.filter(n=>!ms.includes(n[0])).forEach(n=>{ const pl=fretPlace([n[0]],fretP)[0]; if(!pl) return; const age=NOW-(n[1]+n[2]); if(age<0) return;
     X.fillStyle=col(n[0],Math.max(0,0.5*(1-age/1.5))); X.beginPath(); X.arc(posX(pl.f),sy(pl.s),Math.min(5,sg*0.3),0,7); X.fill(); });
   // previsão: as próximas notas (até 2 tempos) aparecem como anéis que se fecham sobre a casa onde vão soar
-  if(!LIVE){ const AH=2, nx=notesIn(NOW,NOW+AH).filter(n=>n[1]>NOW && L[n[3]]);
+  if(!LIVE){ const AH=2, nx=notesIn(NOW,NOW+AH).filter(n=>n[1]>NOW && L[n[3]] && fretOk(n));
     const byT={}; nx.forEach(n=>{ const k=n[1].toFixed(3); (byT[k]=byT[k]||[]).push(n[0]); });
     Object.keys(byT).forEach(k=>{ const t=+k, u=(t-NOW)/AH, msN=[...new Set(byT[k])].sort((a,b)=>a-b);
       fretPlace(msN,fretP).forEach(pl=>{ const x=posX(pl.f), y=sy(pl.s), r0=Math.min(7.5,sg*0.44);
@@ -1386,13 +1415,17 @@ function drawFret(X,w,h,NOW){
     const n=live.filter(q=>q[0]===pl.m).sort((a,b)=>b[1]-a[1])[0], age=n?NOW-n[1]:9;
     if(L.clarao && age<FL){ const g=X.createRadialGradient(x,y,0,x,y,r*3.2); g.addColorStop(0,`rgba(255,255,255,${0.9*(1-age/FL)})`); g.addColorStop(1,'rgba(255,255,255,0)'); X.fillStyle=g; X.beginPath(); X.arc(x,y,r*3.2,0,7); X.fill(); }
     X.fillStyle=col(pl.m); X.beginPath(); X.arc(x,y,r,0,7); X.fill();
-    X.fillStyle='#050506'; X.font='bold 8px Menlo'; X.fillText(nm(pl.m%12).replace('♯','#').replace('♭','b'),x,y+3); });
+    X.fillStyle='#050506'; X.font='bold 8px Menlo'; X.fillText(nm(pl.m%12).replace('♯','#').replace('♭','b'),x,y+3);
+    if(n && n[5]!=null && fretMulti()){ const pal=L.tema==='rock'?PART_COL_ROCK:PART_COL; X.fillStyle=rgba(pal[n[5]%pal.length],0.95); X.font='bold 9px Menlo'; X.fillText(String(n[5]+1),x+r+5,y-r+4); } });   // de qual trilha é a nota (número da legenda)
   X.textAlign='left';
 }
 if(L.rollMode==='violao'){ L.posGuitarra='bc'; L.posTeclado='off'; } delete L.rollMode; syncPosFlags(); placeBoxes(); wirePos();   // preferência antiga (aba única)
 
 for(let f=1;f<=15;f++){ const o=document.createElement('option'); o.value=String(f); o.textContent='posição: casa '+f; $('fretPos').appendChild(o); }
 $('fretPos').onchange=()=>$('fretPos').blur();
+$('fretTrk').onchange=()=>$('fretTrk').blur();
+{ const fa=$('fretAfin'); fa.innerHTML=Object.entries(AFINACOES).map(([k,a])=>`<option value="${k}">${a.n}</option>`).join(''); fa.value=L.afinacao||'padrao'; afinacao(fa.value);
+  fa.onchange=()=>{ L.afinacao=fa.value; saveL(); afinacao(fa.value); fa.blur(); }; }
 $('rollLbl').value=L.rotuloTecla||'nota'; $('rollLbl').onchange=()=>{ L.rotuloTecla=$('rollLbl').value; saveL(); $('rollLbl').blur(); };
 let fretDown=null;
 fretc.addEventListener('pointerdown',e=>{ if(!LIVE) return; const r=fretc.getBoundingClientRect(), m=fretMidiAt(e.clientX-r.left,e.clientY-r.top); if(m==null) return;
