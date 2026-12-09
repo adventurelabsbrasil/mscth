@@ -427,6 +427,10 @@ function kitAngle(p){
 function drumFreq(m, p){ return NOTE_FREQ[m] != null ? NOTE_FREQ[m] : DRUM_FREQ[p] != null ? DRUM_FREQ[p] : 70; }
 function drumBand(m, p){ const b = Math.max(0, Math.min(1, (104 - drumFreq(m, p)) / 66)); return (typeof L !== 'undefined' && L.inverter) ? 1 - b : b; }   // 0 = dentro · 1 = fora; normal: grave fora, invertido: grave dentro (igual às notas)
 
+// diâmetro típico de cada peça (polegadas) → tamanho na constelação, proporcional ao real (caixa de 14" = 1)
+const DRUM_DIAM = {kick:22, snare:14, clap:14, tom1:10, tom2:12, floor:14, floor2:16, hh:14, ride:21, crash:17, crash2:18, splash:9, china:18, tamb:10, cow:6, sticks:4};
+const drumSize = p => Math.sqrt((DRUM_DIAM[p] || 12) / 14) * ((DRUM_DIAM[p] || 12) / 14);   // ~ diâmetro^1,5: o grande fica bem maior, o pequeno não some
+const CONST_KIT_R = 270;   // raio do cilindro da bateria (antes 200): mais espaço entre as peças e longe das notas
 // constelação: cada peça é uma estrela fixa num cilindro em volta da hélice das notas (ângulo = lugar no kit, altura = frequência);
 // acende e explode na batida e fica acesa fraquinho enquanto a música usa. O bumbo é o chão: um disco embaixo da hélice.
 function drawConstDrums(ctx, P, NOW, SC){
@@ -442,15 +446,15 @@ function drawConstDrums(ctx, P, NOW, SC){
       const R = 120 + 60 * hot;
       for(let i = 0; i <= 64; i++){ const a = i / 64 * 2 * Math.PI, q = P(R * Math.cos(a), (24 - 64.5) * 3.8 - 40, R * Math.sin(a)); if(!isFinite(q[0])){ ok = false; continue; } ok ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); ok = true; }
       ctx.stroke(); return; }
-    const a = -Math.PI / 2 + kitAngle(p), q = P(200 * Math.cos(a), (drumFreq(m, p) - 64.5) * 3.8, 200 * Math.sin(a)); if(!isFinite(q[0])) return;
-    const k = q[3] || 1, f = Math.max(0, 1 - age / st.mem);
-    ctx.fillStyle = rgba(c, 0.25 + 0.3 * f + 0.45 * hot); ctx.beginPath(); ctx.arc(q[0], q[1], (1.6 + 2.5 * hot) * px * k, 0, 7); ctx.fill();
+    const a = -Math.PI / 2 + kitAngle(p), q = P(CONST_KIT_R * Math.cos(a), (drumFreq(m, p) - 64.5) * 3.8, CONST_KIT_R * Math.sin(a)); if(!isFinite(q[0])) return;
+    const k = q[3] || 1, f = Math.max(0, 1 - age / st.mem), sz = drumSize(p);   // tamanho de verdade da peça (caixa = 1)
+    ctx.fillStyle = rgba(c, 0.25 + 0.3 * f + 0.45 * hot); ctx.beginPath(); ctx.arc(q[0], q[1], (2.4 + 3.2 * hot) * sz * px * k, 0, 7); ctx.fill();
     if(!e || age > 8) return;
     const B = (x, y, z) => [q[0] + z * k * 0.9 * px, q[1] - y * k * 0.9 * px, 0, 1];   // de frente pra câmera
     const qc = P(0, (drumFreq(m, p) - 64.5) * 3.8, 0); let dx = q[0] - qc[0], dy = q[1] - qc[1]; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;   // "pra fora" = longe do eixo da hélice, na tela
-    const at = (tb, yy, zz) => [q[0] + (zz + dx * tb * 3) * k * 0.5 * px, q[1] - (yy - dy * tb * 3) * k * 0.5 * px];   // sem eixo do tempo: o tempo vira distância pra fora, o leque escorre
+    const ck = 0.5 * Math.pow(sz, 0.8), at = (tb, yy, zz) => [q[0] + (zz + dx * tb * 3) * k * ck * px, q[1] - (yy - dy * tb * 3) * k * ck * px];   // leque do tamanho do prato   // sem eixo do tempo: o tempo vira distância pra fora, o leque escorre
     if(drawCymbalTrail(ctx, at, m, e.S, e.v, NOW, Math.max(0.3, f), c, SC, -dy, dx, 1)) return;
-    drawDrumBurst(ctx, q[0], q[1], R0 * 0.45 * k * px, c, age * 60 / st.bpm, e.v, m, p, e.S, Math.max(0.4, f), m === RIM);
+    drawDrumBurst(ctx, q[0], q[1], 9 * sz * k * px, c, age * 60 / st.bpm, e.v, m, p, e.S, Math.max(0.4, f), m === RIM);
   });
 }
 
