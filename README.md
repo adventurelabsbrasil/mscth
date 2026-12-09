@@ -80,7 +80,7 @@ Progresso salvo automaticamente via `localStorage`. Barra superior mostra porcen
 
 ## stack
 
-- **HTML/CSS/JS** vanilla: `index.html` (~6500 linhas) e `tunel.html` + `tunel/*.js` (leitor de MIDI, bateria, banda, voz gravada, modo áudio)
+- **HTML/CSS/JS** vanilla: `index.html` (~6500 linhas) e `tunel.html` + `tunel/*.js` (leitor de MIDI, bateria, banda, voz gravada, formas por timbre, trajeto da constelação, modo áudio)
 - **Web Audio API** — síntese em tempo real; amostras quando há rede, síntese quando não há
 - **SVG / Canvas** — Tonnetz, círculo de quintas, túnel 3D
 - **localStorage** — persistência de progresso

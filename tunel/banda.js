@@ -70,7 +70,8 @@ function renderBand(){
         Object.entries(TB_BANKS).map(([id, b]) => `<option value="${id}"${tbBank(p) === id ? ' selected' : ''} title="${b.tip}">${b.nome}</option>`).join('') +
         `<option value="sint"${tbBank(p) === 'sint' ? ' selected' : ''}>sintético</option></select>` : '';
     return `<div class="ch${on ? '' : ' off'}" title="${tip}"><span class="meter"><i id="mt${i}" style="background:rgb(${c})"></i></span>` +
-      `<span class="nm"><b>${p.name}</b>${sub}${bk}</span>` +
+      `<span class="nm"><b><span class="pid" style="color:rgb(${c})" title="número deste instrumento na constelação">${i + 1}</span>${p.name}</b>${sub}${bk}</span>` +
+      `<canvas class="mini" id="mini${i}" width="108" height="56" title="o caminho de ${p.name.replace(/"/g, '')} no espaço da música (PC1 × PC2, mesma escala para todos): os últimos 8 s fortes, a história fraquinha"></canvas>` +
       `<input type="range" class="fd" min="0" max="150" step="5" value="${vol}" data-i="${i}" title="volume: ${vol}%" aria-label="volume de ${p.name}">` +
       `<button class="led m${p.mute ? ' on' : ''}" data-i="${i}" data-a="mute" title="calar" aria-pressed="${p.mute}">M</button>` +
       `<button class="led s${p.solo ? ' on' : ''}" data-i="${i}" data-a="solo" title="ouvir só esta" aria-pressed="${p.solo}">S</button>` +
@@ -90,6 +91,7 @@ function renderBand(){
 // medidor de cada canal: acende quando o instrumento está soando agora (força da nota, caindo depois do ataque)
 const METER = {};
 function bandMeters(NOW){
+  if(typeof trajMinis === 'function') trajMinis(NOW);   // 2D de cada instrumento (trajeto.js)
   const box = document.getElementById('band'); if(!box || box.style.display === 'none' || !PARTS.length) return;
   const lv = {};
   notesIn(NOW - 0.05, NOW + 1e-6).forEach(n => { if(n[1] > NOW || n[1] + n[2] <= NOW || n[5] == null) return; const e = (n[4] == null ? 0.8 : n[4]) * (0.35 + 0.65 * Math.exp(-(NOW - n[1]) * 2.5)); if(e > (lv[n[5]] || 0)) lv[n[5]] = e; });
@@ -224,8 +226,6 @@ function ringAdd(part, m, when, fim, g){
 // (quanto mais distorção, mais pontas e galhos; a parte que soa agora crepita, o passado fica congelado);
 // baixo = onda grossa e lenta (mais grave, ondula mais devagar), que vai assentando enquanto a nota soa.
 
-// espessura do fio por instrumento (multiplica a da nota)
-function partWidthK(part){ if(!part) return 1; if(part.fam === 'baixo') return 1.45; if(part.fam === 'guitarra') return part.drive >= 0.4 ? 0.8 : 0.7; return 1; }
 
 // baixo: desloca os pontos (já na tela) numa onda perpendicular ao fio
 function bassWave(w, HW){
