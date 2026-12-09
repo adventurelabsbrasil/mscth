@@ -21,6 +21,7 @@ function parseMidi(buf){
   if(div === 0) throw new Error('MIDI inválido: divisão de tempo igual a zero');
   // notas e batidas guardam o tick cru (t0, t1); a conversão pra semínimas vem no fim, quando o mapa de andamentos está completo
   const rawNotes = [], rawDrums = [], tempoEv = [], names = {}, prog = new Array(16).fill(0), cc7 = new Array(16).fill(100), cc11 = new Array(16).fill(127); let beatsPerBar = 4;
+  const bendR = new Array(16).fill(2), rpnM = new Array(16).fill(127), rpnL = new Array(16).fill(127), bendEv = [];   // pitch-bend: extensão por canal (RPN 0; padrão ±2 semitons)
   for(let t = 0; t < ntr && p < b.length; t++){
     if(p + 8 > b.length || str(4) !== 'MTrk'){ throw new Error('trilha inválida'); }
     const len = u32(), end = Math.min(p + len, b.length); let tick = 0, run = 0; const open = {};   // trilha que declara mais bytes do que o arquivo tem: lê até onde existe
@@ -45,8 +46,10 @@ function parseMidi(buf){
         const d1 = b[p++], d2 = (type === 0xc0 || type === 0xd0) ? 0 : b[p++];
         const key = ch + ':' + d1;
         if(type === 0xc0) prog[ch] = d1;   // troca de instrumento do canal
+        if(type === 0xe0) bendEv.push({ ch, tick, st: ((d2 << 7 | d1) - 8192) / 8192 * bendR[ch] });
         if(type === 0xb0){
           if(d1 === 7) cc7[ch] = d2; else if(d1 === 11) cc11[ch] = d2;   // volume e expressão do canal
+          else if(d1 === 101) rpnM[ch] = d2; else if(d1 === 100) rpnL[ch] = d2; else if(d1 === 6 && rpnM[ch] === 0 && rpnL[ch] === 0) bendR[ch] = d2;
           else if(d1 === 64){ const down = d2 >= 64; if(pedal[ch] && !down) releaseHeld(ch, tick); pedal[ch] = down; }   // pedal de sustentação
         }
         const cv = (cc7[ch] / 127) * (cc11[ch] / 127);
@@ -74,6 +77,13 @@ function parseMidi(buf){
   const constant = segs.length === 1 && (tempoEv.length === 0 || tempoEv[0].tick === 0);
   const toS = constant ? (tick => tick / div) : beats;
   const notes = rawNotes.map(n => ({ m: n.m, s: toS(n.t0), d: Math.max(0.05, constant ? (n.t1 - n.t0) / div : beats(n.t1) - beats(n.t0)), v: n.v, ch: n.ch, tr: n.tr, prog: n.prog, cv: n.cv }));
+  // curva de bend de cada nota: [[tempos desde o início da nota, semitons]] — o valor no ataque e cada mudança enquanto ela soa
+  const bch = {}; bendEv.forEach(e => (bch[e.ch] = bch[e.ch] || []).push(e)); Object.values(bch).forEach(l => l.sort((x, y) => x.tick - y.tick));
+  rawNotes.forEach((n, k) => { const E = bch[n.ch]; if(!E) return;
+    let lo = 0, hi = E.length; while(lo < hi){ const md = (lo + hi) >> 1; if(E[md].tick <= n.t0) lo = md + 1; else hi = md; }
+    const s0 = toS(n.t0), pts = [[0, lo > 0 ? E[lo - 1].st : 0]];
+    for(let j = lo; j < E.length && E[j].tick < n.t1; j++) pts.push([Math.round((toS(E[j].tick) - s0) * 1e4) / 1e4, Math.round(E[j].st * 1e4) / 1e4]);
+    if(pts.some(q => Math.abs(q[1]) > 1e-3)) notes[k].bend = pts; });
   const drums = rawDrums.map(n => ({ m: n.m, s: toS(n.t0), v: n.v, cv: n.cv }));
   const tempos = segs.map(g => ({ s: toS(g.tick), bpm: Math.round(60000000 / g.us * 100) / 100 }));
   notes.sort((x, y) => x.s - y.s || x.m - y.m);
