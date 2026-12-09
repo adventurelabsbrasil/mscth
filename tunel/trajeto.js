@@ -248,6 +248,46 @@ function trajGrav(q, lim){
     for(let k = 0; k < 3; k++) g[f * 3 + k] = d[k] * r; }
   return g;
 }
+
+// dispersão (protótipo): só a POSIÇÃO muda; densidade de pontos, texturas e formas dos fios ficam como estão.
+// lista = [{pos: Float32Array(F*3), act: Float32Array(F)}]; modo 'original' devolve os mesmos arrays (identidade); k em 0–1.
+//  lente: expansão radial global r' = R·(r/R)^γ, γ = 1 − 0,5·k (k=1 → 0,5; k=0,7 → 0,65). R = raio máximo (fica no lugar); monotônica;
+//         vale para todos os instrumentos igual, então as distâncias relativas entre eles se preservam.
+//  zoom:  cada instrumento é ampliado em volta do próprio centróide até o espalhamento RMS mínimo de DISP_FRAC × o do mais espalhado;
+//         fator f = clamp(alvo/rms, 1, 1 + 2·k) (máximo 3×). Distâncias ENTRE instrumentos deixam de ser comparáveis.
+const DISP_FRAC = 0.7;
+function trajDisp(lista, modo, k){
+  if(modo !== 'lente' && modo !== 'zoom') return lista.map(q => q.pos);
+  k = Math.max(0, Math.min(1, k == null ? 0.7 : k));
+  if(modo === 'lente'){
+    let R = 0; lista.forEach(q => { const F = q.pos.length / 3; for(let f = 0; f < F; f++){ const r = Math.hypot(q.pos[f * 3], q.pos[f * 3 + 1], q.pos[f * 3 + 2]); if(r > R) R = r; } });
+    const g = 1 - 0.5 * k;
+    return lista.map(q => { const o = new Float32Array(q.pos.length), F = q.pos.length / 3;
+      for(let f = 0; f < F; f++){ const x = q.pos[f * 3], y = q.pos[f * 3 + 1], z = q.pos[f * 3 + 2], r = Math.hypot(x, y, z), m = r > 0 && R > 0 ? Math.pow(r / R, g - 1) : 1; o[f * 3] = x * m; o[f * 3 + 1] = y * m; o[f * 3 + 2] = z * m; }
+      return o; });
+  }
+  const est = lista.map(q => { const F = q.pos.length / 3, c = [0, 0, 0]; let n = 0;
+    for(let f = 0; f < F; f++) if(q.act[f] > 0.3){ n++; for(let a = 0; a < 3; a++) c[a] += q.pos[f * 3 + a]; }
+    if(!n){ for(let f = 0; f < F; f++){ n++; for(let a = 0; a < 3; a++) c[a] += q.pos[f * 3 + a]; } }
+    for(let a = 0; a < 3; a++) c[a] /= Math.max(1, n);
+    let v = 0, m = 0; for(let f = 0; f < F; f++) if(q.act[f] > 0.3){ m++; for(let a = 0; a < 3; a++) v += (q.pos[f * 3 + a] - c[a]) ** 2; }
+    return {c, rms: m ? Math.sqrt(v / m) : 0}; });
+  const alvo = DISP_FRAC * Math.max(0, ...est.map(s => s.rms)), fmax = 1 + 2 * k;
+  return lista.map((q, j) => { const {c, rms} = est[j], fa = rms > 1e-9 ? Math.max(1, Math.min(fmax, alvo / rms)) : 1;
+    if(fa === 1) return q.pos;
+    const o = new Float32Array(q.pos.length); for(let i = 0; i < o.length; i++) o[i] = c[i % 3] + fa * (q.pos[i] - c[i % 3]);
+    return o; });
+}
+// posições com dispersão por instrumento, em cache na trilha (chave: modo, força, espaço); null = original
+function trajPosDisp(T, grav){
+  const modo = (typeof L !== 'undefined' && L.disp) || 'original', k = (typeof L !== 'undefined' && L.dispK != null ? L.dispK : 70) / 100;
+  if(modo !== 'lente' && modo !== 'zoom') return null;
+  if(modo === 'zoom' && grav) return null;   // gravidade: a distância do centro É a altura; ampliar em volta do centróide desfaz o "grave no miolo"
+  const base = q => grav ? (q.gpos || (q.gpos = trajGrav(q, T.lim))) : q.pos;
+  const key = modo + '|' + k + '|' + (grav ? 'g' : 'l') + '|' + T.parts.length;
+  if(!T.dsp || T.dsp.key !== key) T.dsp = {key, arr: trajDisp(T.parts.map(q => ({pos: base(q), act: q.act})), modo, k)};
+  return T.dsp.arr;
+}
 function trajDraw(ctx, P, x, SC){
   const T = trajGet(); if(!T) return '';
   const K = 115, px = SC / 0.75, mem = L.constMem || 'orbita', esc = mem === 'escultura', orb = mem === 'orbita', MA = (L.memAlpha == null ? 100 : L.memAlpha) / 100;
@@ -258,13 +298,14 @@ function trajDraw(ctx, P, x, SC){
   if(!T.vaz) T.vaz = trajVazio(T.parts);
   const vz = T.vaz[i] || 0, MV = 1 - 0.85 * vz;   // parada seca: memória quase some enquanto a banda inteira cala
   const grav = L.espaco === 'gravidade';
+  const DSP = trajPosDisp(T, grav);   // null = original (caminho antigo, intocado)
   // repetição: o trecho de agora já tocou antes → o caminho da vez anterior reaparece fraco, no lugar onde nasceu ("você já esteve aqui").
   // vem desde ~12 s atrás até 2 tempos à frente do ponto equivalente; entra e sai devagar (2 tempos) nas viradas do trecho
   const SEC = typeof L !== 'undefined' && L.secoes && typeof secoesDe === 'function' ? secoesDe(T) : null, se = SEC ? secaoEm(SEC, i) : null;
   let secTxt = '';
   if(se){ const sg = SEC.seg[se.k], vez = SEC.seg.slice(0, se.k + 1).filter(z => z.lab === sg.lab).length; secTxt = ' · trecho ' + String.fromCharCode(65 + sg.lab % 26) + (vez > 1 ? ' (' + vez + 'ª vez)' : '');
     if(se.j >= 0){ const pv = SEC.seg[sg.prev], env = Math.min(1, (i - sg.a) / 16, (sg.b - i) / 16) * MV * MA;
-      if(env > 0.02) vis.forEach(q => { const pos = grav ? (q.gpos || (q.gpos = trajGrav(q, T.lim))) : q.pos, g = f => P(pos[f * 3] * K, pos[f * 3 + 1] * K, pos[f * 3 + 2] * K);
+      if(env > 0.02) vis.forEach(q => { const pos = DSP ? DSP[T.parts.indexOf(q)] : grav ? (q.gpos || (q.gpos = trajGrav(q, T.lim))) : q.pos, g = f => P(pos[f * 3] * K, pos[f * 3 + 1] * K, pos[f * 3 + 2] * K);
         const f0 = Math.max(pv.a, se.j - REC), f1 = Math.min(pv.b - 1, se.j + 16), cor = mix(q.c, [255, 255, 255], 0.45);
         ctx.lineCap = 'round';
         for(let f = f0 + 1; f <= f1; f++){ if(q.act[f] < 0.3 || q.act[f - 1] < 0.3) continue; const a = g(f - 1), b = g(f); if(!isFinite(a[0] + b[0])) continue;
@@ -272,7 +313,7 @@ function trajDraw(ctx, P, x, SC){
           ctx.strokeStyle = rgba(cor, 0.22 * env * d * q.act[f]); ctx.lineWidth = 0.9 * px * q.pw[f]; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
         if(q.act[se.j] > 0.3){ const h = g(se.j); if(isFinite(h[0])){ ctx.strokeStyle = rgba(cor, 0.4 * env); ctx.lineWidth = 0.8 * px; ctx.beginPath(); ctx.arc(h[0], h[1], 3.2 * px * h[3], 0, 7); ctx.stroke(); } } }); } }
   vis.forEach(q => {
-    const pos = grav ? (q.gpos || (q.gpos = trajGrav(q, T.lim))) : q.pos;
+    const pos = DSP ? DSP[T.parts.indexOf(q)] : grav ? (q.gpos || (q.gpos = trajGrav(q, T.lim))) : q.pos;
     // órbita: o passado gira em volta do eixo (uma volta a cada ORB_S s) e se afasta devagar: a memória vira anéis que preenchem o espaço
     const at = orb ? f => { const age = (i - f) * secF, th = age / ORB_S * 2 * Math.PI, gr = 1 + Math.min(0.9, age * 0.012), X = pos[f * 3] * K * gr, Z = pos[f * 3 + 2] * K * gr, c = Math.cos(th), sn = Math.sin(th);
         return P(X * c - Z * sn, pos[f * 3 + 1] * K, X * sn + Z * c); }
@@ -394,4 +435,4 @@ function trajMinis(NOW){
   if(T) trajBig(T, i, secF);
 }
 
-if(typeof module !== 'undefined') module.exports = {trajPecaCor, trajPecaQuadros, TRJ_COR_PECA, trajFrames, drumFrames, trajHold, trajVazio, trajGrav, pcaN, TRJ_HOP};
+if(typeof module !== 'undefined') module.exports = {trajPecaCor, trajPecaQuadros, TRJ_COR_PECA, trajFrames, drumFrames, trajHold, trajVazio, trajGrav, pcaN, TRJ_HOP, trajDisp};

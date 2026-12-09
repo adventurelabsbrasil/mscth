@@ -197,6 +197,8 @@
     <button id="front">vista: lado</button>
     <select id="memSel" hidden title="memória da constelação: órbita = o passado gira em volta e se afasta, preenchendo o espaço · rastro = os últimos 12 s fortes e o resto quase some · escultura = tudo fica e a forma vai se solidificando" aria-label="memória da constelação"><option value="orbita">memória: órbita</option><option value="rastro">memória: rastro</option><option value="escultura">memória: escultura</option></select>
     <select id="espSel" hidden title="espaço da constelação: livre = a posição vem toda da PCA (notas, oitavas, volume, percussão) · gravidade = a direção vem da PCA e a distância do centro é a altura: grave no miolo (baixo, bumbo, tambores), agudo espalhado na borda (guitarra, voz, pratos)" aria-label="espaço da constelação"><option value="livre">espaço: livre</option><option value="gravidade">espaço: gravidade</option></select>
+    <select id="dispSel" hidden title="dispersão (protótipo): só muda a posição, nunca a densidade nem a textura dos fios. original = como está · lente = abre o miolo de todos os instrumentos por igual (expansão radial; a borda fica; as distâncias entre instrumentos e a dança juntos se preservam) · zoom = amplia o caminho de cada instrumento em volta do próprio centro até um espalhamento mínimo (até 3×): o baixo ganha dança legível, mas as distâncias ENTRE instrumentos deixam de ser comparáveis. No espaço gravidade só a lente vale (o zoom desfaz o grave no miolo)" aria-label="dispersão"><option value="original">dispersão: original</option><option value="lente">dispersão: lente</option><option value="zoom">dispersão: zoom</option></select>
+    <label id="dispKL" hidden title="força da dispersão: lente γ = 1 − 0,5·força · zoom até 1 + 2·força vezes"><input id="dispK" type="range" min="0" max="100" step="5" value="70" aria-label="força da dispersão"><output id="dispKV">70%</output></label>
     <select id="corSel" hidden title="cor do caminho: a nota que o instrumento toca (o instrumento se reconhece pela textura do traço) · ou a cor de cada instrumento" aria-label="cor do caminho"><option value="nota">caminho: cor da nota</option><option value="instrumento">caminho: cor do instrumento</option></select>
     <label id="memAlphaL" hidden title="quanto a memória aparece (transparência da história): 0% = só o presente · 100% = normal · 200% = memória forte"><input id="memAlpha" type="range" min="0" max="200" step="5" value="100" aria-label="força da memória"><output id="memAlphaV">100%</output></label>
     <button id="cam" class="on">câmera segue</button>
@@ -258,7 +260,7 @@
 <script src="tunel/bateria.js?v=20261208f"></script>
 <script src="tunel/banda.js?v=20261209b"></script>
 <script src="tunel/formas.js?v=20261209b"></script>
-<script src="tunel/trajeto.js?v=20261209o"></script>
+<script src="tunel/trajeto.js?v=20261209p"></script>
 <script src="tunel/pulso.js?v=20261209d"></script>
 <script src="tunel/secoes.js?v=20261209"></script>
 <script src="tunel/tensao.js?v=20261209"></script>
@@ -517,7 +519,7 @@ const LAYERS=[
   ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
   ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação'],['pulso','pulso e compasso (régua no túnel, o espaço respira)'],['secoes','seções e repetição (tom do fundo no túnel, a vez anterior reaparece na constelação)'],['tensao','tensão e resolução (o espaço aperta na tensão e solta no pouso)'],['tecnicas','técnicas de guitarra (bend, vibrato, slide, abafada)'],['estereo','estéreo e ambiente (gravações: lado, abertura, halo)'],['dobras','uníssono e dobras (fios que se trançam)']]],
 ];
-const DEF={rotuloTecla:'nota',corCaminho:'nota',tema:'luz',somBateria:'rock',kitBateria:'estudio',bancoInstr:'musyng',afinador:true,bateria:true,ritmo:true,pulso:true,secoes:true,tensao:true,tecnicas:true,estereo:true,dobras:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'trajeto',constMem:'orbita'};
+const DEF={rotuloTecla:'nota',corCaminho:'nota',tema:'luz',somBateria:'rock',kitBateria:'estudio',bancoInstr:'musyng',afinador:true,bateria:true,ritmo:true,pulso:true,secoes:true,tensao:true,tecnicas:true,estereo:true,dobras:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'trajeto',constMem:'orbita',disp:'original',dispK:70};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 if(!L.trajetoPadrao){ L.trajetoPadrao=true; L.constPos='trajeto'; }
@@ -624,7 +626,7 @@ bind('bpm','bpm',v=>v+' bpm');
 $('cam').onclick=()=>{ st.follow=!st.follow; $('cam').textContent=st.follow?'câmera segue':'câmera fixa'; $('cam').classList.toggle('on',st.follow); };
 const VIEWS={lado:{yaw:-0.42,pitch:0.32,label:'vista: lado'},frente:{yaw:1.5707,pitch:0.12,label:'vista: frente'},viagem:{yaw:-1.5707,pitch:0.0001,label:'vista: viagem ✈'},orbita:{yaw:-0.42,pitch:0.3,label:'vista: órbita ⟳'},constelacao:{yaw:-0.5,pitch:0.32,label:'vista: constelação ✶'}};
 const HINT0=document.getElementById('hint').textContent;
-function memSync(){ const el=$('memSel'); if(!el) return; const on=st.view==='constelacao'&&L.constPos==='trajeto'; el.hidden=!on; el.value=L.constMem||'orbita'; $('memAlphaL').hidden=!on; $('corSel').hidden=!on; $('espSel').hidden=!on; $('espSel').value=L.espaco||'livre'; $('corSel').value=L.corCaminho||'nota'; const v=L.memAlpha==null?100:L.memAlpha; $('memAlpha').value=v; $('memAlphaV').textContent=v+'%'; }
+function memSync(){ const el=$('memSel'); if(!el) return; const on=st.view==='constelacao'&&L.constPos==='trajeto'; el.hidden=!on; el.value=L.constMem||'orbita'; $('memAlphaL').hidden=!on; $('corSel').hidden=!on; $('espSel').hidden=!on; $('dispSel').hidden=!on; $('dispKL').hidden=!on||(L.disp||'original')==='original'; $('dispSel').value=L.disp||'original'; { const dk=L.dispK==null?70:L.dispK; $('dispK').value=dk; $('dispKV').textContent=dk+'%'; } $('espSel').value=L.espaco||'livre'; $('corSel').value=L.corCaminho||'nota'; const v=L.memAlpha==null?100:L.memAlpha; $('memAlpha').value=v; $('memAlphaV').textContent=v+'%'; }
 function setView(v){ st.view=v; memSync(); st.yaw=VIEWS[v].yaw; st.pitch=VIEWS[v].pitch; $('front').textContent=VIEWS[v].label; $('front').classList.toggle('on',v!=='lado');
   if(v!=='constelacao'){ $('hint').textContent=HINT0; $('hint').dataset.c=''; } }
 // esconder/mostrar quadros e recolher a barra de cima e a banda: o desenho ganha a tela
@@ -650,6 +652,8 @@ $('uiShow').onclick=()=>{ L.barraOculta=false; saveL(); dockSync(); };
 dockSync();
 $('memSel').onchange=()=>{ L.constMem=$('memSel').value; saveL(); $('memSel').blur(); };
 $('espSel').onchange=()=>{ L.espaco=$('espSel').value; saveL(); $('espSel').blur(); };
+$('dispSel').onchange=()=>{ L.disp=$('dispSel').value; saveL(); memSync(); $('dispSel').blur(); };
+$('dispK').oninput=()=>{ L.dispK=+$('dispK').value; $('dispKV').textContent=L.dispK+'%'; }; $('dispK').onchange=()=>{ saveL(); $('dispK').blur(); };
 $('corSel').onchange=()=>{ L.corCaminho=$('corSel').value; saveL(); $('corSel').blur(); };
 $('memAlpha').oninput=()=>{ L.memAlpha=+$('memAlpha').value; $('memAlphaV').textContent=L.memAlpha+'%'; }; $('memAlpha').onchange=()=>{ saveL(); $('memAlpha').blur(); };
 $('front').onclick=()=>{ const order=['lado','frente','viagem','orbita','constelacao']; setView(order[(order.indexOf(st.view)+1)%order.length]); };
@@ -660,6 +664,7 @@ $('expBtn').onclick=()=>{ $('panel').classList.remove('open'); $('gear').classLi
 if(/pedal/.test(location.hash)){ L.pedal=true; }
 { const hc=(location.hash.match(/cone=(ouvido|kepler|ar)/)||[])[1]; if(hc) L.cone=hc; if(/[#&]inverter\b/.test(location.hash)) L.inverter=true; }
 { const hp=(location.hash.match(/pos=(teoria|pca|trajeto)/)||[])[1]; if(hp) L.constPos=hp; }
+{ const hd=(location.hash.match(/disp=(original|lente|zoom)/)||[])[1]; if(hd) L.disp=hd; const hk=parseFloat((location.hash.match(/dispk=([\d.]+)/)||[])[1]); if(!isNaN(hk)) L.dispK=Math.max(0,Math.min(100,hk<=1?hk*100:hk)); memSync(); }
 { const ht=(location.hash.match(/tema=(luz|fisica|rock)/)||[])[1]; if(ht) L.tema=ht; }
 $('temaTop').onchange=()=>{ L.tema=$('temaTop').value; saveL(); applyTheme(); $('temaTop').blur(); };
 applyTheme();
