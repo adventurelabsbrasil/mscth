@@ -1525,6 +1525,10 @@ fretc.addEventListener('pointerdown',e=>{ if(!LIVE) return; const r=fretc.getBou
   fretDown=m; fretc.setPointerCapture(e.pointerId); liveOn(m,0.75); });
 fretc.addEventListener('pointerup',()=>{ if(fretDown!=null){ liveOff(fretDown); fretDown=null; } });
 fretc.addEventListener('pointercancel',()=>{ if(fretDown!=null){ liveOff(fretDown); fretDown=null; } });
+// janela perdeu o foco com o ponteiro apertado no rolo/braço: o pointerup não chega, solta a nota
+function kbReleasePointerNotes(){ if(rollDown!=null){ liveOff(rollDown); rollDown=null; } if(fretDown!=null){ liveOff(fretDown); fretDown=null; } }
+addEventListener('blur',kbReleasePointerNotes);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) kbReleasePointerNotes(); });
 
 // ================= afinador: uma nota só, pela autocorrelação (McLeod) =================
 function pitchMPM(buf,sr){
