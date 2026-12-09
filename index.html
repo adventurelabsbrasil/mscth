@@ -5831,6 +5831,17 @@ function pianoEchoChord(intervals, durationMs){
 // ============ URL HASH STATE (deep linking) ============
 // formato: #t=C&m=dorian&v=triad&i=2&u=just
 // permite compartilhar uma configuração específica via link
+// tom no hash: sustenido vira 's' (D# → Ds) pra não pôr '#' cru no endereço. Leitura aceita também
+// 'D#' cru, 'D%23' (já decodificado em readHash), bemol 'Eb' e os links antigos.
+function tokenDoTom(pc){ return NOTES[pc].replace('#', 's'); }
+function tomDoToken(t){
+  const m = /^([A-Ga-g])([#sSb♯♭]?)$/.exec(String(t).trim());
+  if(!m) return -1;
+  const base = NOTES.indexOf(m[1].toUpperCase());
+  if(base < 0) return -1;
+  const acc = m[2] === '' ? 0 : (m[2] === 'b' || m[2] === '♭') ? -1 : 1;
+  return ((base + acc) % 12 + 12) % 12;
+}
 function readHash(){
   if(!window.location.hash || window.location.hash.length < 2) return null;
   const params = {};
@@ -5851,7 +5862,7 @@ function applyHashToState(){
   if(p.t !== undefined && p.t !== ''){
     let idx = -1;
     if(/^\d+$/.test(p.t)) idx = parseInt(p.t,10) % 12;
-    else { const ni = NOTES.indexOf(p.t); if(ni >= 0) idx = ni; }
+    else idx = tomDoToken(p.t);
     if(idx >= 0){ tonic = idx; touched = true; }
   }
   if(p.m){
@@ -5871,7 +5882,7 @@ function applyHashToState(){
 let _hashUpdateLock = false;
 function hashFor(sala){
   const parts = [sala];
-  parts.push('t=' + NOTES[tonic]);
+  parts.push('t=' + tokenDoTom(tonic));
   if(MODES[modeIdx] && MODES[modeIdx].en) parts.push('m=' + MODES[modeIdx].en);
   if(voicing && voicing !== 'triad') parts.push('v=' + voicing);
   if(inversion > 0) parts.push('i=' + inversion);
