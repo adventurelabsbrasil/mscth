@@ -3748,6 +3748,7 @@ function kbQwertyHint(midi){
 }
 
 let kbActiveNotes = new Map(); // midi -> { osc, gain }
+let kbPtrHeld = new Set(); // notas iniciadas por mouse/toque e ainda com o dedo/botão apertado
 // últimas 2 notas diferentes tocadas: com o mouse não dá pra segurar duas. seções 13 e 14 leem daqui.
 // seq ordena nota × botão da seção: quem veio por último manda.
 let kbRecent = [], kbSeq = 0;
@@ -4144,6 +4145,7 @@ function attachKeyHandlers(key, midi){
   let touchActive = false;
   key.addEventListener('mousedown', function(e){
     e.preventDefault();
+    kbPtrHeld.add(midi);
     if(kbMode === 'sustain' && kbActiveNotes.has(midi)){
       kbStopNote(midi, true);
     } else {
@@ -4151,14 +4153,17 @@ function attachKeyHandlers(key, midi){
     }
   });
   key.addEventListener('mouseup', function(){
+    kbPtrHeld.delete(midi);
     if(kbMode !== 'sustain') kbStopNote(midi, false);
   });
   key.addEventListener('mouseleave', function(){
+    kbPtrHeld.delete(midi);
     if(kbMode !== 'sustain' && kbActiveNotes.has(midi)) kbStopNote(midi, false);
   });
   key.addEventListener('touchstart', function(e){
     e.preventDefault();
     touchActive = true;
+    kbPtrHeld.add(midi);
     if(kbMode === 'sustain' && kbActiveNotes.has(midi)){
       kbStopNote(midi, true);
     } else {
@@ -4168,9 +4173,26 @@ function attachKeyHandlers(key, midi){
   key.addEventListener('touchend', function(e){
     e.preventDefault();
     touchActive = false;
+    kbPtrHeld.delete(midi);
+    if(kbMode !== 'sustain') kbStopNote(midi, false);
+  });
+  // toque interrompido (notificação, gesto do sistema): o touchend nunca chega
+  key.addEventListener('touchcancel', function(){
+    touchActive = false;
+    kbPtrHeld.delete(midi);
     if(kbMode !== 'sustain') kbStopNote(midi, false);
   });
 }
+// janela perdeu o foco com mouse/dedo apertado numa tecla: solta as notas de ponteiro.
+// No modo sustentar continuam; o pedal segura como sempre (kbStopNote sem force).
+function kbReleasePointerKeys(){
+  const held = Array.from(kbPtrHeld);
+  kbPtrHeld.clear();
+  if(kbMode === 'sustain') return;
+  held.forEach(function(midi){ kbStopNote(midi, false); });
+}
+window.addEventListener('blur', kbReleasePointerKeys);
+document.addEventListener('visibilitychange', function(){ if(document.hidden) kbReleasePointerKeys(); });
 
 // Teclado do computador → piano
 function kbTypingInField(){
