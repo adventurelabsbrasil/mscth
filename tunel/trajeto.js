@@ -29,9 +29,17 @@ function pcaN(X, D){   // PCA genérica: covariância D×D, 3 autovetores por it
   return {mean, vecs, vals, tot};
 }
 
+// pesos da feature (camada "fluidez", só instrumentos com nota): sem opt = o de sempre, idêntico.
+// fluido: volume e percussão pesam menos na posição, os harmônicos fantasma (5ª e 3ª) misturam menos as notas,
+// o envelope de corda decai mais devagar e a suavização no tempo é mais forte. A densidade de quadros (1/8 de tempo) não muda.
+function trajPesos(fluido){
+  return fluido ? {quinta: 0.1, terca: 0.05, vol: 0.15, perc: 0.08, decai: 0.45, piso: 0.4, a: 0.2}
+                : {quinta: 0.3, terca: 0.15, vol: 0.6, perc: 0.35, decai: 1.1, piso: 0.15, a: 0.35};
+}
 // quadros de som a partir das notas (puro: testável no node)
-// notes: [m, s, d, role, v, partIdx] · drums: [m, s, v] · fams: família de cada parte · L: comprimento em tempos
-function trajFrames(notes, drums, fams, Lb, sustain){
+// notes: [m, s, d, role, v, partIdx] · drums: [m, s, v] · fams: família de cada parte · L: comprimento em tempos · opt: {fluido}
+function trajFrames(notes, drums, fams, Lb, sustain, opt){
+  const W = trajPesos(opt && opt.fluido);
   const F = Math.max(2, Math.ceil(Lb / TRJ_HOP) + 1), D = 12 + 8 + 3;
   const X = []; for(let f = 0; f < F; f++) X.push(new Float32Array(D));
   const vol = new Float32Array(F), cen = new Float32Array(F), dom = new Int16Array(F).fill(-1), domE = new Float32Array(F);
@@ -40,8 +48,8 @@ function trajFrames(notes, drums, fams, Lb, sustain){
     const f0 = Math.max(0, Math.floor(s / TRJ_HOP)), f1 = Math.min(F - 1, Math.ceil((s + d + 0.25) / TRJ_HOP));
     const pc = ((m % 12) + 12) % 12, ob = Math.max(0, Math.min(7, Math.floor(m / 12) - 1)), hz = 440 * Math.pow(2, (m - 69) / 12);
     for(let f = f0; f <= f1; f++){ const t = f * TRJ_HOP - s; if(t < 0) continue;
-      const rel = t > d ? Math.exp(-(t - d) / 0.08) : 1, env = (sus ? 0.85 : Math.exp(-1.1 * t) * 0.85 + 0.15) * rel * vv; if(env < 1e-3) continue;
-      const x = X[f]; x[pc] += env; x[(pc + 7) % 12] += 0.3 * env; x[(pc + 4) % 12] += 0.15 * env; x[12 + ob] += env;
+      const rel = t > d ? Math.exp(-(t - d) / 0.08) : 1, env = (sus ? 0.85 : Math.exp(-W.decai * t) * (1 - W.piso) + W.piso) * rel * vv; if(env < 1e-3) continue;
+      const x = X[f]; x[pc] += env; x[(pc + 7) % 12] += W.quinta * env; x[(pc + 4) % 12] += W.terca * env; x[12 + ob] += env;
       vol[f] += env; cen[f] += hz * env;
       if(env > domE[f]){ domE[f] = env; dom[f] = pc; } }
   });
@@ -52,9 +60,9 @@ function trajFrames(notes, drums, fams, Lb, sustain){
     for(let i = 0; i < 12; i++) x[i] = c ? x[i] / c : 0;   // forma do acorde (independe do volume)
     for(let i = 12; i < 20; i++) x[i] = o ? 0.7 * x[i] / o : 0;   // brilho: em que oitavas está a energia
     cen[f] = vol[f] ? cen[f] / vol[f] : 0;
-    x[20] = cen[f] ? 0.5 * Math.log2(cen[f] / 262) / 3 : 0; x[21] = 0.6 * vol[f] / vmax; x[22] = 0.35 * Math.min(1.5, perc[f]); }
+    x[20] = cen[f] ? 0.5 * Math.log2(cen[f] / 262) / 3 : 0; x[21] = W.vol * vol[f] / vmax; x[22] = W.perc * Math.min(1.5, perc[f]); }
   // suaviza no tempo (o som não pula de um quadro pro outro): média exponencial ida e volta
-  const a = 0.35;
+  const a = W.a;
   for(let f = 1; f < F; f++) for(let i = 0; i < D; i++) X[f][i] = X[f - 1][i] + a * (X[f][i] - X[f - 1][i]);
   for(let f = F - 2; f >= 0; f--) for(let i = 0; i < D; i++) X[f][i] = X[f + 1][i] + a * (X[f][i] - X[f + 1][i]);
   return {F, D, X, vol, vmax, cen, dom};
@@ -99,7 +107,7 @@ function trajBuild(){
   PARTS.forEach((p, i) => { if(typeof partOn === 'function' && !partOn(i)) return;
     let fr;
     if(p.drums){ if(!DRUMS.length) return; fr = drumFrames(DRUMS.filter(d => d[1] < LOOP), LOOP, typeof GM_KIT !== 'undefined' ? GM_KIT : null); }
-    else { const mine = notes.filter(n => n[5] === i); if(!mine.length) return; fr = trajFrames(mine, [], fams, LOOP, sus); }
+    else { const mine = notes.filter(n => n[5] === i); if(!mine.length) return; fr = trajFrames(mine, [], fams, LOOP, sus, {fluido: typeof L !== 'undefined' && !!L.fluido}); }
     const act = trajHold(fr, p.drums ? TRJ_CALA_BAT : TRJ_CALA), on = new Map();
     if(p.drums) DRUMS.forEach(([m, s, v]) => { if(s >= LOOP) return; const f = Math.round(s / TRJ_HOP), o = on.get(f), vv = v == null ? 0.8 : v, pk = typeof GM_KIT !== 'undefined' ? GM_KIT[m] : null, hz = pk === 'kick' ? 28 : typeof drumFreq === 'function' ? drumFreq(m, pk) : 60;   // altura equivalente (nota MIDI): bumbo lá embaixo
       if(!o || vv > o.v || hz < o.hz) on.set(f, {f, m: -1, hz, pk, cym: TRJ_PECA[pk] >= 5 || pk === 'tamb', v: Math.max(vv, o ? o.v : 0), fo: 'piano', n: (o ? o.n : 0) + 1}); else o.n++; });   // bateria: a peça mais grave do instante dá o tamanho
@@ -124,13 +132,14 @@ function trajBuild(){
     for(let f = 0; f < F; f++){ const x = q.fr.X[f]; for(let k = 0; k < 3; k++){ let y = 0; const w = pca.vecs[k]; for(let d = 0; d < D; d++) y += (x[d] - pca.mean[d]) * w[d]; q.pos[f * 3 + k] = y / sd; } } });
   const mags = []; parts.forEach(q => { for(let f = 0; f < q.fr.F; f += 2) if(q.act[f] > 0.3) mags.push(Math.max(Math.abs(q.pos[f * 3]), Math.abs(q.pos[f * 3 + 1]))); });
   mags.sort((a, b) => a - b); const lim = Math.max(1e-6, mags.length ? mags[Math.floor(mags.length * 0.95)] : 1);   // 95%: um ponto fora da curva não encolhe os outros
-  return {F: parts[0].fr.F, parts, lim, explained: pca.tot > 0 ? pca.vals.map(x => x / pca.tot) : [0, 0, 0]};
+  const R = trajOrienta(trajAmostrasAltura(parts));   // camada A: base girada com o agudo em cima (usada só se L.orient)
+  return {F: parts[0].fr.F, parts, lim, R, explained: pca.tot > 0 ? pca.vals.map(x => x / pca.tot) : [0, 0, 0]};
 }
 
 function trajGet(){
   if(typeof STEMS !== 'undefined' && STEMS.T && SONG.startsWith('faixas · ')){   // gravação separada em faixas: a forma segue o menu do instrumento
     STEMS.T.parts.forEach(q => { const p = PARTS[q.i]; if(p && !p.drums){ q.fo = formaDe(p); q.fm = q.fo === 'corda' && (p.prog === 24 || p.prog === 26) ? 'quente' : q.fo; } }); return STEMS.T; }
-  const key = SONG + '|' + BASE.length + '|' + LOOP + '|' + (L.tema || '') + '|' + PARTS.map(p => (p.mute ? 'm' : '') + (p.solo ? 's' : '')).join('');
+  const key = SONG + '|' + BASE.length + '|' + LOOP + '|' + (L.tema || '') + '|' + (L.fluido ? 'f' : '') + '|' + PARTS.map(p => (p.mute ? 'm' : '') + (p.solo ? 's' : '')).join('');
   if(key !== TRJ.key){ TRJ.key = key; TRJ.T = BASE.length || DRUMS.length ? trajBuild() : null; }
   return TRJ.T;
 }
@@ -241,12 +250,160 @@ function trajAltura(q){
   let first = 60; for(let f = 0; f < F; f++) if(h[f] >= 0){ first = h[f]; break; } for(let f = 0; f < F && h[f] < 0; f++) h[f] = first;
   return h;
 }
-function trajGrav(q, lim){
-  const F = q.fr.F, g = new Float32Array(F * 3), h = trajAltura(q), d = [0, 0, 0], piso = 0.4 * lim;
-  for(let f = 0; f < F; f++){ for(let k = 0; k < 3; k++) d[k] = f ? d[k] + 0.3 * (q.pos[f * 3 + k] - d[k]) : q.pos[k];   // direção suavizada: perto do centro não vira de lado bruscamente
+function trajGrav(q, lim, pos0){
+  const F = q.fr.F, g = new Float32Array(F * 3), h = trajAltura(q), d = [0, 0, 0], piso = 0.4 * lim, pp = pos0 || q.pos;
+  for(let f = 0; f < F; f++){ for(let k = 0; k < 3; k++) d[k] = f ? d[k] + 0.3 * (pp[f * 3 + k] - d[k]) : pp[k];   // direção suavizada: perto do centro não vira de lado bruscamente
     const n = Math.hypot(d[0], d[1], d[2]), fr = Math.max(0, Math.min(1, (h[f] - GRAV_LO) / (GRAV_HI - GRAV_LO))), r = lim * (0.15 + 1.1 * fr) / Math.max(n, piso);
     for(let k = 0; k < 3; k++) g[f * 3 + k] = d[k] * r; }
   return g;
+}
+// ---- camada A · agudo em cima (&orient=1) -------------------------------------------------------------------------------------
+// o sinal e a ordem dos eixos da PCA são arbitrários: o agudo podia cair embaixo. Depois da PCA, gira-se a base 3D (rotação mínima,
+// determinística) para que a direção do espaço mais correlacionada com a altura (centroide, x[20]) aponte para CIMA na tela (+y).
+// amostras: [[x, y, z, altura em semitons], …] · devolve R (3×3, por linhas): p' = R·p; identidade se a altura não varia com a posição
+function trajOrienta(amostras){
+  const I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], n = amostras.length; if(n < 3) return I;
+  const m = [0, 0, 0, 0]; amostras.forEach(s => { for(let k = 0; k < 4; k++) m[k] += s[k] / n; });
+  const cv = [0, 0, 0], va = [0, 0, 0];
+  amostras.forEach(s => { const dh = s[3] - m[3]; for(let k = 0; k < 3; k++){ const d = s[k] - m[k]; cv[k] += d * dh / n; va[k] += d * d / n; } });
+  const g = cv.map((c, k) => va[k] > 1e-12 ? c / va[k] : 0), gl = Math.hypot(g[0], g[1], g[2]);   // regressão da altura nos eixos (a PCA os deixa sem correlação)
+  if(!(gl > 1e-9)) return I;
+  const u = g.map(x => x / gl), c = u[1];
+  if(c > 1 - 1e-9) return I;
+  if(c < -1 + 1e-9) return [[1, 0, 0], [0, -1, 0], [0, 0, -1]];   // de cabeça pra baixo: meia-volta em torno de x
+  const v = [-u[2], 0, u[0]], k = 1 / (1 + c);   // v = u × (0,1,0); Rodrigues: I + [v]× + [v]×²/(1+c)
+  const vx = [[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]], R = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for(let a = 0; a < 3; a++) for(let b = 0; b < 3; b++){ let s2 = 0; for(let j = 0; j < 3; j++) s2 += vx[a][j] * vx[j][b]; R[a][b] = I[a][b] + vx[a][b] + s2 * k; }
+  return R;
+}
+function trajGira(pos, R){
+  const o = new Float32Array(pos.length);
+  for(let i = 0; i < pos.length; i += 3){ const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+    for(let a = 0; a < 3; a++) o[i + a] = R[a][0] * x + R[a][1] * y + R[a][2] * z; }
+  return o;
+}
+// altura de cada quadro (semitons) das partes com nota, juntas
+function trajAmostrasAltura(parts){
+  const out = []; parts.forEach(q => { if(q.drums) return; const F = q.fr.F, k = Math.max(1, Math.floor(F / 3000));
+    for(let f = 0; f < F; f += k){ const hz = q.fr.cen[f]; if(!(hz > 0) || q.act[f] < 0.5) continue; out.push([q.pos[f * 3], q.pos[f * 3 + 1], q.pos[f * 3 + 2], 69 + 12 * Math.log2(hz / 440)]); } });
+  return out;
+}
+// gravidade com a altura na vertical: a altura vira o eixo y (agudo em cima), a PCA só decide o plano horizontal (x, z); o raio deixa de ser a altura.
+// pos: posições já orientadas (agudo em cima). h: altura por quadro (trajAltura)
+function trajGravV(pos, h, lim){
+  const F = h.length, g = new Float32Array(F * 3), d = [0, 0];
+  for(let f = 0; f < F; f++){ d[0] = f ? d[0] + 0.3 * (pos[f * 3] - d[0]) : pos[0]; d[1] = f ? d[1] + 0.3 * (pos[f * 3 + 2] - d[1]) : pos[2];
+    const fr = Math.max(0, Math.min(1, (h[f] - GRAV_LO) / (GRAV_HI - GRAV_LO)));
+    g[f * 3] = d[0]; g[f * 3 + 1] = lim * (-0.8 + 1.6 * fr); g[f * 3 + 2] = d[1]; }
+  return g;
+}
+
+// ---- camada C · partículas de ataque por timbre (&part=1) -------------------------------------------------------------------
+// a cada ataque nasce um efeito curto (vida ≤ 0,5 s) que mora só na tela: não entra no caminho nem na memória. Tamanho pelo volume do ataque.
+const PART_VIDA_MAX = 0.5, PART_ORC = 260, PART_POR_QUADRO = 10, PART_POR_TIPO = 3;   // orçamento: soma de grãos vivos · ataques novos por quadro
+const PART_TIPOS = {piano: 'faisca', corda: 'po', quente: 'po', distorcida: 'estalo', baixo: 'onda', contrabaixo: 'onda', arco: 'seda', sopro: 'fumaca', tubo: 'nevoa', voz: 'halo', liso: 'faisca'};
+const PART_PECA = {kick: 'anel', snare: 'estilhaco', clap: 'estilhaco', sticks: 'estilhaco', cow: 'estilhaco', tom1: 'anel', tom2: 'anel', floor: 'anel', floor2: 'anel',
+  hh: 'glitter', ride: 'glitter', crash: 'glitter', crash2: 'glitter', splash: 'glitter', china: 'glitter', tamb: 'glitter'};
+function partTipo(fo, pk){ return fo === 'bateria' ? (PART_PECA[pk] || 'estilhaco') : (PART_TIPOS[fo] || 'faisca'); }
+const PART_N = {faisca: 5, po: 8, estalo: 1, onda: 5, anel: 2, estilhaco: 8, glitter: 7, fumaca: 3, seda: 4, nevoa: 1, halo: 1, flash: 1};
+const PART_VIDA = {faisca: 0.28, po: 0.5, estalo: 0.16, onda: 0.5, anel: 0.45, estilhaco: 0.3, glitter: 0.5, fumaca: 0.5, seda: 0.5, nevoa: 0.5, halo: 0.5, flash: 0.18};
+const partRnd = (s, k) => { const x = Math.sin(s * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };   // 0..1 determinístico
+// especificação de uma partícula: tipo, vida, tamanho (pelo volume do ataque, 0..1) e os grãos {a: ângulo 0..1, s: alcance 0..1, f: fase 0..1}
+function partNasce(tipo, vel, seed, reduzido){
+  const v = Math.max(0, Math.min(1, vel == null ? 0.8 : vel)), t = reduzido ? 'flash' : (PART_N[tipo] ? tipo : 'faisca'), n = PART_N[t], g = [];
+  for(let k = 0; k < n; k++) g.push({a: partRnd(seed, k * 3 + 1), s: partRnd(seed, k * 3 + 2), f: partRnd(seed, k * 3 + 3)});
+  return {tipo: t, vida: Math.min(PART_VIDA_MAX, PART_VIDA[t]), n, g, tam: 0.6 + 1.1 * v};
+}
+// estado no instante age (s): null quando morreu; u = progresso 0..1; a = opacidade (o flash do reduced-motion é estático: só some)
+function partEstado(spec, age){
+  if(!(age >= 0) || age >= spec.vida) return null;
+  const u = age / spec.vida;
+  return {u, a: spec.tipo === 'flash' ? 0.9 * (1 - u * u * u) : (1 - u) * (1 - u)};
+}
+// piscina com orçamento: o custo é o número de grãos vivos; ao estourar, as mais velhas saem primeiro
+function partPool(max){ return {max: max || PART_ORC, list: [], custo: 0}; }
+function partPoda(pool, t){ let c = 0; pool.list = pool.list.filter(p => { const vivo = t - p.t0 < p.spec.vida; if(vivo) c += p.spec.n; return vivo; }); pool.custo = c; return pool; }
+function partAdd(pool, p){
+  while(pool.list.length && pool.custo + p.spec.n > pool.max){ pool.custo -= pool.list.shift().spec.n; }
+  pool.list.push(p); pool.custo += p.spec.n; return pool;
+}
+// ataques novos entre o quadro anterior (last) e o de agora (i): on é ordenado por f. Salto (seek, volta do loop, passo grande) não dispara nada
+function partEventos(on, last, i, salto){
+  if(last == null || last < 0 || i < last || i - last > (salto || 8)) return [];
+  let lo = 0, hi = on.length; while(lo < hi){ const m = (lo + hi) >> 1; if(on[m].f <= last) lo = m + 1; else hi = m; }
+  const out = []; for(let j = lo; j < on.length && on[j].f <= i; j++) out.push(on[j]); return out;
+}
+// desenho de uma partícula (já em 'lighter'); px = escala da tela; a posição vive em p.x/p.y (tela), sem relação com o caminho
+function partDesenha(ctx, p, t, px){
+  const sp = p.spec, age = t - p.t0, e = partEstado(sp, age); if(!e) return;
+  const {u, a} = e, R0 = 4.2 * px * sp.tam, cx = p.x, cy = p.y, cor = p.cor, tp = sp.tipo, TAU = 6.283;
+  const br = mix(cor, [255, 255, 255], 0.55), line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+  ctx.lineCap = 'round'; ctx.fillStyle = rgba(cor, a); ctx.strokeStyle = rgba(br, a);
+  if(tp === 'flash'){ ctx.beginPath(); ctx.arc(cx, cy, R0 * 1.5, 0, TAU); ctx.fill(); return; }   // reduced-motion: clarão estático e curto
+  if(tp === 'faisca'){ ctx.lineWidth = Math.max(0.5, 0.7 * px);   // piano: faísca de brilho curta
+    sp.g.forEach(g => { const an = g.a * TAU, r1 = R0 * (0.4 + 0.5 * u), r2 = R0 * (0.9 + 2.2 * Math.sqrt(u)) * (0.6 + 0.8 * g.s); line(cx + Math.cos(an) * r1, cy + Math.sin(an) * r1, cx + Math.cos(an) * r2, cy + Math.sin(an) * r2); });
+    ctx.fillStyle = rgba([255, 255, 255], a); ctx.beginPath(); ctx.arc(cx, cy, R0 * 0.3 * (1 - u), 0, TAU); ctx.fill(); return; }
+  if(tp === 'po'){   // violão e guitarra limpa: pó dourado que vibra e assenta
+    const ouro = mix(cor, [255, 205, 110], 0.55); ctx.fillStyle = rgba(ouro, a * 0.9);
+    sp.g.forEach(g => { const an = g.a * TAU, d = R0 * (1.2 + 2.6 * g.s) * Math.sqrt(u), vib = Math.sin(age * 60 + g.f * 6) * R0 * 0.25 * (1 - u), cai = R0 * 3 * u * u;
+      ctx.beginPath(); ctx.arc(cx + Math.cos(an) * d + vib, cy + Math.sin(an) * d * 0.7 + cai, Math.max(0.4, px * 0.9 * (0.6 + 0.6 * g.f) * (1 - 0.4 * u)), 0, TAU); ctx.fill(); }); return; }
+  if(tp === 'estalo'){   // distorcida: um estalo elétrico mínimo
+    const g = sp.g[0], an = g.a * TAU, L2 = R0 * 3.2, flick = age < 0.08 ? 1 : 0.55; ctx.lineWidth = Math.max(0.5, 0.9 * px); ctx.lineJoin = 'miter'; ctx.strokeStyle = rgba(mix(cor, [235, 240, 255], 0.65), a * flick);
+    ctx.beginPath(); ctx.moveTo(cx, cy); for(let s2 = 1; s2 <= 3; s2++){ const d = L2 * s2 / 3, jj = (partRnd(p.seed, s2 * 5) - 0.5) * R0 * 1.6;
+      ctx.lineTo(cx + Math.cos(an) * d - Math.sin(an) * jj, cy + Math.sin(an) * d + Math.cos(an) * jj); } ctx.stroke(); return; }
+  if(tp === 'onda'){   // baixo e contrabaixo: onda de poeira grave, baixa e larga
+    const ry = R0 * (0.8 + 3 * u) * 0.32, rx = R0 * (1.5 + 7 * u), y0 = cy + R0 * 0.8; ctx.strokeStyle = rgba(mix(cor, [120, 110, 100], 0.3), a * 0.6); ctx.lineWidth = Math.max(0.6, 1.4 * px * (1 - u));
+    ctx.beginPath(); ctx.ellipse(cx, y0, rx, ry, 0, 0, TAU); ctx.stroke();
+    ctx.fillStyle = rgba(mix(cor, [150, 140, 125], 0.4), a * 0.5); sp.g.forEach((g, k) => { if(k > 3) return; const sd = k % 2 ? 1 : -1, d = rx * (0.4 + 0.6 * g.s);
+      ctx.beginPath(); ctx.arc(cx + sd * d, y0 - ry * 0.2 * g.f - u * R0 * 0.8, Math.max(0.5, px * 1.1 * (1 - u * 0.5)), 0, TAU); ctx.fill(); }); return; }
+  if(tp === 'anel'){   // bumbo e tambores: trovão — um anel de pressão que expande
+    const k = 1 - (1 - u) * (1 - u); ctx.strokeStyle = rgba(mix(cor, [255, 230, 200], 0.35), a); ctx.lineWidth = Math.max(0.5, px * (2.4 * (1 - u) + 0.4));
+    ctx.beginPath(); ctx.arc(cx, cy, R0 * (1 + 6.5 * k), 0, TAU); ctx.stroke();
+    ctx.strokeStyle = rgba(cor, a * 0.45); ctx.lineWidth = Math.max(0.4, px * 0.8 * (1 - u)); ctx.beginPath(); ctx.arc(cx, cy, R0 * (0.6 + 3.6 * k), 0, TAU); ctx.stroke(); return; }
+  if(tp === 'estilhaco'){   // caixa: grãos rápidos pros lados
+    ctx.lineWidth = Math.max(0.5, 0.9 * px); const k = 1 - (1 - u) * (1 - u);
+    sp.g.forEach(g => { const side = g.f < 0.5 ? -1 : 1, an = (side > 0 ? 0 : Math.PI) + (g.a - 0.5) * 0.9, d = R0 * (1.5 + 7 * g.s) * k, l = R0 * 0.9 * (1 - u * 0.6);
+      line(cx + Math.cos(an) * (d - l), cy + Math.sin(an) * (d - l), cx + Math.cos(an) * d, cy + Math.sin(an) * d); }); return; }
+  if(tp === 'glitter'){   // pratos: glitter que cintila e cai
+    const dourado = mix(cor, [255, 245, 210], 0.6); ctx.lineWidth = Math.max(0.4, 0.6 * px);
+    sp.g.forEach(g => { const an = g.a * TAU, d = R0 * (1 + 2.5 * g.s) * Math.sqrt(u), X = cx + Math.cos(an) * d, Y = cy + Math.sin(an) * d * 0.8 + R0 * 4 * u * u, tw = 0.35 + 0.65 * Math.abs(Math.sin(age * 38 + g.f * 17)), l = R0 * 0.5 * tw;
+      ctx.strokeStyle = rgba(dourado, a * tw); line(X - l, Y, X + l, Y); line(X, Y - l, X, Y + l); ctx.fillStyle = rgba([255, 250, 230], a * tw); ctx.beginPath(); ctx.arc(X, Y, Math.max(0.4, px * 0.6), 0, TAU); ctx.fill(); }); return; }
+  if(tp === 'fumaca'){   // sopros e metais: sopro de fumaça
+    const fu = mix(cor, [200, 200, 205], 0.45);
+    sp.g.forEach(g => { const X = cx + (g.a - 0.5) * R0 * 2 * u, Y = cy - R0 * 3.5 * u * (0.6 + 0.7 * g.f), r = R0 * (1.6 + 2.6 * u) * (0.8 + 0.5 * g.s), G = ctx.createRadialGradient(X, Y, 0, X, Y, r);
+      G.addColorStop(0, rgba(fu, a * 0.32)); G.addColorStop(1, rgba(fu, 0)); ctx.fillStyle = G; ctx.beginPath(); ctx.arc(X, Y, r, 0, TAU); ctx.fill(); }); return; }
+  if(tp === 'seda'){   // cordas de arco: fios de seda arrastados ao longo do caminho
+    const [dx, dy] = p.dir, nx = -dy, ny = dx; ctx.lineWidth = Math.max(0.4, 0.6 * px);
+    sp.g.forEach(g => { const o = (g.a - 0.5) * R0 * 2.2, L2 = R0 * (1 + 7 * u) * (0.7 + 0.5 * g.s), sx = cx + nx * o - dx * L2, sy = cy + ny * o - dy * L2, hx = sx + dx * R0 * 3.5 * (1 - u * 0.5), hy = sy + dy * R0 * 3.5 * (1 - u * 0.5), w = R0 * 0.5 * Math.sin(g.f * 6 + u * 4);
+      ctx.strokeStyle = rgba(mix(cor, [255, 255, 255], 0.4), a * 0.7); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo((sx + hx) / 2 + nx * w, (sy + hy) / 2 + ny * w, hx, hy); ctx.stroke(); }); return; }
+  if(tp === 'nevoa'){   // órgão e pads: névoa que se abre
+    const r = R0 * (2 + 5 * u), G = ctx.createRadialGradient(cx, cy, 0, cx, cy, r), nv = mix(cor, [255, 255, 255], 0.3); G.addColorStop(0, rgba(nv, a * 0.3)); G.addColorStop(1, rgba(nv, 0));
+    ctx.fillStyle = G; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill(); return; }
+  if(tp === 'halo'){   // voz: halo de respiração (abre e recolhe devagar)
+    ctx.strokeStyle = rgba(mix(cor, [255, 255, 255], 0.3), a * 0.55); ctx.lineWidth = Math.max(0.6, px * (3 * (1 - u) + 0.5)); ctx.beginPath(); ctx.arc(cx, cy, R0 * (1.5 + 2.2 * Math.sin(u * Math.PI)), 0, TAU); ctx.stroke(); }
+}
+let TRJ_PART = null, TRJ_RM = null;
+// nasce o que atacou desde o último desenho e desenha o que está vivo; devolve o custo vivo (grãos), para medir
+function trajPartes(ctx, T, vis, i, px, tNow){
+  if(!TRJ_PART || TRJ_PART.T !== T){ TRJ_PART = {T, pool: partPool(PART_ORC)}; vis.forEach(q => { q._pl = null; }); }
+  if(TRJ_RM == null) TRJ_RM = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : false;
+  const rm = !!(TRJ_RM && TRJ_RM.matches), pool = TRJ_PART.pool; partPoda(pool, tNow);
+  let novos = 0; const porTipo = {};   // teto por quadro também por tipo: 8 guitarras no mesmo golpe não viram 8 estalos
+  vis.forEach(q => { const evs = partEventos(q.on, q._pl, i); q._pl = i; if(!evs.length || !q._at) return;
+    evs.forEach(o => { if(novos >= PART_POR_QUADRO) return; const tp0 = partTipo(q.fm || q.fo, o.pk); if((porTipo[tp0] || 0) >= PART_POR_TIPO) return; porTipo[tp0] = (porTipo[tp0] || 0) + 1; const p0 = q._at(o.f); if(!p0 || !isFinite(p0[0] + p0[1])) return; novos++;
+      const pa = q._at(Math.max(0, o.f - 1)), pb = q._at(Math.min(q.fr.F - 1, o.f + 1)); let dx = pb[0] - pa[0], dy = pb[1] - pa[1]; const dl = Math.hypot(dx, dy);
+      const dir = dl > 1e-6 && isFinite(dl) ? [dx / dl, dy / dl] : [1, 0], seed = o.f * 7.31 + q.i * 3.17, spec = partNasce(partTipo(q.fm || q.fo, o.pk), o.v, seed, rm), cor = q.drums ? trajCorAtaque(q, o) : trajCor(q, o.f);
+      partAdd(pool, {spec, t0: tNow, x: p0[0], y: p0[1], cor, dir, seed}); }); });
+  pool.list.forEach(p => partDesenha(ctx, p, tNow, px));
+  return pool.custo;
+}
+// camada B: suaviza o caminho NO DESENHO (filtro 1-2-1 entre vizinhos, sem criar nem tirar pontos; o índice f das texturas não muda).
+// Junto com a curva por pontos médios que o traço já usa (B-spline quadrática), o resultado é uma curva suave sem o tremor de ponto a ponto.
+function trajSuave(at, F){
+  const m = new Map();
+  return f => { let r = m.get(f); if(r) return r;
+    const a = at(Math.max(0, f - 1)), b = at(f), c = at(Math.min(F - 1, f + 1));
+    r = isFinite(a[0] + b[0] + c[0] + a[1] + b[1] + c[1]) ? [0.25 * a[0] + 0.5 * b[0] + 0.25 * c[0], 0.25 * a[1] + 0.5 * b[1] + 0.25 * c[1], b[2], b[3]] : b; m.set(f, r); return r; };
 }
 function trajDraw(ctx, P, x, SC){
   const T = trajGet(); if(!T) return '';
@@ -257,14 +414,17 @@ function trajDraw(ctx, P, x, SC){
   const labs = [];
   if(!T.vaz) T.vaz = trajVazio(T.parts);
   const vz = T.vaz[i] || 0, MV = 1 - 0.85 * vz;   // parada seca: memória quase some enquanto a banda inteira cala
-  const grav = L.espaco === 'gravidade';
+  const grav = L.espaco === 'gravidade' || L.espaco === 'gravvert', gv = L.espaco === 'gravvert', FLU = !!L.fluido;
+  // posição de cada quadro conforme as camadas: orient = base com o agudo em cima; gravvert = altura na vertical (a PCA só define o plano horizontal)
+  const posDe = q => { const po = (L.orient || gv) ? (q.posO || (q.posO = trajGira(q.pos, T.R))) : q.pos; if(!grav) return po;
+    const k = gv ? 'v' : L.orient ? 'o' : 'p', c = q._gc || (q._gc = {}); return c[k] || (c[k] = gv ? trajGravV(po, trajAltura(q), T.lim) : trajGrav(q, T.lim, po)); };
   // repetição: o trecho de agora já tocou antes → o caminho da vez anterior reaparece fraco, no lugar onde nasceu ("você já esteve aqui").
   // vem desde ~12 s atrás até 2 tempos à frente do ponto equivalente; entra e sai devagar (2 tempos) nas viradas do trecho
   const SEC = typeof L !== 'undefined' && L.secoes && typeof secoesDe === 'function' ? secoesDe(T) : null, se = SEC ? secaoEm(SEC, i) : null;
   let secTxt = '';
   if(se){ const sg = SEC.seg[se.k], vez = SEC.seg.slice(0, se.k + 1).filter(z => z.lab === sg.lab).length; secTxt = ' · trecho ' + String.fromCharCode(65 + sg.lab % 26) + (vez > 1 ? ' (' + vez + 'ª vez)' : '');
     if(se.j >= 0){ const pv = SEC.seg[sg.prev], env = Math.min(1, (i - sg.a) / 16, (sg.b - i) / 16) * MV * MA;
-      if(env > 0.02) vis.forEach(q => { const pos = grav ? (q.gpos || (q.gpos = trajGrav(q, T.lim))) : q.pos, g = f => P(pos[f * 3] * K, pos[f * 3 + 1] * K, pos[f * 3 + 2] * K);
+      if(env > 0.02) vis.forEach(q => { const pos = posDe(q), g = f => P(pos[f * 3] * K, pos[f * 3 + 1] * K, pos[f * 3 + 2] * K);
         const f0 = Math.max(pv.a, se.j - REC), f1 = Math.min(pv.b - 1, se.j + 16), cor = mix(q.c, [255, 255, 255], 0.45);
         ctx.lineCap = 'round';
         for(let f = f0 + 1; f <= f1; f++){ if(q.act[f] < 0.3 || q.act[f - 1] < 0.3) continue; const a = g(f - 1), b = g(f); if(!isFinite(a[0] + b[0])) continue;
@@ -272,7 +432,7 @@ function trajDraw(ctx, P, x, SC){
           ctx.strokeStyle = rgba(cor, 0.22 * env * d * q.act[f]); ctx.lineWidth = 0.9 * px * q.pw[f]; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
         if(q.act[se.j] > 0.3){ const h = g(se.j); if(isFinite(h[0])){ ctx.strokeStyle = rgba(cor, 0.4 * env); ctx.lineWidth = 0.8 * px; ctx.beginPath(); ctx.arc(h[0], h[1], 3.2 * px * h[3], 0, 7); ctx.stroke(); } } }); } }
   vis.forEach(q => {
-    const pos = grav ? (q.gpos || (q.gpos = trajGrav(q, T.lim))) : q.pos;
+    const pos = posDe(q);
     // órbita: o passado gira em volta do eixo (uma volta a cada ORB_S s) e se afasta devagar: a memória vira anéis que preenchem o espaço
     const at = orb ? f => { const age = (i - f) * secF, th = age / ORB_S * 2 * Math.PI, gr = 1 + Math.min(0.9, age * 0.012), X = pos[f * 3] * K * gr, Z = pos[f * 3 + 2] * K * gr, c = Math.cos(th), sn = Math.sin(th);
         return P(X * c - Z * sn, pos[f * 3 + 1] * K, X * sn + Z * c); }
@@ -294,7 +454,8 @@ function trajDraw(ctx, P, x, SC){
     const abf = f => TQ && q.abaf && q.abaf[f];
     // estéreo (gravação): o caminho anda para o lado do balanço (esquerda/direita da TELA, gire como girar); aberto = dois fios; ambiente = halo
     const ES = typeof L !== 'undefined' && L.estereo && q.est, PK = 60 * px;
-    const atS = ES ? f => { const p = atB(f); return isFinite(p[0]) ? [p[0] + q.est.pan[f] * PK, p[1], p[2], p[3]] : p; } : atB;
+    const atS0 = ES ? f => { const p = atB(f); return isFinite(p[0]) ? [p[0] + q.est.pan[f] * PK, p[1], p[2], p[3]] : p; } : atB;
+    const atS = FLU && !q.drums ? trajSuave(atS0, q.fr.F) : atS0;   // fluidez: o traço e a cabeça usam o caminho suavizado
     const lado = (p, o) => [p[0] + o, p[1], p[2], p[3]];
     // os últimos 12 s: fortes, apagando; mais grosso no grave e quando o instrumento está forte
     for(let f = Math.max(1, i - REC); f < i; f++){ const ac = q.act[f]; if(ac < 0.05) continue; if(abf(f) && f % 3 === 0) continue; const a = atS(f - 1), b = atS(f), c = atS(f + 1); if(!isFinite(a[0] + b[0] + c[0])) continue;
@@ -328,6 +489,7 @@ function trajDraw(ctx, P, x, SC){
     if(q.drums) ctx.fillStyle = rgba(hc, 0.9 * ac), ctx.beginPath(), ctx.arc(h[0], h[1], R * 0.6, 0, 7), ctx.fill();
     else { const ha = at(Math.max(0, i - 2)); let dx = h[0] - ha[0], dy = h[1] - ha[1]; const dl = Math.hypot(dx, dy) || 1; trajMarca(ctx, h, R * 0.55, q.fm || q.fo, mix(hc, [255, 255, 255], 0.3), 0.9 * ac, [dx / dl, dy / dl]); }
     labs.push([h[0] + R + 5, h[1] - R - 1, String(q.i + 1), q.c, ac]); });
+  if(L.part) trajPartes(ctx, T, vis, i, px, tNow);   // camada C: partículas de ataque por timbre (vida ≤ 0,5 s, só na tela)
   // dobras: enquanto duas partes tocam a mesma linha, um fio trançado (as duas cores) liga os dois caminhos ponto a ponto
   const DR = typeof L !== 'undefined' && L.dobras && typeof dobrasDe === 'function' ? dobrasDe() : null; let dobTxt = '';
   if(DR){ const x0 = i * TRJ_HOP; DR.runs.forEach(r => { if(x0 < r.t0 || x0 >= r.t1) return; const qa = vis.find(z => z.i === r.a), qb = vis.find(z => z.i === r.b); if(!qa || !qb || !qa._at || !qb._at) return;
@@ -343,7 +505,7 @@ function trajDraw(ctx, P, x, SC){
     ctx.fillStyle = rgba(c, 0.85 * a); ctx.fillText(t, lx, ly); });
   ctx.globalCompositeOperation = gc;
   return 'trajeto · cada instrumento é um caminho no mesmo espaço (notas, oitavas, volume, percussão → PCA em 3D) · ' +
-    T.explained.map((e, k) => 'PC' + (k + 1) + ' ' + Math.round(e * 100) + '%').join(' · ') + (grav ? ' · gravidade: grave no centro, agudo na borda' : '') + ' · memória: ' + (esc ? 'escultura' : orb ? 'órbita (o passado gira em volta)' : 'rastro') + secTxt + dobTxt;
+    T.explained.map((e, k) => 'PC' + (k + 1) + ' ' + Math.round(e * 100) + '%').join(' · ') + (gv ? ' · gravidade, altura na vertical: o agudo sobe, o raio deixa de ser a altura' : grav ? ' · gravidade: grave no centro, agudo na borda' : '') + (L.orient ? ' · agudo em cima' : '') + ' · memória: ' + (esc ? 'escultura' : orb ? 'órbita (o passado gira em volta)' : 'rastro') + secTxt + dobTxt;
 }
 
 // 2D de cada instrumento: um mini gráfico (PC1 × PC2) na linha dele no quadro da banda, todos na mesma escala;
@@ -394,4 +556,4 @@ function trajMinis(NOW){
   if(T) trajBig(T, i, secF);
 }
 
-if(typeof module !== 'undefined') module.exports = {trajPecaCor, trajPecaQuadros, TRJ_COR_PECA, trajFrames, drumFrames, trajHold, trajVazio, trajGrav, pcaN, TRJ_HOP};
+if(typeof module !== 'undefined') module.exports = {trajPesos, trajOrienta, trajGira, trajAmostrasAltura, trajGravV, trajAltura, trajSuave, PART_VIDA_MAX, PART_ORC, PART_TIPOS, PART_PECA, partTipo, partNasce, partEstado, partPool, partPoda, partAdd, partEventos, trajPecaCor, trajPecaQuadros, TRJ_COR_PECA, trajFrames, drumFrames, trajHold, trajVazio, trajGrav, pcaN, TRJ_HOP};

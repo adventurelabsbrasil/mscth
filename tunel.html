@@ -196,7 +196,7 @@
   <div class="grp g-look">
     <button id="front">vista: lado</button>
     <select id="memSel" hidden title="memória da constelação: órbita = o passado gira em volta e se afasta, preenchendo o espaço · rastro = os últimos 12 s fortes e o resto quase some · escultura = tudo fica e a forma vai se solidificando" aria-label="memória da constelação"><option value="orbita">memória: órbita</option><option value="rastro">memória: rastro</option><option value="escultura">memória: escultura</option></select>
-    <select id="espSel" hidden title="espaço da constelação: livre = a posição vem toda da PCA (notas, oitavas, volume, percussão) · gravidade = a direção vem da PCA e a distância do centro é a altura: grave no miolo (baixo, bumbo, tambores), agudo espalhado na borda (guitarra, voz, pratos)" aria-label="espaço da constelação"><option value="livre">espaço: livre</option><option value="gravidade">espaço: gravidade</option></select>
+    <select id="espSel" hidden title="espaço da constelação: livre = a posição vem toda da PCA (notas, oitavas, volume, percussão) · gravidade = a direção vem da PCA e a distância do centro é a altura: grave no miolo (baixo, bumbo, tambores), agudo espalhado na borda (guitarra, voz, pratos) · gravidade com altura na vertical = a altura vira o eixo de cima pra baixo (agudo em cima) e a PCA só define o plano horizontal; o raio deixa de ser a altura" aria-label="espaço da constelação"><option value="livre">espaço: livre</option><option value="gravidade">espaço: gravidade</option><option value="gravvert">espaço: gravidade · altura na vertical</option></select>
     <select id="corSel" hidden title="cor do caminho: a nota que o instrumento toca (o instrumento se reconhece pela textura do traço) · ou a cor de cada instrumento" aria-label="cor do caminho"><option value="nota">caminho: cor da nota</option><option value="instrumento">caminho: cor do instrumento</option></select>
     <label id="memAlphaL" hidden title="quanto a memória aparece (transparência da história): 0% = só o presente · 100% = normal · 200% = memória forte"><input id="memAlpha" type="range" min="0" max="200" step="5" value="100" aria-label="força da memória"><output id="memAlphaV">100%</output></label>
     <button id="cam" class="on">câmera segue</button>
@@ -258,7 +258,7 @@
 <script src="tunel/bateria.js?v=20261208f"></script>
 <script src="tunel/banda.js?v=20261209b"></script>
 <script src="tunel/formas.js?v=20261209b"></script>
-<script src="tunel/trajeto.js?v=20261209o"></script>
+<script src="tunel/trajeto.js?v=20261209q"></script>
 <script src="tunel/pulso.js?v=20261209d"></script>
 <script src="tunel/secoes.js?v=20261209"></script>
 <script src="tunel/tensao.js?v=20261209"></script>
@@ -515,9 +515,9 @@ const LAYERS=[
   ['fios',[['baixo','baixo'],['acorde','notas do acorde'],['melodia','melodia'],['contorno','contorno da melodia'],['pedal','pedal (sustenta até o fim do compasso)']]],
   ['acordes',[['poligono','forma do acorde agora'],['prisma','forma do acorde em 3D (prisma enquanto soa)'],['fatias','anel na troca de acorde'],['nomes','cifra no eixo'],['comp','composição (C E G)'],['grau','grau no tom (I7M)']]],
   ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
-  ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação'],['pulso','pulso e compasso (régua no túnel, o espaço respira)'],['secoes','seções e repetição (tom do fundo no túnel, a vez anterior reaparece na constelação)'],['tensao','tensão e resolução (o espaço aperta na tensão e solta no pouso)'],['tecnicas','técnicas de guitarra (bend, vibrato, slide, abafada)'],['estereo','estéreo e ambiente (gravações: lado, abertura, halo)'],['dobras','uníssono e dobras (fios que se trançam)']]],
+  ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação'],['pulso','pulso e compasso (régua no túnel, o espaço respira)'],['secoes','seções e repetição (tom do fundo no túnel, a vez anterior reaparece na constelação)'],['tensao','tensão e resolução (o espaço aperta na tensão e solta no pouso)'],['tecnicas','técnicas de guitarra (bend, vibrato, slide, abafada)'],['estereo','estéreo e ambiente (gravações: lado, abertura, halo)'],['dobras','uníssono e dobras (fios que se trançam)'],['orient','constelação · agudo em cima (gira os eixos da PCA para o agudo ficar no alto da tela)'],['fluido','constelação · fluidez (volume, percussão e harmônicos pesam menos; o traço é suavizado)'],['part','constelação · partículas de ataque por timbre (efeito curto, ≤ 0,5 s)']]],
 ];
-const DEF={rotuloTecla:'nota',corCaminho:'nota',tema:'luz',somBateria:'rock',kitBateria:'estudio',bancoInstr:'musyng',afinador:true,bateria:true,ritmo:true,pulso:true,secoes:true,tensao:true,tecnicas:true,estereo:true,dobras:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'trajeto',constMem:'orbita'};
+const DEF={rotuloTecla:'nota',corCaminho:'nota',tema:'luz',somBateria:'rock',kitBateria:'estudio',bancoInstr:'musyng',afinador:true,bateria:true,ritmo:true,pulso:true,secoes:true,tensao:true,tecnicas:true,estereo:true,dobras:true,orient:false,fluido:false,part:false,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'trajeto',constMem:'orbita'};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 if(!L.trajetoPadrao){ L.trajetoPadrao=true; L.constPos='trajeto'; }
@@ -611,7 +611,7 @@ function buildPanel(){
 // ================= estado e controles =================
 const st={view:'lado',now:0,playing:false,zoom:1,panX:0,panY:0,omega:0.5,mem:16,bpm:84,follow:true,yaw:-0.42,pitch:0.32,sound:true};
 const $=id=>document.getElementById(id);
-const hashT=parseFloat((location.hash.match(/t=([\d.]+)/)||[])[1]); if(!isNaN(hashT)) st.now=hashT;
+const hashT=parseFloat((location.hash.match(/[#&]t=([\d.]+)/)||[])[1]); if(!isNaN(hashT)) st.now=hashT;
 const bind=(id,key,fmt)=>{ const el=$(id), out=$(id+'V'); const f=()=>{ st[key]=+el.value; out.textContent=fmt(st[key]); }; el.oninput=f; f(); };
 bind('giro','omega',v=>v===0?'parado':(v===1?'1 volta/comp.':v+' volta/comp.'));
 // liga/desliga o giro direto na barra de cima; desligar lembra a velocidade pra voltar nela
@@ -660,6 +660,7 @@ $('expBtn').onclick=()=>{ $('panel').classList.remove('open'); $('gear').classLi
 if(/pedal/.test(location.hash)){ L.pedal=true; }
 { const hc=(location.hash.match(/cone=(ouvido|kepler|ar)/)||[])[1]; if(hc) L.cone=hc; if(/[#&]inverter\b/.test(location.hash)) L.inverter=true; }
 { const hp=(location.hash.match(/pos=(teoria|pca|trajeto)/)||[])[1]; if(hp) L.constPos=hp; }
+{ ['orient','fluido','part'].forEach(k=>{ const m=location.hash.match(new RegExp('[#&]'+k+'=([01])')); if(m) L[k]=m[1]==='1'; }); const he=(location.hash.match(/[#&]espaco=(livre|gravidade|gravvert)/)||[])[1]; if(he) L.espaco=he; }   // protótipo: camadas novas por link
 { const ht=(location.hash.match(/tema=(luz|fisica|rock)/)||[])[1]; if(ht) L.tema=ht; }
 $('temaTop').onchange=()=>{ L.tema=$('temaTop').value; saveL(); applyTheme(); $('temaTop').blur(); };
 applyTheme();
