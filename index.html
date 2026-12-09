@@ -740,6 +740,9 @@
   .kb-key-black .kb-shortcut{color:#a3a3a3}
   .kb-key-black .kb-label{color:#b0b0b0}
   .kb-label .kb-oct{color:var(--mute)}
+  /* teclas do piano: foco visível (roving tabindex) */
+  .kb-key-white:focus-visible{outline:3px solid var(--accent-deep);outline-offset:-3px;z-index:3}
+  .kb-key-black:focus-visible{outline:3px solid var(--accent);outline-offset:1px;box-shadow:0 0 0 5px var(--bg);z-index:4}
   .lj-info b,.cadence-card .c-note,.kb-detected .kb-interval b,.harmonic-table tr.microtonal .h-num,.level-btn[data-level="2"],.notation-hint .nh-char{color:var(--accent-deep)}
   .notation-hint .nh-tonic{color:var(--ink);font-weight:700}
   .leg-rp-w{background:var(--bg);border:1px solid var(--ink)}
@@ -1262,7 +1265,7 @@
     </div>
   </div>
   <div class="kb-body" id="kb-body">
-    <div class="kb-keys" id="kb-keys"></div>
+    <div class="kb-keys" id="kb-keys" role="group" aria-label="piano"></div>
   </div>
 </div>
 
@@ -3986,7 +3989,7 @@ function kbClearAll(){
   Array.from(kbActiveNotes.keys()).forEach(function(midi){ kbStopNote(midi, true); });
   kbHeldNotes.clear();
   kbRecent = [];
-  document.querySelectorAll('.kb-key-white.active, .kb-key-black.active').forEach(function(k){ k.classList.remove('active'); });
+  document.querySelectorAll('.kb-key-white.active, .kb-key-black.active').forEach(function(k){ k.classList.remove('active'); k.setAttribute('aria-pressed', 'false'); });
   updateChordDetection();
   syncCrossSectionHighlights();
 }
@@ -3996,6 +3999,7 @@ function highlightKey(midi, on){
   if(key){
     if(on) key.classList.add('active');
     else key.classList.remove('active');
+    key.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
 }
 
@@ -4078,9 +4082,37 @@ function highlightTonnetzChord(chord){
   });
 }
 
+// ---- piano acessível: nome falado da tecla e navegação (funções puras, testadas em tests/piano-acessivel.test.js) ----
+const KB_PT_LETTER = ['Dó','Ré','Mi','Fá','Sol','Lá','Si'];
+const KB_PT_ACC = { '-2': 'dobrado bemol', '-1': 'bemol', '0': '', '1': 'sustenido', '2': 'dobrado sustenido' };
+// note = { letter, acc } (saída de pcNote): "Dó 4", "Dó sustenido 4", "Ré bemol 4". A oitava segue a letra (Si sustenido 3 soa como Dó 4).
+function kbAriaLabel(note, midi){
+  const oct = Math.floor((midi - note.acc) / 12) - 1;
+  const a = KB_PT_ACC[String(note.acc)];
+  return KB_PT_LETTER[note.letter] + (a ? ' ' + a : '') + ' ' + oct;
+}
+// próxima tecla (midi) a partir de cur: ← → semitom, Home/End extremos, PageUp/PageDown oitava; null = tecla que o piano não trata
+function kbNavMidi(cur, key, lo, hi){
+  let m;
+  if(key === 'ArrowLeft') m = cur - 1;
+  else if(key === 'ArrowRight') m = cur + 1;
+  else if(key === 'PageDown') m = cur - 12;
+  else if(key === 'PageUp') m = cur + 12;
+  else if(key === 'Home') m = lo;
+  else if(key === 'End') m = hi;
+  else return null;
+  return Math.max(lo, Math.min(hi, m));
+}
+// tecla que fica com tabindex=0: a última focada, se ainda existe; senão o dó central (ou a mais próxima)
+function kbPickRove(midis, last){
+  if(last !== null && midis.indexOf(last) >= 0) return last;
+  return midis.slice().sort(function(a, b){ return Math.abs(a - 60) - Math.abs(b - 60) || a - b; })[0];
+}
+
 function buildKeyboard(){
   kbUpdateRange();
   const keysEl = document.getElementById('kb-keys');
+  const hadFocus = keysEl.contains(document.activeElement); // reconstruir não pode soltar o foco do piano
   keysEl.innerHTML = '';
   // 7 brancas por oitava (C D E F G A B) e, na tela larga, o dó de cima
   const whitePattern = [0,2,4,5,7,9,11];
@@ -4088,6 +4120,7 @@ function buildKeyboard(){
 
   // rótulos das teclas do computador — acompanham transposição e oitava
   const kbShift = kbTranspose + kbOctaveShift*12;
+  const allKeys = [];
 
   // brancas
   for(let i = 0; i < totalWhites; i++){
@@ -4105,7 +4138,7 @@ function buildKeyboard(){
     const hintKey = kbQwertyHint(midi - kbShift);
     key.innerHTML = '<div class="kb-label">'+noteName+(pcInOct===0 ? '<span class="kb-oct">'+octaveLabel+'</span>' : '')+'</div>' + (hintKey ? '<div class="kb-shortcut">'+hintKey+'</div>' : '');
     attachKeyHandlers(key, midi);
-    keysEl.appendChild(key);
+    allKeys.push(key);
   }
 
   // pretas (posicionadas absolutamente sobre as brancas)
@@ -4137,14 +4170,79 @@ function buildKeyboard(){
     const hintKey = kbQwertyHint(b.midi - kbShift);
     key.innerHTML = '<div class="kb-label">'+noteName+'</div>' + (hintKey ? '<div class="kb-shortcut">'+hintKey+'</div>' : '');
     attachKeyHandlers(key, b.midi);
+    allKeys.push(key);
+  });
+  // ordem do DOM = ordem das notas (leitor de tela percorre por semitom, brancas e pretas)
+  allKeys.sort(function(a, b){ return a.dataset.midi - b.dataset.midi; });
+  allKeys.forEach(function(key){
+    const m = parseInt(key.dataset.midi);
+    key.setAttribute('role', 'button');
+    key.setAttribute('aria-label', kbAriaLabel(pcNote(m), m));
+    key.setAttribute('aria-pressed', 'false');
+    key.tabIndex = -1;
     keysEl.appendChild(key);
   });
+  kbKeyMidis = allKeys.map(function(k){ return parseInt(k.dataset.midi); });
+  kbSetRove(kbPickRove(kbKeyMidis, kbRoveMidi), hadFocus);
 }
+// roving tabindex: uma tecla com tabindex=0, as outras -1
+let kbKeyMidis = [], kbRoveMidi = null, kbKeyHeld = null, kbKeyHeldKey = null;
+function kbKeyEl(midi){ return document.querySelector('#kb-keys [data-midi="'+midi+'"]'); }
+function kbSetRove(midi, focus){
+  const prev = kbRoveMidi !== null ? kbKeyEl(kbRoveMidi) : null;
+  if(prev) prev.tabIndex = -1;
+  kbRoveMidi = midi;
+  const el = kbKeyEl(midi);
+  if(!el) return;
+  el.tabIndex = 0;
+  if(focus) el.focus();
+}
+// soltar a nota segurada por Enter/Espaço (keyup, foco que sai, janela que perde o foco)
+function kbKeyRelease(){
+  if(kbKeyHeld === null) return;
+  const m = kbKeyHeld;
+  kbKeyHeld = null; kbKeyHeldKey = null;
+  kbPtrHeld.delete(m);
+  if(kbMode !== 'sustain') kbStopNote(m, false);
+}
+(function(){
+  const keysEl = document.getElementById('kb-keys');
+  keysEl.addEventListener('keydown', function(e){
+    if(e.metaKey || e.ctrlKey || e.altKey || kbDialogOpen()) return;
+    const key = e.target.closest && e.target.closest('[role=button]');
+    if(!key || !keysEl.contains(key)) return;
+    const midi = parseInt(key.dataset.midi);
+    if(e.key === 'Enter' || e.code === 'Space'){
+      e.preventDefault();
+      e.stopPropagation(); // o handler global não vira pedal nem transpõe
+      if(e.repeat || kbKeyHeld !== null) return;
+      kbKeyHeld = midi; kbKeyHeldKey = e.code === 'Space' ? 'Space' : 'Enter';
+      kbPtrHeld.add(midi);
+      if(kbMode === 'sustain' && kbActiveNotes.has(midi)) kbStopNote(midi, true);
+      else kbStartNote(midi);
+      return;
+    }
+    const to = kbNavMidi(midi, e.key, kbKeyMidis[0], kbKeyMidis[kbKeyMidis.length - 1]);
+    if(to === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    kbSetRove(to, true);
+  });
+  keysEl.addEventListener('keyup', function(e){
+    if(kbKeyHeld === null) return;
+    if((e.code === 'Space' ? 'Space' : e.key === 'Enter' ? 'Enter' : null) === kbKeyHeldKey){
+      e.stopPropagation(); // o keyup global de Espaço soltaria o pedal e as notas do computador
+      kbKeyRelease();
+    }
+  });
+  keysEl.addEventListener('focusout', kbKeyRelease);
+})();
 
 function attachKeyHandlers(key, midi){
   let touchActive = false;
   key.addEventListener('mousedown', function(e){
     e.preventDefault();
+    kbSetRove(midi, false);
     kbPtrHeld.add(midi);
     if(kbMode === 'sustain' && kbActiveNotes.has(midi)){
       kbStopNote(midi, true);
@@ -4188,6 +4286,7 @@ function attachKeyHandlers(key, midi){
 function kbReleasePointerKeys(){
   const held = Array.from(kbPtrHeld);
   kbPtrHeld.clear();
+  kbKeyHeld = null; kbKeyHeldKey = null; // Enter/Espaço segurado na tecla: o keyup não vai chegar
   if(kbMode === 'sustain') return;
   held.forEach(function(midi){ kbStopNote(midi, false); });
 }
