@@ -166,15 +166,16 @@ function trajMarca(ctx, p, r, fo, cc, alpha, dir){
 function trajNo(ctx, p, r, o, q, alpha, age, px, dir){
   const cc = o.m >= 0 ? COL[o.m % 12] : q.c;
   if(q.drums){
+    const qc = trajCorAtaque(q, o);
     if(o.cym){   // prato: brilho metálico — um lampejo em cruz com pontas finas que cintilam
       const tw = 0.6 + 0.4 * Math.abs(Math.sin(age * 9 + o.f)), R = r * (1.8 + 0.6 * tw);
-      ctx.strokeStyle = rgba(mix(q.c, [255, 245, 210], 0.7), alpha * tw); ctx.lineWidth = Math.max(0.5, r * 0.18);
+      ctx.strokeStyle = rgba(mix(qc, [255, 245, 210], 0.7), alpha * tw); ctx.lineWidth = Math.max(0.5, r * 0.18);
       ctx.beginPath(); ctx.moveTo(p[0] - R, p[1]); ctx.lineTo(p[0] + R, p[1]); ctx.moveTo(p[0], p[1] - R); ctx.lineTo(p[0], p[1] + R);
       const d = R * 0.5; ctx.moveTo(p[0] - d, p[1] - d); ctx.lineTo(p[0] + d, p[1] + d); ctx.moveTo(p[0] - d, p[1] + d); ctx.lineTo(p[0] + d, p[1] - d); ctx.stroke();
       ctx.fillStyle = rgba([255, 250, 230], alpha); ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.35, 0, 7); ctx.fill(); return; }
     // tambor: bolha macia e elástica — achata e volta (mola amortecida) logo depois da batida
     const sq = age < 1.2 ? 0.35 * Math.exp(-age * 4) * Math.cos(age * 22) : 0, R = r * 1.25;
-    const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], R * 1.3); g.addColorStop(0, rgba(mix(q.c, [255, 220, 200], 0.3), alpha * 0.9)); g.addColorStop(1, rgba(q.c, 0));
+    const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], R * 1.3); g.addColorStop(0, rgba(mix(qc, [255, 220, 200], 0.3), alpha * 0.9)); g.addColorStop(1, rgba(qc, 0));
     ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(p[0], p[1], R * (1 + sq), R * (1 - sq), 0, 0, 7); ctx.fill(); return; }
   trajMarca(ctx, p, r, q.fm || q.fo, cc, alpha, dir);
   if((q.fm || q.fo) === 'distorcida' && age < 0.35){   // choque: no ataque, faíscas curtas saem do ponto e somem em ~0,3 s (a memória fica só com os grãos)
@@ -191,7 +192,22 @@ function trajNo(ctx, p, r, o, q, alpha, age, px, dir){
       ctx.strokeStyle = g; ctx.lineWidth = Math.max(0.5, r * 0.28); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(ex, ey); ctx.stroke(); }); }
 }
 // cor do caminho: a nota que o instrumento toca naquele instante (padrão) ou a cor do instrumento
-function trajCor(q, f){ if(L.corCaminho === 'instrumento') return q.c; const pc = q.fr.dom[f]; return pc >= 0 ? COL[pc] : (q.drums ? q.c : [200, 200, 200]); }
+// bateria não tem nota: no modo "cor da nota" ela ganha cor pela peça (o timbre). A peça vem do que o app já classifica (GM_KIT no MIDI, o grave do golpe nas faixas): `pk` de cada ataque.
+// bumbo laranja · caixa dourada · pratos dourado-claro (mais pálido e brilhante) · tambores num laranja-âmbar entre o bumbo e a caixa
+const TRJ_COR_PECA = {kick: [232, 69, 30], snare: [240, 190, 52], clap: [240, 190, 52], tom1: [238, 128, 42], tom2: [238, 128, 42], floor: [238, 128, 42], floor2: [238, 128, 42],
+  hh: [255, 232, 160], ride: [255, 232, 160], crash: [255, 232, 160], crash2: [255, 232, 160], splash: [255, 232, 160], china: [255, 232, 160], tamb: [255, 232, 160]};
+function trajPecaCor(pk, fallback){ return TRJ_COR_PECA[pk] || fallback; }
+// peça do último golpe em cada quadro (segura até o próximo, como a altura na gravidade); antes do primeiro golpe fica null
+function trajPecaQuadros(on, F){
+  const pk = new Array(F).fill(null); let j = 0, cur = null; const o = on.slice().sort((a, b) => a.f - b.f);
+  for(let f = 0; f < F; f++){ while(j < o.length && o[j].f <= f){ cur = o[j].pk || cur; j++; } pk[f] = cur; }
+  return pk;
+}
+function trajCor(q, f){ if(L.corCaminho === 'instrumento') return q.c;
+  if(q.drums){ if(!q._pk) q._pk = trajPecaQuadros(q.on, q.fr.F); return trajPecaCor(q._pk[f], q.c); }
+  const pc = q.fr.dom[f]; return pc >= 0 ? COL[pc] : [200, 200, 200]; }
+// cor do ataque da bateria (lampejo do prato, bolha do tambor)
+function trajCorAtaque(q, o){ return L.corCaminho === 'instrumento' ? q.c : trajPecaCor(o.pk, q.c); }
 // traço da memória longa: cada família com o seu tracejado (identidade mesmo sem cor)
 const TRJ_DASH = {piano: [], corda: [7, 3], distorcida: [2, 2], baixo: [], contrabaixo: [10, 2, 2, 2], arco: [1, 3], sopro: [9, 5], tubo: [14, 3, 2, 3], voz: [], bateria: [2, 3], liso: []};
 // textura do trecho recente: o instrumento se reconhece pelo traço — martelos, corda dupla, serra, onda, fibras, sopros, tubo, véu, batidas
@@ -378,4 +394,4 @@ function trajMinis(NOW){
   if(T) trajBig(T, i, secF);
 }
 
-if(typeof module !== 'undefined') module.exports = {trajFrames, drumFrames, trajHold, trajVazio, trajGrav, pcaN, TRJ_HOP};
+if(typeof module !== 'undefined') module.exports = {trajPecaCor, trajPecaQuadros, TRJ_COR_PECA, trajFrames, drumFrames, trajHold, trajVazio, trajGrav, pcaN, TRJ_HOP};

@@ -5,6 +5,7 @@ Todas as mudanças notáveis deste projeto. Baseado em [Keep a Changelog](https:
 ## [não lançado]
 
 ### added
+- **Constelação: a bateria ganha cor pela peça.** Em *caminho: cor da nota*, a bateria (que não tem nota) deixa de usar uma cor única e passa a ter a cor do timbre: bumbo laranja, caixa dourada, pratos (chimbal, crash, ride) dourado-claro e tambores (tons, surdo) num laranja-âmbar entre os dois. Vale para o caminho e para os ataques (lampejo do prato, bolha do tambor). *Cor do instrumento* e a vista túnel não mudam; a textura dos fios também não.
 - **MIDIs em domínio público no repo** (`midis/`): *Für Elise*, *Ode à Alegria*, o *Prelúdio em Dó* de Bach e o *Minueto em Sol*, do Mutopia Project, com fonte e licença em `midis/README.md`. Abrem no túnel por `tunel.html#midi=midis/<arquivo>.mid`, prontos para aula e para tarefas do piloto.
 - **Elementos musicais visíveis (túnel e constelação), pra quem não ouve sentir a música.** Seis camadas novas, cada uma com liga/desliga em ⚙ › cena:
   - **Pulso e compasso.** No túnel, uma régua cinza por fora das notas: anel cheio no 1 do compasso, tracejado fraco nos outros tempos, acendendo quando a cabeça passa. Na constelação, o espaço respira a cada tempo (mais no 1). Nas gravações em faixas, o andamento é detectado do áudio (bateria e baixo pesam mais) e o 1 vem do bumbo; aparece ao lado do nome (Beggin: ~134 bpm).

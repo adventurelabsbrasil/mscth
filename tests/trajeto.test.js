@@ -1,7 +1,7 @@
 // trajeto: a mesma nota em contextos diferentes cai em pontos diferentes; o caminho é contínuo
 const test = require('node:test');
 const assert = require('node:assert');
-const { trajFrames, trajHold, trajVazio, trajGrav, pcaN, TRJ_HOP } = require('../tunel/trajeto.js');
+const { trajPecaCor, trajPecaQuadros, TRJ_COR_PECA, trajFrames, trajHold, trajVazio, trajGrav, pcaN, TRJ_HOP } = require('../tunel/trajeto.js');
 
 test('a mesma nota com acompanhamentos diferentes vira quadros diferentes', () => {
   // E4 sozinho no tempo 0; E4 com C e G no tempo 8 (acorde de C); E4 com A e C# no tempo 16 (acorde de A)
@@ -46,4 +46,19 @@ test('gravidade: grave perto do centro, agudo longe; bateria pela peça', () => 
   assert.ok(dist(guit, 1) > 2 * dist(baixo, 1));
   const bat = trajGrav({drums: true, fr: {F: 2, cen: [0, 0]}, pos, on: [{f: 0, hz: 28, cym: false}, {f: 1, hz: 60, cym: true}]}, 2);
   assert.ok(dist(bat, 1) > 2 * dist(bat, 0), 'prato na borda, bumbo no miolo');
+});
+
+test('bateria: cor pela peça (bumbo laranja, caixa dourada, pratos claros, tambores entre os dois)', () => {
+  const c = TRJ_COR_PECA, lum = x => 0.3 * x[0] + 0.59 * x[1] + 0.11 * x[2];
+  assert.deepStrictEqual(trajPecaCor('kick'), [232, 69, 30]);
+  ['hh', 'ride', 'crash', 'crash2', 'splash', 'china'].forEach(k => assert.deepStrictEqual(c[k], c.hh));
+  ['tom1', 'tom2', 'floor', 'floor2'].forEach(k => assert.deepStrictEqual(c[k], c.tom1));
+  assert.ok(lum(c.hh) > lum(c.snare) && lum(c.snare) > lum(c.tom1) && lum(c.tom1) > lum(c.kick), 'pratos > caixa > tambores > bumbo em luminosidade');
+  assert.ok(c.tom1[1] > c.kick[1] && c.tom1[1] < c.snare[1], 'tambor entre o laranja e o dourado');
+  assert.deepStrictEqual(trajPecaCor('cow', [1, 2, 3]), [1, 2, 3], 'peça sem cor própria cai na cor do instrumento');
+});
+
+test('a peça do último golpe vale até o próximo', () => {
+  const pk = trajPecaQuadros([{f: 4, pk: 'snare'}, {f: 2, pk: 'kick'}, {f: 6}], 8);
+  assert.deepStrictEqual(pk, [null, null, 'kick', 'kick', 'snare', 'snare', 'snare', 'snare']);
 });
