@@ -196,7 +196,7 @@
   <div class="grp g-look">
     <button id="front">vista: lado</button>
     <select id="memSel" hidden title="memória da constelação: órbita = o passado gira em volta e se afasta, preenchendo o espaço · rastro = os últimos 12 s fortes e o resto quase some · escultura = tudo fica e a forma vai se solidificando" aria-label="memória da constelação"><option value="orbita">memória: órbita</option><option value="rastro">memória: rastro</option><option value="escultura">memória: escultura</option></select>
-    <select id="espSel" hidden title="espaço da constelação: livre = a posição vem toda da PCA (notas, oitavas, volume, percussão) · gravidade = a direção vem da PCA e a distância do centro é a altura: grave no miolo (baixo, bumbo, tambores), agudo espalhado na borda (guitarra, voz, pratos)" aria-label="espaço da constelação"><option value="livre">espaço: livre</option><option value="gravidade">espaço: gravidade</option></select>
+    <select id="espSel" hidden title="espaço da constelação: livre = a posição vem toda da PCA (notas, oitavas, volume, percussão) · gravidade = a direção vem da PCA e a distância do centro é a altura: grave no miolo (baixo, bumbo, tambores), agudo espalhado na borda (guitarra, voz, pratos) · gravidade com altura na vertical = a vista mais fiel à frequência: o eixo de cima pra baixo é a altura real do som (escala logarítmica, grave embaixo e agudo em cima) e o horizontal é \"quem soa parecido\" (a PCA); o raio deixa de ser a altura. A bateria não liga uma peça à outra: cada peça fica na sua altura" aria-label="espaço da constelação"><option value="livre">espaço: livre</option><option value="gravidade">espaço: gravidade</option><option value="gravvert">espaço: gravidade · altura na vertical</option></select>
     <select id="corSel" hidden title="cor do caminho: a nota que o instrumento toca (o instrumento se reconhece pela textura do traço) · ou a cor de cada instrumento" aria-label="cor do caminho"><option value="nota">caminho: cor da nota</option><option value="instrumento">caminho: cor do instrumento</option></select>
     <label id="memAlphaL" hidden title="quanto a memória aparece (transparência da história): 0% = só o presente · 100% = normal · 200% = memória forte"><input id="memAlpha" type="range" min="0" max="200" step="5" value="100" aria-label="força da memória"><output id="memAlphaV">100%</output></label>
     <button id="cam" class="on">câmera segue</button>
@@ -258,7 +258,7 @@
 <script src="tunel/bateria.js?v=20261208f"></script>
 <script src="tunel/banda.js?v=20261209b"></script>
 <script src="tunel/formas.js?v=20261209b"></script>
-<script src="tunel/trajeto.js?v=20261209o"></script>
+<script src="tunel/trajeto.js?v=20261209p"></script>
 <script src="tunel/pulso.js?v=20261209d"></script>
 <script src="tunel/secoes.js?v=20261209"></script>
 <script src="tunel/tensao.js?v=20261209"></script>
@@ -611,7 +611,7 @@ function buildPanel(){
 // ================= estado e controles =================
 const st={view:'lado',now:0,playing:false,zoom:1,panX:0,panY:0,omega:0.5,mem:16,bpm:84,follow:true,yaw:-0.42,pitch:0.32,sound:true};
 const $=id=>document.getElementById(id);
-const hashT=parseFloat((location.hash.match(/t=([\d.]+)/)||[])[1]); if(!isNaN(hashT)) st.now=hashT;
+const hashT=parseFloat((location.hash.match(/[#&]t=([\d.]+)/)||[])[1]); if(!isNaN(hashT)) st.now=hashT;
 const bind=(id,key,fmt)=>{ const el=$(id), out=$(id+'V'); const f=()=>{ st[key]=+el.value; out.textContent=fmt(st[key]); }; el.oninput=f; f(); };
 bind('giro','omega',v=>v===0?'parado':(v===1?'1 volta/comp.':v+' volta/comp.'));
 // liga/desliga o giro direto na barra de cima; desligar lembra a velocidade pra voltar nela
@@ -660,6 +660,7 @@ $('expBtn').onclick=()=>{ $('panel').classList.remove('open'); $('gear').classLi
 if(/pedal/.test(location.hash)){ L.pedal=true; }
 { const hc=(location.hash.match(/cone=(ouvido|kepler|ar)/)||[])[1]; if(hc) L.cone=hc; if(/[#&]inverter\b/.test(location.hash)) L.inverter=true; }
 { const hp=(location.hash.match(/pos=(teoria|pca|trajeto)/)||[])[1]; if(hp) L.constPos=hp; }
+{ const he=(location.hash.match(/[#&]espaco=(livre|gravidade|gravvert)/)||[])[1]; if(he){ L.espaco=he; const es=$('espSel'); if(es) es.value=he; } }
 { const ht=(location.hash.match(/tema=(luz|fisica|rock)/)||[])[1]; if(ht) L.tema=ht; }
 $('temaTop').onchange=()=>{ L.tema=$('temaTop').value; saveL(); applyTheme(); $('temaTop').blur(); };
 applyTheme();

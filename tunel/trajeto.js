@@ -248,6 +248,20 @@ function trajGrav(q, lim){
     for(let k = 0; k < 3; k++) g[f * 3 + k] = d[k] * r; }
   return g;
 }
+// gravidade com a altura na vertical (espaço "gravvert"): a altura (a mesma de trajAltura, em semitons: escala logarítmica da frequência) vira o eixo y
+// da tela, grave embaixo e agudo em cima; a PCA só decide o plano horizontal (x, z). O raio deixa de ser a altura.
+// pos: posições da PCA (3 por quadro) · h: altura por quadro (trajAltura) · lim: escala do espaço
+function trajGravV(pos, h, lim){
+  const F = h.length, g = new Float32Array(F * 3), d = [0, 0];
+  for(let f = 0; f < F; f++){ d[0] = f ? d[0] + 0.3 * (pos[f * 3] - d[0]) : pos[0]; d[1] = f ? d[1] + 0.3 * (pos[f * 3 + 2] - d[1]) : pos[2];   // mesma suavização horizontal da gravidade
+    const fr = Math.max(0, Math.min(1, (h[f] - GRAV_LO) / (GRAV_HI - GRAV_LO)));
+    g[f * 3] = d[0]; g[f * 3 + 1] = lim * (-0.8 + 1.6 * fr); g[f * 3 + 2] = d[1]; }
+  return g;
+}
+// bateria no gravvert: cada peça fica na sua altura, então o fio não pode ligar uma peça à outra (traço vertical bumbo→prato = "cortina").
+// pk: peça por quadro (trajPecaQuadros). Devolve true se o segmento do quadro f encosta numa troca de peça: o quadro f só é pulado no desenho,
+// nenhum ponto é criado nem tirado, e o índice f das texturas não muda.
+function trajQuebraPeca(pk, f){ const a = f > 0 ? pk[f - 1] : pk[f], b = pk[f], c = f + 1 < pk.length ? pk[f + 1] : pk[f]; return a !== b || b !== c; }
 function trajDraw(ctx, P, x, SC){
   const T = trajGet(); if(!T) return '';
   const K = 115, px = SC / 0.75, mem = L.constMem || 'orbita', esc = mem === 'escultura', orb = mem === 'orbita', MA = (L.memAlpha == null ? 100 : L.memAlpha) / 100;
@@ -257,22 +271,24 @@ function trajDraw(ctx, P, x, SC){
   const labs = [];
   if(!T.vaz) T.vaz = trajVazio(T.parts);
   const vz = T.vaz[i] || 0, MV = 1 - 0.85 * vz;   // parada seca: memória quase some enquanto a banda inteira cala
-  const grav = L.espaco === 'gravidade';
+  const grav = L.espaco === 'gravidade' || L.espaco === 'gravvert', gv = L.espaco === 'gravvert';
+  const posDe = q => grav ? (gv ? (q.gvpos || (q.gvpos = trajGravV(q.pos, trajAltura(q), T.lim))) : (q.gpos || (q.gpos = trajGrav(q, T.lim)))) : q.pos;
+  const quebra = q => gv && q.drums ? (q._pk || (q._pk = trajPecaQuadros(q.on, q.fr.F))) : null;   // gravvert: bateria sem ligar uma peça à outra
   // repetição: o trecho de agora já tocou antes → o caminho da vez anterior reaparece fraco, no lugar onde nasceu ("você já esteve aqui").
   // vem desde ~12 s atrás até 2 tempos à frente do ponto equivalente; entra e sai devagar (2 tempos) nas viradas do trecho
   const SEC = typeof L !== 'undefined' && L.secoes && typeof secoesDe === 'function' ? secoesDe(T) : null, se = SEC ? secaoEm(SEC, i) : null;
   let secTxt = '';
   if(se){ const sg = SEC.seg[se.k], vez = SEC.seg.slice(0, se.k + 1).filter(z => z.lab === sg.lab).length; secTxt = ' · trecho ' + String.fromCharCode(65 + sg.lab % 26) + (vez > 1 ? ' (' + vez + 'ª vez)' : '');
     if(se.j >= 0){ const pv = SEC.seg[sg.prev], env = Math.min(1, (i - sg.a) / 16, (sg.b - i) / 16) * MV * MA;
-      if(env > 0.02) vis.forEach(q => { const pos = grav ? (q.gpos || (q.gpos = trajGrav(q, T.lim))) : q.pos, g = f => P(pos[f * 3] * K, pos[f * 3 + 1] * K, pos[f * 3 + 2] * K);
+      if(env > 0.02) vis.forEach(q => { const pos = posDe(q), qb = quebra(q), g = f => P(pos[f * 3] * K, pos[f * 3 + 1] * K, pos[f * 3 + 2] * K);
         const f0 = Math.max(pv.a, se.j - REC), f1 = Math.min(pv.b - 1, se.j + 16), cor = mix(q.c, [255, 255, 255], 0.45);
         ctx.lineCap = 'round';
-        for(let f = f0 + 1; f <= f1; f++){ if(q.act[f] < 0.3 || q.act[f - 1] < 0.3) continue; const a = g(f - 1), b = g(f); if(!isFinite(a[0] + b[0])) continue;
+        for(let f = f0 + 1; f <= f1; f++){ if(q.act[f] < 0.3 || q.act[f - 1] < 0.3 || (qb && trajQuebraPeca(qb, f))) continue; const a = g(f - 1), b = g(f); if(!isFinite(a[0] + b[0])) continue;
           const d = f <= se.j ? 1 - (se.j - f) / REC : 0.5 * (1 - (f - se.j) / 16);
           ctx.strokeStyle = rgba(cor, 0.22 * env * d * q.act[f]); ctx.lineWidth = 0.9 * px * q.pw[f]; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
         if(q.act[se.j] > 0.3){ const h = g(se.j); if(isFinite(h[0])){ ctx.strokeStyle = rgba(cor, 0.4 * env); ctx.lineWidth = 0.8 * px; ctx.beginPath(); ctx.arc(h[0], h[1], 3.2 * px * h[3], 0, 7); ctx.stroke(); } } }); } }
   vis.forEach(q => {
-    const pos = grav ? (q.gpos || (q.gpos = trajGrav(q, T.lim))) : q.pos;
+    const pos = posDe(q), QB = quebra(q);
     // órbita: o passado gira em volta do eixo (uma volta a cada ORB_S s) e se afasta devagar: a memória vira anéis que preenchem o espaço
     const at = orb ? f => { const age = (i - f) * secF, th = age / ORB_S * 2 * Math.PI, gr = 1 + Math.min(0.9, age * 0.012), X = pos[f * 3] * K * gr, Z = pos[f * 3 + 2] * K * gr, c = Math.cos(th), sn = Math.sin(th);
         return P(X * c - Z * sn, pos[f * 3 + 1] * K, X * sn + Z * c); }
@@ -283,7 +299,7 @@ function trajDraw(ctx, P, x, SC){
       ctx.setLineDash((TRJ_DASH[q.fo] || []).map(d => d * px));
       for(let c0 = 0; c0 <= i - REC; c0 += CH){ const age = (i - c0) * secF, al = orb ? hA * (0.35 + 0.65 * Math.exp(-age / 90)) : hA; ctx.strokeStyle = rgba(trajCor(q, Math.min(i, c0 + (CH >> 1))), al);
         ctx.lineWidth = (esc ? 1.1 : 0.8) * px * q.pw[c0]; ctx.beginPath(); let prev = null;
-        for(let f = c0; f <= Math.min(c0 + CH, i - REC); f += hStep){ if(q.act[f] < 0.3){ prev = null; continue; } const p = at(f); if(!isFinite(p[0])){ prev = null; continue; }
+        for(let f = c0; f <= Math.min(c0 + CH, i - REC); f += hStep){ if(q.act[f] < 0.3 || (QB && trajQuebraPeca(QB, f))){ prev = null; continue; } const p = at(f); if(!isFinite(p[0])){ prev = null; continue; }
           if(!prev) ctx.moveTo(p[0], p[1]); else ctx.quadraticCurveTo(prev[0], prev[1], (prev[0] + p[0]) / 2, (prev[1] + p[1]) / 2); prev = p; }
         ctx.stroke(); }
       ctx.setLineDash([]); }
@@ -297,7 +313,7 @@ function trajDraw(ctx, P, x, SC){
     const atS = ES ? f => { const p = atB(f); return isFinite(p[0]) ? [p[0] + q.est.pan[f] * PK, p[1], p[2], p[3]] : p; } : atB;
     const lado = (p, o) => [p[0] + o, p[1], p[2], p[3]];
     // os últimos 12 s: fortes, apagando; mais grosso no grave e quando o instrumento está forte
-    for(let f = Math.max(1, i - REC); f < i; f++){ const ac = q.act[f]; if(ac < 0.05) continue; if(abf(f) && f % 3 === 0) continue; const a = atS(f - 1), b = atS(f), c = atS(f + 1); if(!isFinite(a[0] + b[0] + c[0])) continue;
+    for(let f = Math.max(1, i - REC); f < i; f++){ const ac = q.act[f]; if(ac < 0.05 || (QB && trajQuebraPeca(QB, f))) continue; if(abf(f) && f % 3 === 0) continue; const a = atS(f - 1), b = atS(f), c = atS(f + 1); if(!isFinite(a[0] + b[0] + c[0])) continue;
       const k = 1 - (i - f) / REC, lv = 0.4 + 0.6 * Math.min(1, q.fr.vol[f] / vm * 1.6), w = (0.6 + 1.8 * k * lv) * px * q.pw[f] * (abf(f) ? 0.5 : 1);
       const al0 = Math.max(hA, (0.05 + 0.6 * k * k) * lv) * ac * (0.35 + 0.65 * MV) * (abf(f) ? 0.55 : 1), lg = ES ? Math.min(1, Math.max(0, (q.est.larg[f] - 0.12) / 0.6)) : 0;
       if(lg > 0){ const o = (3 + 12 * lg) * px;   // aberto: o fio se divide em dois, um para cada lado
@@ -343,7 +359,7 @@ function trajDraw(ctx, P, x, SC){
     ctx.fillStyle = rgba(c, 0.85 * a); ctx.fillText(t, lx, ly); });
   ctx.globalCompositeOperation = gc;
   return 'trajeto · cada instrumento é um caminho no mesmo espaço (notas, oitavas, volume, percussão → PCA em 3D) · ' +
-    T.explained.map((e, k) => 'PC' + (k + 1) + ' ' + Math.round(e * 100) + '%').join(' · ') + (grav ? ' · gravidade: grave no centro, agudo na borda' : '') + ' · memória: ' + (esc ? 'escultura' : orb ? 'órbita (o passado gira em volta)' : 'rastro') + secTxt + dobTxt;
+    T.explained.map((e, k) => 'PC' + (k + 1) + ' ' + Math.round(e * 100) + '%').join(' · ') + (gv ? ' · gravidade, altura na vertical: o agudo sobe, o raio deixa de ser a altura' : grav ? ' · gravidade: grave no centro, agudo na borda' : '') + ' · memória: ' + (esc ? 'escultura' : orb ? 'órbita (o passado gira em volta)' : 'rastro') + secTxt + dobTxt;
 }
 
 // 2D de cada instrumento: um mini gráfico (PC1 × PC2) na linha dele no quadro da banda, todos na mesma escala;
@@ -394,4 +410,4 @@ function trajMinis(NOW){
   if(T) trajBig(T, i, secF);
 }
 
-if(typeof module !== 'undefined') module.exports = {trajPecaCor, trajPecaQuadros, TRJ_COR_PECA, trajFrames, drumFrames, trajHold, trajVazio, trajGrav, pcaN, TRJ_HOP};
+if(typeof module !== 'undefined') module.exports = {trajPecaCor, trajPecaQuadros, TRJ_COR_PECA, trajFrames, drumFrames, trajHold, trajVazio, trajGrav, trajGravV, trajAltura, trajQuebraPeca, pcaN, TRJ_HOP};
