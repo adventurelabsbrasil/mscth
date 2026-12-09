@@ -93,10 +93,14 @@ function trajBuild(){
     else { const mine = notes.filter(n => n[5] === i); if(!mine.length) return; fr = trajFrames(mine, [], fams, LOOP, sus); }
     const act = trajHold(fr), on = new Map();
     if(p.drums) DRUMS.forEach(([m, s, v]) => { if(s >= LOOP) return; const f = Math.round(s / TRJ_HOP), o = on.get(f), vv = v == null ? 0.8 : v, pk = typeof GM_KIT !== 'undefined' ? GM_KIT[m] : null, hz = pk === 'kick' ? 28 : typeof drumFreq === 'function' ? drumFreq(m, pk) : 60;   // altura equivalente (nota MIDI): bumbo lá embaixo
-      if(!o || vv > o.v || hz < o.hz) on.set(f, {f, m: -1, hz, v: Math.max(vv, o ? o.v : 0), fo: 'piano', n: (o ? o.n : 0) + 1}); else o.n++; });   // bateria: a peça mais grave do instante dá o tamanho (bumbo gordo, chimbal miúdo)
+      if(!o || vv > o.v || hz < o.hz) on.set(f, {f, m: -1, hz, pk, cym: TRJ_PECA[pk] >= 5 || pk === 'tamb', v: Math.max(vv, o ? o.v : 0), fo: 'piano', n: (o ? o.n : 0) + 1}); else o.n++; });   // bateria: a peça mais grave do instante dá o tamanho
     else notes.forEach(([m, s, d, role, v, pi]) => { if(pi !== i) return; const f = Math.round(s / TRJ_HOP), vv = v == null ? 0.8 : v, o = on.get(f);
-      if(!o || vv > o.v) on.set(f, {f, m, v: vv, fo: typeof formaDe === 'function' ? formaDe(p) : 'liso', n: (o ? o.n : 0) + 1}); else o.n++; });
-    parts.push({i, name: p.name, c: p.drums ? [232, 69, 30] : pal[i % pal.length], drums: !!p.drums, fr, act, on: [...on.values()].sort((a, b) => a.f - b.f)});
+      if(!o){ on.set(f, {f, m, v: vv, n: 1, pcs: [m % 12]}); return; }
+      o.n++; if(!o.pcs.includes(m % 12)) o.pcs.push(m % 12); if(vv > o.v || m < o.m){ o.v = Math.max(o.v, vv); if(m < o.m) o.m = m; } });   // acorde: guarda as notas; a mais grave dá o tamanho
+    // espessura do caminho pela altura de cada instante (grave = mais grosso), a mesma regra do fio do túnel
+    const pw = new Float32Array(fr.F); for(let f = 0; f < fr.F; f++){ const hz = fr.cen[f]; pw[f] = hz > 0 && typeof pitchW === 'function' ? pitchW(69 + 12 * Math.log2(hz / 440)) : (p.drums ? 1.3 : 1); }
+    const fo = p.drums ? 'bateria' : typeof formaDe === 'function' ? formaDe(p) : 'liso';
+    parts.push({i, name: p.name, c: p.drums ? [232, 69, 30] : pal[i % pal.length], drums: !!p.drums, fo, fr, act, pw, on: [...on.values()].sort((a, b) => a.f - b.f)});
   });
   if(!parts.length) return null;
   const stack = []; parts.forEach(q => { const k = Math.max(1, Math.floor(q.fr.F / 4000)); for(let f = 0; f < q.fr.F; f += k) if(q.act[f] > 0.5) stack.push(q.fr.X[f]); });
@@ -115,46 +119,101 @@ function trajGet(){
 }
 
 // desenho (dentro da constelação, já em modo 'lighter'): x = posição na música em tempos; P = projeção
-// memória: 'rastro' = os últimos 12 s fortes e o resto quase some · 'escultura' = tudo fica, a forma vai se solidificando
+// memória: 'orbita' = o passado gira e se afasta · 'rastro' = só os últimos 12 s · 'escultura' = tudo fica e solidifica;
+// L.memAlpha (0–100%) regula o quanto a memória aparece. Orçamento de pontos por quadro: com muitos instrumentos a história
+// fica mais espaçada (não trava), o presente continua inteiro.
+const TRJ_ORC = 9000;
+const jit = (a, b) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x) - 0.5; };   // ruído determinístico (-0,5..0,5)
+// ataque de cada família na constelação: o desenho do nó conta o timbre (não depende só da cor ou do número)
+function trajNo(ctx, p, r, o, q, alpha, age, px){
+  const cc = o.m >= 0 ? COL[o.m % 12] : q.c;
+  if(q.drums){
+    if(o.cym){   // prato: brilho metálico — um lampejo em cruz com pontas finas que cintilam
+      const tw = 0.6 + 0.4 * Math.abs(Math.sin(age * 9 + o.f)), R = r * (1.8 + 0.6 * tw);
+      ctx.strokeStyle = rgba(mix(q.c, [255, 245, 210], 0.7), alpha * tw); ctx.lineWidth = Math.max(0.5, r * 0.18);
+      ctx.beginPath(); ctx.moveTo(p[0] - R, p[1]); ctx.lineTo(p[0] + R, p[1]); ctx.moveTo(p[0], p[1] - R); ctx.lineTo(p[0], p[1] + R);
+      const d = R * 0.5; ctx.moveTo(p[0] - d, p[1] - d); ctx.lineTo(p[0] + d, p[1] + d); ctx.moveTo(p[0] - d, p[1] + d); ctx.lineTo(p[0] + d, p[1] - d); ctx.stroke();
+      ctx.fillStyle = rgba([255, 250, 230], alpha); ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.35, 0, 7); ctx.fill(); return; }
+    // tambor: bolha macia e elástica — achata e volta (mola amortecida) logo depois da batida
+    const sq = age < 1.2 ? 0.35 * Math.exp(-age * 4) * Math.cos(age * 22) : 0, R = r * 1.25;
+    const g = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], R * 1.3); g.addColorStop(0, rgba(mix(q.c, [255, 220, 200], 0.3), alpha * 0.9)); g.addColorStop(1, rgba(q.c, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(p[0], p[1], R * (1 + sq), R * (1 - sq), 0, 0, 7); ctx.fill(); return; }
+  formaMarca(ctx, p[0], p[1], r, q.fo, rgba(cc, alpha));
+  if(o.pcs && o.pcs.length >= 3 && age < 30){   // acorde: uma flor — cada nota do acorde é uma pétala na direção da nota (C em cima), na cor dela
+    const k = Math.exp(-age / 5), L2 = r * (2.2 + 1.4 * k);
+    o.pcs.forEach(pc => { const a = -Math.PI / 2 + pc / 12 * 2 * Math.PI, ex = p[0] + Math.cos(a) * L2, ey = p[1] + Math.sin(a) * L2;
+      const g = ctx.createLinearGradient(p[0], p[1], ex, ey); g.addColorStop(0, rgba(COL[pc], 0.05)); g.addColorStop(1, rgba(COL[pc], alpha * (0.35 + 0.5 * k)));
+      ctx.strokeStyle = g; ctx.lineWidth = Math.max(0.6, r * 0.4); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(ex, ey); ctx.stroke(); }); }
+}
+// cor do caminho: a nota que o instrumento toca naquele instante (padrão) ou a cor do instrumento
+function trajCor(q, f){ if(L.corCaminho === 'instrumento') return q.c; const pc = q.fr.dom[f]; return pc >= 0 ? COL[pc] : (q.drums ? q.c : [200, 200, 200]); }
+// traço da memória longa: cada família com o seu tracejado (identidade mesmo sem cor)
+const TRJ_DASH = {piano: [], corda: [7, 3], distorcida: [2, 2], baixo: [], contrabaixo: [10, 2, 2, 2], arco: [1, 3], sopro: [9, 5], tubo: [14, 3, 2, 3], voz: [], bateria: [2, 3], liso: []};
+// textura do trecho recente: o instrumento se reconhece pelo traço — martelos, corda dupla, serra, onda, fibras, sopros, tubo, véu, batidas
+function trajSeg(ctx, a, b, c, fo, w, cor, al, f, tNow){
+  const m1x = (a[0] + b[0]) / 2, m1y = (a[1] + b[1]) / 2, m2x = (b[0] + c[0]) / 2, m2y = (b[1] + c[1]) / 2;
+  let nx = -(c[1] - a[1]), ny = c[0] - a[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+  const curva = (o, lw, alpha) => { ctx.strokeStyle = rgba(cor, alpha); ctx.lineWidth = lw; ctx.beginPath();
+    ctx.moveTo(m1x + nx * o, m1y + ny * o); ctx.quadraticCurveTo(b[0] + nx * o, b[1] + ny * o, m2x + nx * o, m2y + ny * o); ctx.stroke(); };
+  if(fo === 'bateria'){ curva(0, Math.max(0.8, w * 0.6), Math.min(1, al * 1.25));   // batidas: um fio contínuo com contas (o rastro da bateria fica visível)
+    if(f % 2 === 0){ ctx.fillStyle = rgba(mix(cor, [255, 235, 210], 0.25), Math.min(1, al * 1.3)); ctx.beginPath(); ctx.arc(b[0], b[1], Math.max(0.9, w * 0.75), 0, 7); ctx.fill(); } return; }
+  if(fo === 'corda'){ const v = Math.sin(f * 1.7 + tNow * 30) * w * 0.12; curva(-w * 0.38 + v, Math.max(0.5, w * 0.3), al); curva(w * 0.38 - v, Math.max(0.5, w * 0.3), al); return; }   // corda dupla vibrando
+  if(fo === 'distorcida'){ const z = (f % 2 ? 1 : -1) * w * 0.7; ctx.strokeStyle = rgba(cor, al); ctx.lineWidth = Math.max(0.6, w * 0.55); ctx.beginPath(); ctx.moveTo(m1x, m1y); ctx.lineTo(b[0] + nx * z, b[1] + ny * z); ctx.lineTo(m2x, m2y); ctx.stroke(); return; }   // serra
+  if(fo === 'baixo' || fo === 'contrabaixo'){ const o = Math.sin(f * 0.55) * w * 0.9; curva(o, w * 1.15, al);   // onda grossa
+    if(fo === 'contrabaixo'){ curva(o - w * 0.45, Math.max(0.4, w * 0.15), al * 0.8); curva(o + w * 0.45, Math.max(0.4, w * 0.15), al * 0.8); } return; }   // + fibras
+  if(fo === 'arco'){ [-0.55, 0, 0.55].forEach(k => curva(w * k + Math.sin(f * 2.3 + k * 5) * w * 0.06, Math.max(0.4, w * 0.22), al)); return; }   // crina: fibras
+  if(fo === 'sopro'){ if(f % 3 === 0) return; ctx.lineCap = 'round'; curva(0, w * (0.85 + 0.25 * Math.sin(f * 0.9)), al); return; }   // sopros: lufadas
+  if(fo === 'tubo'){ curva(0, w * 1.4, al * 0.18); curva(-w * 0.5, Math.max(0.5, w * 0.28), al); curva(w * 0.5, Math.max(0.5, w * 0.28), al); return; }   // tubo: paredes
+  if(fo === 'voz'){ curva(0, w * 2.4, al * 0.28); curva(0, Math.max(0.5, w * 0.4), al * 0.9); return; }   // véu de ar
+  curva(0, w, al);
+  if(fo === 'piano' && f % 4 === 0){ ctx.fillStyle = rgba(cor, al); ctx.beginPath(); ctx.arc(b[0], b[1], w * 0.85, 0, 7); ctx.fill(); }   // marteladas
+}
 function trajDraw(ctx, P, x, SC){
   const T = trajGet(); if(!T) return '';
-  const K = 115, px = SC / 0.75, mem = L.constMem || 'orbita', esc = mem === 'escultura', orb = mem === 'orbita';
-  const i = Math.max(0, Math.min(T.F - 1, Math.floor(x / TRJ_HOP))), secF = TRJ_HOP * 60 / st.bpm, REC = Math.round(12 / secF);
+  const K = 115, px = SC / 0.75, mem = L.constMem || 'orbita', esc = mem === 'escultura', orb = mem === 'orbita', MA = (L.memAlpha == null ? 100 : L.memAlpha) / 100;
+  const i = Math.max(0, Math.min(T.F - 1, Math.floor(x / TRJ_HOP))), secF = TRJ_HOP * 60 / st.bpm, REC = Math.round(12 / secF), tNow = performance.now() / 1000;
+  const vis = T.parts.filter(q => !(PARTS[q.i] && PARTS[q.i].hide));
+  const hStep = Math.max(1, Math.ceil(vis.length * Math.max(0, i - REC) / TRJ_ORC));   // orçamento: história espaçada quando há muitos instrumentos
   const labs = [];
-  T.parts.forEach(q => {
-    // órbita: o passado não fica parado em cima do presente — gira em volta do eixo (uma volta a cada ORB_S segundos) e se afasta devagar,
-    // então a memória vira anéis que orbitam e preenchem o espaço, em vez de se empilhar no mesmo lugar
+  vis.forEach(q => {
+    // órbita: o passado gira em volta do eixo (uma volta a cada ORB_S s) e se afasta devagar: a memória vira anéis que preenchem o espaço
     const at = orb ? f => { const age = (i - f) * secF, th = age / ORB_S * 2 * Math.PI, gr = 1 + Math.min(0.9, age * 0.012), X = q.pos[f * 3] * K * gr, Z = q.pos[f * 3 + 2] * K * gr, c = Math.cos(th), sn = Math.sin(th);
         return P(X * c - Z * sn, q.pos[f * 3 + 1] * K, X * sn + Z * c); }
-      : f => P(q.pos[f * 3] * K, q.pos[f * 3 + 1] * K, q.pos[f * 3 + 2] * K), vm = q.fr.vmax;
-    // história: rastro quase some; escultura fica sólida (somando luz onde o caminho passa de novo); órbita apaga devagar enquanto gira
-    const hA = esc ? 0.16 : orb ? 0.09 : 0.035, step = esc ? 1 : orb ? Math.max(2, Math.floor(i / 2000)) : Math.max(1, Math.floor(i / 2500));
-    if(orb){ ctx.lineWidth = 0.8 * px; const CH = 40;   // trechos de 40 quadros: cada um com o alfa da sua idade
-      for(let c0 = 0; c0 <= i - REC; c0 += CH){ const age = (i - c0) * secF, al = hA * (0.35 + 0.65 * Math.exp(-age / 90)); ctx.strokeStyle = rgba(q.c, al); ctx.beginPath(); let prev = null;
-        for(let f = c0; f <= Math.min(c0 + CH, i - REC); f += step){ if(q.act[f] < 0.3){ prev = null; continue; } const p = at(f); if(!isFinite(p[0])){ prev = null; continue; }
+      : f => P(q.pos[f * 3] * K, q.pos[f * 3 + 1] * K, q.pos[f * 3 + 2] * K), vm = q.fr.vmax, elet = q.fo === 'distorcida', soando = q.fr.vol[i] > 0.05 * q.fr.vmax;
+    // história
+    const hA = (esc ? 0.16 : orb ? 0.09 : 0.035) * MA * (q.drums ? 1.8 : 1);   // a bateria pontilhada some fácil: memória mais forte
+    if(hA > 0.003){ const CH = 40;
+      ctx.setLineDash((TRJ_DASH[q.fo] || []).map(d => d * px));
+      for(let c0 = 0; c0 <= i - REC; c0 += CH){ const age = (i - c0) * secF, al = orb ? hA * (0.35 + 0.65 * Math.exp(-age / 90)) : hA; ctx.strokeStyle = rgba(trajCor(q, Math.min(i, c0 + (CH >> 1))), al);
+        ctx.lineWidth = (esc ? 1.1 : 0.8) * px * q.pw[c0]; ctx.beginPath(); let prev = null;
+        for(let f = c0; f <= Math.min(c0 + CH, i - REC); f += hStep){ if(q.act[f] < 0.3){ prev = null; continue; } const p = at(f); if(!isFinite(p[0])){ prev = null; continue; }
           if(!prev) ctx.moveTo(p[0], p[1]); else ctx.quadraticCurveTo(prev[0], prev[1], (prev[0] + p[0]) / 2, (prev[1] + p[1]) / 2); prev = p; }
-        ctx.stroke(); } }
-    else { ctx.lineWidth = (esc ? 1.1 : 0.7) * px; ctx.strokeStyle = rgba(q.c, hA); ctx.beginPath(); let prev = null;
-    for(let f = 0; f <= i - REC; f += step){ if(q.act[f] < 0.3){ prev = null; continue; } const p = at(f); if(!isFinite(p[0])){ prev = null; continue; }
-      if(!prev) ctx.moveTo(p[0], p[1]); else ctx.quadraticCurveTo(prev[0], prev[1], (prev[0] + p[0]) / 2, (prev[1] + p[1]) / 2); prev = p; }
-    ctx.stroke(); }
-    // os últimos 12 s: fortes, apagando; mais grosso quando o instrumento está forte
+        ctx.stroke(); }
+      ctx.setLineDash([]); }
+    // os últimos 12 s: fortes, apagando; mais grosso no grave e quando o instrumento está forte
     for(let f = Math.max(1, i - REC); f < i; f++){ const ac = q.act[f]; if(ac < 0.05) continue; const a = at(f - 1), b = at(f), c = at(f + 1); if(!isFinite(a[0] + b[0] + c[0])) continue;
-      const k = 1 - (i - f) / REC, lv = 0.4 + 0.6 * Math.min(1, q.fr.vol[f] / vm * 1.6);
-      ctx.strokeStyle = rgba(q.c, Math.max(hA, (0.05 + 0.6 * k * k) * lv) * ac); ctx.lineWidth = (0.6 + 1.8 * k * lv) * px;
-      ctx.beginPath(); ctx.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); ctx.quadraticCurveTo(b[0], b[1], (b[0] + c[0]) / 2, (b[1] + c[1]) / 2); ctx.stroke(); }
-    // nós: ataques com a forma do instrumento; rastro: os antigos somem · escultura: ficam pequenos e acesos
-    q.on.forEach(o => { if(o.f > i) return; const age = (i - o.f) * secF, rc = Math.exp(-age / 6); if(!esc && !orb && rc < 0.03) return; if(orb && age > 120) return;
+      const k = 1 - (i - f) / REC, lv = 0.4 + 0.6 * Math.min(1, q.fr.vol[f] / vm * 1.6), w = (0.6 + 1.8 * k * lv) * px * q.pw[f];
+      trajSeg(ctx, a, b, c, q.fo, w, trajCor(q, f), Math.max(hA, (0.05 + 0.6 * k * k) * lv) * ac, f, tNow);
+      if(elet && soando && (i - f) * secF < 0.7 && f % 2 === 0){   // distorção: o fio elétrico estala só enquanto a guitarra soa (no trecho de agora; a memória fica calma)
+        const nx = -(c[1] - a[1]), ny = c[0] - a[0], nl = Math.hypot(nx, ny) || 1, amp = (2 + 6 * k) * px * q.pw[f], j1 = jit(f, Math.floor(tNow * 24)) * 2, j2 = jit(f + 7, Math.floor(tNow * 24)) * 2;
+        ctx.strokeStyle = rgba(mix(q.c, [235, 240, 255], 0.6), 0.55 * k * ac); ctx.lineWidth = 0.6 * px; ctx.beginPath();
+        ctx.moveTo(a[0], a[1]); ctx.lineTo((a[0] + b[0]) / 2 + nx / nl * amp * j1, (a[1] + b[1]) / 2 + ny / nl * amp * j1); ctx.lineTo(b[0] + nx / nl * amp * j2 * 0.6, b[1] + ny / nl * amp * j2 * 0.6); ctx.stroke(); } }
+    // nós: o ataque de cada família (forma, prato que brilha, tambor que pula, flor do acorde); maiores no grave
+    q.on.forEach(o => { if(o.f > i) return; const age = (i - o.f) * secF, rc = Math.exp(-age / 6);
+      if(!esc && !orb && rc < 0.03) return; if(orb && age > 120) return; if(esc && age > 20 && o.f % hStep) return;
+      const al = esc ? (0.22 * MA + 0.65 * rc) : orb ? (0.13 * MA + 0.75 * rc) : (0.1 * MA + 0.75 * rc); if(al < 0.02) return;
       const p = at(o.f); if(!isFinite(p[0])) return;
-      const gw = typeof pitchW === 'function' ? pitchW(o.m >= 0 ? o.m : o.hz) : 1;   // quanto mais grave, mais gordo (a mesma regra do fio do túnel)
-      const r = (0.8 + 1.6 * o.v + 0.3 * Math.min(4, o.n - 1)) * gw * (esc ? 0.45 + 0.9 * rc : 0.5 + 0.9 * rc) * p[3] * px, cc = o.m >= 0 ? COL[o.m % 12] : q.c;
-      formaMarca(ctx, p[0], p[1], r, o.fo, rgba(cc, esc ? 0.22 + 0.65 * rc : orb ? 0.13 + 0.75 * rc : 0.1 + 0.75 * rc)); });
-    // agora: a cabeça de cada instrumento, com o nome
+      const gw = typeof pitchW === 'function' ? pitchW(o.m >= 0 ? o.m : o.hz) : 1;
+      const r = (0.8 + 1.6 * o.v + 0.3 * Math.min(4, o.n - 1)) * gw * (esc ? 0.45 + 0.9 * rc : 0.5 + 0.9 * rc) * p[3] * px; if(r < 0.4) return;
+      trajNo(ctx, p, r, o, q, al, age, px); });
+    // agora: a cabeça — na cor do instrumento (sem miolo branco) e com a forma dele
     const ac = q.act[i], h = at(i); if(ac < 0.1 || !isFinite(h[0])) return;
-    const lv = Math.min(1, q.fr.vol[i] / vm * 1.4), R = (3 + 7 * lv) * h[3] * px * ac;
-    const G = ctx.createRadialGradient(h[0], h[1], 0, h[0], h[1], R * 2.6); G.addColorStop(0, rgba(mix(q.c, [255, 255, 255], 0.6), 0.85 * ac)); G.addColorStop(0.35, rgba(q.c, 0.4 * ac)); G.addColorStop(1, rgba(q.c, 0));
-    ctx.fillStyle = G; ctx.beginPath(); ctx.arc(h[0], h[1], R * 2.6, 0, 7); ctx.fill();
-    labs.push([h[0] + R + 5, h[1] - R - 1, String(q.i + 1), q.c, ac]); });   // só o número: o nome fica na legenda (quadro da banda)
+    const lv = Math.min(1, q.fr.vol[i] / vm * 1.4), R = (3 + 6 * lv) * h[3] * px * ac * q.pw[i];
+    const hc = trajCor(q, i), G = ctx.createRadialGradient(h[0], h[1], 0, h[0], h[1], R * 2.4); G.addColorStop(0, rgba(mix(hc, [255, 255, 255], 0.25), 0.55 * ac)); G.addColorStop(1, rgba(hc, 0));
+    ctx.fillStyle = G; ctx.beginPath(); ctx.arc(h[0], h[1], R * 2.4, 0, 7); ctx.fill();
+    if(q.drums) ctx.fillStyle = rgba(hc, 0.9 * ac), ctx.beginPath(), ctx.arc(h[0], h[1], R * 0.6, 0, 7), ctx.fill();
+    else formaMarca(ctx, h[0], h[1], R * 0.6, q.fo, rgba(mix(hc, [255, 255, 255], 0.35), 0.95 * ac));
+    labs.push([h[0] + R + 5, h[1] - R - 1, String(q.i + 1), q.c, ac]); });
   const gc = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'source-over'; ctx.font = Math.round(10 * px) + 'px ui-monospace,Menlo,monospace'; ctx.textAlign = 'left';
   const put = []; labs.forEach(([lx, ly, t, c, a]) => { while(put.some(([X, Y]) => Math.abs(X - lx) < 14 && Math.abs(Y - ly) < 11 * px)) ly += 11 * px; put.push([lx, ly]);
     ctx.fillStyle = rgba(c, 0.85 * a); ctx.fillText(t, lx, ly); });
@@ -163,21 +222,52 @@ function trajDraw(ctx, P, x, SC){
     T.explained.map((e, k) => 'PC' + (k + 1) + ' ' + Math.round(e * 100) + '%').join(' · ') + ' · memória: ' + (esc ? 'escultura' : orb ? 'órbita (o passado gira em volta)' : 'rastro');
 }
 
-// 2D de cada instrumento: um mini gráfico (PC1 × PC2) na linha dele no quadro da banda, todos na mesma escala
+// 2D de cada instrumento: um mini gráfico (PC1 × PC2) na linha dele no quadro da banda, todos na mesma escala;
+// clicar num deles abre o painel grande, com todos lado a lado (e o clicado em destaque)
+function trajMini2d(c2, w, h, T, q, i, REC, big){
+  c2.fillStyle = '#0b0b0d'; c2.fillRect(0, 0, w, h); c2.strokeStyle = 'rgba(255,255,255,0.08)'; c2.lineWidth = 1; c2.beginPath(); c2.moveTo(w / 2, 2); c2.lineTo(w / 2, h - 2); c2.moveTo(2, h / 2); c2.lineTo(w - 2, h / 2); c2.stroke();
+  if(!q) return;
+  const sx = (w / 2 - 4) / T.lim, sy = (h / 2 - 4) / T.lim, cl = (v, m) => Math.max(2, Math.min(m - 2, v)), X = f => cl(w / 2 + q.pos[f * 3] * sx, w), Y = f => cl(h / 2 - q.pos[f * 3 + 1] * sy, h);
+  // a história toda, fraquinha — desenhada numa camada guardada e só refeita quando anda ~5 s (não a cada quadro)
+  const ck = (big ? 'b' : 'm') + w + 'x' + h, cache = q.cache || (q.cache = {}); let cc = cache[ck]; const upto = Math.max(0, i - REC);
+  if(!cc || Math.abs(upto - cc.upto) > 40){ const oc = cc ? cc.cv : document.createElement('canvas'); oc.width = w; oc.height = h; const o2 = oc.getContext('2d'); o2.clearRect(0, 0, w, h);
+    o2.strokeStyle = rgba(q.c, big ? 0.16 : 0.12); o2.lineWidth = big ? 0.8 : 1; o2.beginPath(); let on = false;
+    for(let f = 0; f < upto; f += big ? 2 : 3){ if(q.act[f] < 0.3){ on = false; continue; } on ? o2.lineTo(X(f), Y(f)) : o2.moveTo(X(f), Y(f)); on = true; }
+    o2.stroke(); cc = cache[ck] = {cv: oc, upto}; }
+  c2.drawImage(cc.cv, 0, 0);
+  for(let f = Math.max(1, i - REC); f <= i; f++){ if(q.act[f] < 0.05) continue; const kk = 1 - (i - f) / REC;   // os últimos segundos, fortes
+    c2.strokeStyle = rgba(q.c, (0.1 + 0.85 * kk) * q.act[f]); c2.lineWidth = (big ? 0.8 + 2.2 * kk : 0.6 + 1.2 * kk); c2.beginPath(); c2.moveTo(X(f - 1), Y(f - 1)); c2.lineTo(X(f), Y(f)); c2.stroke(); }
+  if(q.act[i] > 0.1){ c2.fillStyle = rgba(mix(q.c, [255, 255, 255], 0.5), q.act[i]); c2.beginPath(); c2.arc(X(i), Y(i), big ? 3.5 : 2.2, 0, 7); c2.fill(); }
+}
+const BIG2D = {open: false, sel: -1};
+function trajBigToggle(k){
+  let box = document.getElementById('big2d');
+  if(!box){ box = document.createElement('div'); box.id = 'big2d'; box.className = 'box'; document.body.appendChild(box);
+    box.addEventListener('click', e => { if(e.target.closest('.x')){ BIG2D.open = false; box.style.display = 'none'; } }); }
+  if(BIG2D.open && BIG2D.sel === k){ BIG2D.open = false; box.style.display = 'none'; return; }
+  BIG2D.open = true; BIG2D.sel = k; box.style.display = ''; box.dataset.key = '';
+}
+function trajBig(T, i, secF){
+  const box = document.getElementById('big2d'); if(!box || !BIG2D.open) return;
+  const band = document.getElementById('band').getBoundingClientRect(), parts = T ? T.parts : [];
+  const key = parts.map(q => q.i).join(',') + '|' + BIG2D.sel;
+  if(box.dataset.key !== key){ box.dataset.key = key;
+    const cols = parts.length > 6 ? 3 : 2;
+    box.style.cssText = `position:fixed;z-index:6;top:${Math.round(band.top)}px;right:${Math.round(innerWidth - band.left + 10)}px;padding:8px;display:grid;grid-template-columns:repeat(${cols},auto);gap:6px;background:rgba(10,10,12,0.92)`;
+    box.innerHTML = parts.map(q => `<div style="position:relative"><canvas id="big2d${q.i}" width="${q.i === BIG2D.sel ? 300 : 150}" height="${q.i === BIG2D.sel ? 190 : 95}" style="width:${q.i === BIG2D.sel ? 150 : 150}px;height:95px;border-radius:4px;border:1px solid ${q.i === BIG2D.sel ? rgba(q.c, 0.9) : 'var(--edge)'}"></canvas>` +
+      `<span style="position:absolute;left:6px;top:3px;font:600 10px ui-monospace,Menlo,monospace;color:${rgba(q.c, 0.95)}">${q.i + 1} · ${q.name.trim().replace(/[<>&"]/g, '')}</span></div>`).join('') +
+      `<div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font:10px ui-monospace,Menlo,monospace;color:var(--ink4)"><span>2D de cada instrumento · PC1 → · PC2 ↑ · mesma escala</span><button class="x" title="fechar">✕</button></div>`; }
+  const REC = Math.round(10 / secF);
+  parts.forEach(q => { const cv = document.getElementById('big2d' + q.i); if(cv) trajMini2d(cv.getContext('2d'), cv.width, cv.height, T, q, i, REC, true); });
+}
 function trajMinis(NOW){
   const box = document.getElementById('band'); if(!box || box.style.display === 'none') return;
   const T = (L.constPos === 'trajeto' || st.view !== 'constelacao') && BASE.length ? trajGet() : null;
   const x = ((NOW % LOOP) + LOOP) % LOOP, i = T ? Math.max(0, Math.min(T.F - 1, Math.floor(x / TRJ_HOP))) : 0, secF = TRJ_HOP * 60 / st.bpm, REC = Math.round(8 / secF);
-  PARTS.forEach((p, k) => { const cv = document.getElementById('mini' + k); if(!cv) return; const c2 = cv.getContext('2d'), w = cv.width, h = cv.height;
-    c2.fillStyle = '#0b0b0d'; c2.fillRect(0, 0, w, h); c2.strokeStyle = 'rgba(255,255,255,0.08)'; c2.lineWidth = 1; c2.beginPath(); c2.moveTo(w / 2, 2); c2.lineTo(w / 2, h - 2); c2.moveTo(2, h / 2); c2.lineTo(w - 2, h / 2); c2.stroke();
-    const q = T && T.parts.find(z => z.i === k); if(!q) return;
-    const sx = (w / 2 - 3) / T.lim, sy = (h / 2 - 3) / T.lim, cl = (v, m) => Math.max(2, Math.min(m - 2, v)), X = f => cl(w / 2 + q.pos[f * 3] * sx, w), Y = f => cl(h / 2 - q.pos[f * 3 + 1] * sy, h);
-    c2.strokeStyle = rgba(q.c, 0.12); c2.beginPath(); let on = false;   // a história toda, fraquinha
-    for(let f = 0; f < i - REC; f += 3){ if(q.act[f] < 0.3){ on = false; continue; } on ? c2.lineTo(X(f), Y(f)) : c2.moveTo(X(f), Y(f)); on = true; }
-    c2.stroke();
-    for(let f = Math.max(1, i - REC); f <= i; f++){ if(q.act[f] < 0.05) continue; const kk = 1 - (i - f) / REC;   // os últimos 8 s, fortes
-      c2.strokeStyle = rgba(q.c, (0.1 + 0.85 * kk) * q.act[f]); c2.lineWidth = 0.6 + 1.2 * kk; c2.beginPath(); c2.moveTo(X(f - 1), Y(f - 1)); c2.lineTo(X(f), Y(f)); c2.stroke(); }
-    if(q.act[i] > 0.1){ c2.fillStyle = rgba(mix(q.c, [255, 255, 255], 0.5), q.act[i]); c2.beginPath(); c2.arc(X(i), Y(i), 2.2, 0, 7); c2.fill(); } });
+  PARTS.forEach((p, k) => { const cv = document.getElementById('mini' + k); if(!cv) return;
+    if(!cv.dataset.b){ cv.dataset.b = 1; cv.style.cursor = 'zoom-in'; cv.onclick = () => trajBigToggle(k); }
+    trajMini2d(cv.getContext('2d'), cv.width, cv.height, T, T && T.parts.find(z => z.i === k), i, REC, false); });
+  if(T) trajBig(T, i, secF);
 }
 
 if(typeof module !== 'undefined') module.exports = {trajFrames, drumFrames, trajHold, pcaN, TRJ_HOP};
