@@ -15,6 +15,7 @@
   .grp>button,.grp>select,.grp>label{white-space:nowrap;flex:0 0 auto}
   .brk{flex-basis:100%;height:0}
   .g-look button,.g-look select{font-size:12px;padding:4px 9px}
+  .grp.g-look{flex-wrap:wrap;row-gap:6px;max-width:100%}   /* a segunda linha quebra em vez de sair da tela */
   #play{font-weight:600;padding:6px 16px;border-color:var(--accent);color:#fff}
   #play.on{background:color-mix(in srgb,var(--accent) 24%,#1a1a1e)}
   #ui > *{pointer-events:auto}
@@ -126,6 +127,13 @@
   .ch.oculto .nm b{opacity:.45;text-decoration:line-through}
   .ch b.nmb{cursor:pointer} .ch b.nmb .car{font-style:normal;font-size:9px;margin-left:4px;opacity:.5}
   .ch .menu{display:flex;flex-direction:column;gap:3px;margin-top:3px}
+  #dock{display:inline-flex;gap:4px;align-items:center} #dock .dk-l{font-size:11px;color:var(--ink4);margin-right:2px}
+  #dock button{padding:3px 7px;font-size:11px;opacity:.5} #dock button.on{opacity:1;border-color:var(--accent)}
+  #uiHide{padding:3px 8px} #uiShow{position:fixed;top:8px;left:12px;z-index:20;padding:4px 10px;font-size:12px;opacity:.7} #uiShow:hover{opacity:1}
+  #band{position:relative} #bandResz{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:2} #bandResz:hover,#bandResz.on{background:linear-gradient(90deg,transparent 3px,var(--accent) 3px,var(--accent) 5px,transparent 5px)}
+  #bandFold{padding:0 5px;font-size:10px;line-height:16px}
+  #band.dobrado{width:auto} #band.dobrado #bandList .ch>*:not(.nm){display:none} #band.dobrado #bandList .ch{grid-template-columns:auto;min-height:20px}
+  #band.dobrado #bandList .nm small,#band.dobrado #bandList .nm .menu,#band.dobrado #bandList .nm .car{display:none} #band.dobrado .rtabs{display:none}
   .led.r.on{color:#fff;background:rgba(80,190,220,.2);border-color:rgba(80,190,220,.7);box-shadow:0 0 6px rgba(80,190,220,.4)}   /* deixar soar */
   /* posição do quadro: só aparece ao passar o mouse (no toque fica sempre) */
   .box .posSel{opacity:0;transition:opacity .15s}
@@ -174,7 +182,7 @@
   </div>
   <div class="grp g-song">
     <select id="song" title="música"><option value="live">🎹 tocar ao vivo</option><option value="bach">Prelúdio em Dó · Bach</option><option value="furelise">Für Elise · Beethoven</option><option value="jingle">Jingle Bells · Pierpont</option><option value="joyful">Joyful, Joyful, We Adore Thee · Beethoven</option><option value="demo">exemplo curto: C7M – Am – F – G7</option><option value="groove">🥁 groove de rock com bateria</option><option value="banda">🎸 banda de rock (instrumentos entrando aos poucos)</option><option value="kit">🥁 kit completo (contagem, aro, meia-lua, 2 ataques)</option><option value="file" hidden>seu MIDI</option><option value="take" hidden>sua gravação</option></select>
-    <button id="up" title="arquivo MIDI (.mid) ou gravação (mp3, wav, m4a…) — a gravação abre o modo áudio">📂 subir MIDI ou áudio</button><input id="file" type="file" accept=".mid,.midi,audio/midi,audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
+    <button id="up" title="arquivo MIDI (.mid) ou gravação (mp3, wav, m4a…) — uma gravação abre o modo áudio; várias de uma vez (faixas separadas: vocals, drums, bass, other) viram um caminho por faixa na constelação">📂 subir MIDI ou áudio</button><input id="file" type="file" multiple accept=".mid,.midi,audio/midi,audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
     <button id="kbMode" hidden title="o teclado do computador toca piano ou bateria (a tecla à esquerda do 1 alterna)">🎹 teclado: piano</button>
     <button id="midiIn" hidden title="usar um teclado MIDI ligado no computador">🎹 conectar teclado MIDI</button>
     <button id="micIn" hidden title="ouvir um piano, violão ou voz pelo microfone e desenhar no túnel (aproximado)">🎤 microfone</button>
@@ -188,6 +196,7 @@
   <div class="grp g-look">
     <button id="front">vista: lado</button>
     <select id="memSel" hidden title="memória da constelação: órbita = o passado gira em volta e se afasta, preenchendo o espaço · rastro = os últimos 12 s fortes e o resto quase some · escultura = tudo fica e a forma vai se solidificando" aria-label="memória da constelação"><option value="orbita">memória: órbita</option><option value="rastro">memória: rastro</option><option value="escultura">memória: escultura</option></select>
+    <select id="espSel" hidden title="espaço da constelação: livre = a posição vem toda da PCA (notas, oitavas, volume, percussão) · gravidade = a direção vem da PCA e a distância do centro é a altura: grave no miolo (baixo, bumbo, tambores), agudo espalhado na borda (guitarra, voz, pratos)" aria-label="espaço da constelação"><option value="livre">espaço: livre</option><option value="gravidade">espaço: gravidade</option></select>
     <select id="corSel" hidden title="cor do caminho: a nota que o instrumento toca (o instrumento se reconhece pela textura do traço) · ou a cor de cada instrumento" aria-label="cor do caminho"><option value="nota">caminho: cor da nota</option><option value="instrumento">caminho: cor do instrumento</option></select>
     <label id="memAlphaL" hidden title="quanto a memória aparece (transparência da história): 0% = só o presente · 100% = normal · 200% = memória forte"><input id="memAlpha" type="range" min="0" max="200" step="5" value="100" aria-label="força da memória"><output id="memAlphaV">100%</output></label>
     <button id="cam" class="on">câmera segue</button>
@@ -198,6 +207,8 @@
     <select id="instr" title="timbre do som do app"><option value="synth">timbre: sintético</option><option value="piano">timbre: piano</option></select>
     <button id="gear">⚙ camadas</button>
     <button id="expBtn">⤓ exportar</button>
+    <span id="dock" title="mostrar ou esconder cada quadro (o desenho ganha espaço)"><span class="dk-l">quadros:</span><button data-q="teia">teia</button><button data-q="posTeclado">piano</button><button data-q="posBateria">bateria</button><button data-q="posGuitarra">braço</button><button data-q="posBanda">banda</button></span>
+    <button id="uiHide" title="recolher a barra de cima (o desenho fica com a tela toda)" aria-label="recolher a barra de cima">▴</button>
   </div>
   <div id="hint">arraste pra girar · shift/botão direito/2 dedos = mover · roda/pinça = zoom · duplo clique centraliza · ângulo = nota · raio = oitava · fio = duração · espessura e brilho = o som morrendo</div>
   <div id="motionHold" hidden><label>giro <input id="giro" type="range" min="0" max="1" step="0.05" value="0.5"><output id="giroV"></output></label><label>memória <input id="mem" type="range" min="4" max="48" step="1" value="16"><output id="memV"></output></label></div></div>
@@ -238,15 +249,17 @@
 <div id="drum" class="box" style="display:none"><canvas id="drumc"></canvas><div class="cap"><span title="clique nas peças pra tocar">bateria</span><span class="rtabs"><span id="drumSrc"></span><select class="posSel" data-k="posBateria" title="onde fica este quadro"></select></span></div></div>
 <div id="roll" class="box"><canvas id="rollc"></canvas><div class="cap"><span>teclado</span><span class="rtabs"><select id="rollLbl" title="o que aparece escrito nas teclas" aria-label="nomes nas teclas"><option value="nota">nome da nota</option><option value="mac">tecla do computador</option><option value="nada">sem nomes</option></select><select class="posSel" data-k="posTeclado" title="onde fica este quadro"></select></span></div></div>
 <div id="fretBox" class="box"><canvas id="fretc"></canvas><div class="cap"><span id="fretCap">guitarra · violão</span><span class="rtabs"><select id="fretTrk" title="que trilha o braço mostra: base, solo ou todas (cada nota leva o número da trilha)" aria-label="trilha do braço"><option value="auto">todas as guitarras</option></select><select id="fretAfin" title="afinação do braço (Guns N' Roses e muito rock: meio tom abaixo) · baixo: 4 cordas" aria-label="afinação"></select><select id="fretPos" title="onde a mão está no braço: automático (pelo som) ou travado numa casa"><option value="auto">posição: auto</option></select><select class="posSel" data-k="posGuitarra" title="onde fica este quadro"></select></span></div></div>
-<div id="band" class="box" style="display:none"><div id="bandList"></div><div class="cap"><span title="cada trilha do MIDI com o seu instrumento · M cala · S ouve só ela">banda</span><span class="rtabs"><span id="bandSrc"></span><button id="bandAll" title="todas as trilhas voltam a tocar (tira mudo e solo)">ouvir todos</button><button id="bandMuteAll" title="cala todas as trilhas · depois ligue só as que quiser com M">calar todos</button><button id="vozBtn" title="juntar uma voz gravada (wav, mp3…) que começa no tempo 0 desta música: ela toca junto com a banda, no lugar da trilha de voz do MIDI">🎤 juntar voz</button><select class="posSel" data-k="posBanda" title="onde fica este quadro"></select></span></div></div>
+<div id="band" class="box" style="display:none"><div id="bandResz" title="arraste para alargar ou estreitar o quadro (os nomes dos instrumentos cabem)"></div><div id="bandList"></div><div class="cap"><span title="cada trilha do MIDI com o seu instrumento · M cala · S ouve só ela"><button id="bandFold" title="recolher o quadro da banda (fica só a faixa com os números)" aria-label="recolher a banda">▸</button> banda</span><span class="rtabs"><span id="bandSrc"></span><button id="bandAll" title="todas as trilhas voltam a tocar (tira mudo e solo)">ouvir todos</button><button id="bandMuteAll" title="cala todas as trilhas · depois ligue só as que quiser com M">calar todos</button><button id="vozBtn" title="juntar uma voz gravada (wav, mp3…) que começa no tempo 0 desta música: ela toca junto com a banda, no lugar da trilha de voz do MIDI">🎤 juntar voz</button><select class="posSel" data-k="posBanda" title="onde fica este quadro"></select></span></div></div>
 <div id="tuner" class="box"><canvas id="tunc"></canvas><div class="cap"><span>afinador</span><span id="tunInfo">A4 = 440 Hz</span></div></div>
+<button id="uiShow" hidden title="mostrar a barra de cima" aria-label="mostrar a barra de cima">▾ menu</button>
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 
 <script src="tunel/midi-parse.js"></script>
 <script src="tunel/bateria.js?v=20261208f"></script>
 <script src="tunel/banda.js?v=20261209b"></script>
 <script src="tunel/formas.js?v=20261209"></script>
-<script src="tunel/trajeto.js?v=20261209d"></script>
+<script src="tunel/trajeto.js?v=20261209j"></script>
+<script src="tunel/stems.js?v=20261209e"></script>
 <script src="tunel/voz.js?v=20261208"></script>
 <script src="tunel/timbres.js?v=20261208b"></script>
 <!-- ?v= muda quando audio-analysis.js e audio.js mudam juntos: o cache do navegador não mistura versão nova com antiga -->
@@ -564,10 +577,32 @@ bind('bpm','bpm',v=>v+' bpm');
 $('cam').onclick=()=>{ st.follow=!st.follow; $('cam').textContent=st.follow?'câmera segue':'câmera fixa'; $('cam').classList.toggle('on',st.follow); };
 const VIEWS={lado:{yaw:-0.42,pitch:0.32,label:'vista: lado'},frente:{yaw:1.5707,pitch:0.12,label:'vista: frente'},viagem:{yaw:-1.5707,pitch:0.0001,label:'vista: viagem ✈'},orbita:{yaw:-0.42,pitch:0.3,label:'vista: órbita ⟳'},constelacao:{yaw:-0.5,pitch:0.32,label:'vista: constelação ✶'}};
 const HINT0=document.getElementById('hint').textContent;
-function memSync(){ const el=$('memSel'); if(!el) return; const on=st.view==='constelacao'&&L.constPos==='trajeto'; el.hidden=!on; el.value=L.constMem||'orbita'; $('memAlphaL').hidden=!on; $('corSel').hidden=!on; $('corSel').value=L.corCaminho||'nota'; const v=L.memAlpha==null?100:L.memAlpha; $('memAlpha').value=v; $('memAlphaV').textContent=v+'%'; }
+function memSync(){ const el=$('memSel'); if(!el) return; const on=st.view==='constelacao'&&L.constPos==='trajeto'; el.hidden=!on; el.value=L.constMem||'orbita'; $('memAlphaL').hidden=!on; $('corSel').hidden=!on; $('espSel').hidden=!on; $('espSel').value=L.espaco||'livre'; $('corSel').value=L.corCaminho||'nota'; const v=L.memAlpha==null?100:L.memAlpha; $('memAlpha').value=v; $('memAlphaV').textContent=v+'%'; }
 function setView(v){ st.view=v; memSync(); st.yaw=VIEWS[v].yaw; st.pitch=VIEWS[v].pitch; $('front').textContent=VIEWS[v].label; $('front').classList.toggle('on',v!=='lado');
   if(v!=='constelacao'){ $('hint').textContent=HINT0; $('hint').dataset.c=''; } }
+// esconder/mostrar quadros e recolher a barra de cima e a banda: o desenho ganha a tela
+const DOCK_DEF={posTeclado:'bc',posBateria:'bc',posGuitarra:'tl',posBanda:'tr'};
+function dockSync(){ document.querySelectorAll('#dock button').forEach(b=>{ const k=b.dataset.q, on=k==='teia'?!!L.quadro:L[k]!=='off'; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+  $('band').classList.toggle('dobrado',!!L.bandaDobrada); $('bandFold').textContent=L.bandaDobrada?'◂':'▸';
+  const hid=!!L.barraOculta; $('ui').style.display=hid?'none':''; $('uiShow').hidden=!hid; }
+document.querySelectorAll('#dock button').forEach(b=>b.onclick=()=>{ const k=b.dataset.q;
+  if(k==='teia') L.quadro=!L.quadro;
+  else { if(L[k]!=='off'){ L[k+'Ult']=L[k]; L[k]='off'; } else L[k]=L[k+'Ult']||DOCK_DEF[k]; if(k==='posGuitarra') L.guitarraEscolhida=true; syncPosFlags(); placeBoxes(); wirePos(); }
+  saveL(); renderBand(); dockSync(); b.blur(); });
+// largura da banda: arrastar a borda esquerda (fica salva)
+{ const rz=$('bandResz'), bd=$('band'); let x0=0, w0=0;
+  const apply=()=>{ if(L.bandaLarg) bd.style.width=L.bandaLarg+'px'; }; apply();
+  rz.addEventListener('pointerdown',e=>{ x0=e.clientX; w0=bd.getBoundingClientRect().width; rz.setPointerCapture(e.pointerId); rz.classList.add('on'); e.preventDefault(); e.stopPropagation(); });
+  rz.addEventListener('pointermove',e=>{ if(!rz.classList.contains('on')) return; L.bandaLarg=Math.round(Math.max(300,Math.min(innerWidth*0.6,w0+(x0-e.clientX)))); apply(); });
+  const end=()=>{ if(!rz.classList.contains('on')) return; rz.classList.remove('on'); saveL(); };
+  rz.addEventListener('pointerup',end); rz.addEventListener('pointercancel',end);
+  rz.addEventListener('dblclick',()=>{ L.bandaLarg=null; bd.style.width=''; saveL(); }); }
+$('bandFold').onclick=()=>{ L.bandaDobrada=!L.bandaDobrada; saveL(); dockSync(); $('bandFold').blur(); };
+$('uiHide').onclick=()=>{ L.barraOculta=true; saveL(); dockSync(); };
+$('uiShow').onclick=()=>{ L.barraOculta=false; saveL(); dockSync(); };
+dockSync();
 $('memSel').onchange=()=>{ L.constMem=$('memSel').value; saveL(); $('memSel').blur(); };
+$('espSel').onchange=()=>{ L.espaco=$('espSel').value; saveL(); $('espSel').blur(); };
 $('corSel').onchange=()=>{ L.corCaminho=$('corSel').value; saveL(); $('corSel').blur(); };
 $('memAlpha').oninput=()=>{ L.memAlpha=+$('memAlpha').value; $('memAlphaV').textContent=L.memAlpha+'%'; }; $('memAlpha').onchange=()=>{ saveL(); $('memAlpha').blur(); };
 $('front').onclick=()=>{ const order=['lado','frente','viagem','orbita','constelacao']; setView(order[(order.indexOf(st.view)+1)%order.length]); };
@@ -607,7 +642,7 @@ function scheduleAudio(){
   if(LIVE||!ac||!st.playing||!st.sound){ schedUntil=st.now; return; }
   const ahead=st.now+0.6; if(schedUntil<st.now) schedUntil=st.now;
   notesIn(schedUntil,ahead).forEach(([m,s,d,r,v,p])=>{ if(s>=schedUntil && s<ahead) voice(m,Math.max(ac.currentTime,ac.currentTime+(s-st.now)*60/st.bpm),d,r,v,p); });
-  drumsIn(schedUntil,ahead).forEach(([m,s,v])=>drumVoice(m,Math.max(ac.currentTime,ac.currentTime+(s-st.now)*60/st.bpm),v));
+  if(!(typeof STEMS!=='undefined'&&STEMS.T&&SONG.startsWith('faixas · '))) drumsIn(schedUntil,ahead).forEach(([m,s,v])=>drumVoice(m,Math.max(ac.currentTime,ac.currentTime+(s-st.now)*60/st.bpm),v));
   schedUntil=ahead;
 }
 function setPlaying(on){ st.playing=on; $('play').textContent=on?'❚❚ pausar':'▶ tocar'; $('play').classList.toggle('on',on); schedUntil=st.now; }
@@ -662,7 +697,8 @@ function loadParsed(r,label){
     renderBand();
 }
 $('up').onclick=()=>$('file').click();
-$('file').onchange=e=>{ const f=e.target.files[0]; if(!f) return; if(isAudioFile(f)){ loadAudioFile(f); e.target.value=''; return; }   // gravação → modo áudio
+$('file').onchange=e=>{ const fs=[...e.target.files]; if(fs.length>1&&fs.every(isAudioFile)){ stemsCarrega(fs,fs[0].name.replace(/[-_ ]?(vocals?|drums|bass|other)\.[a-z0-9]+$/i,'')||'gravação'); e.target.value=''; return; }   // várias gravações = faixas separadas (voz, bateria, baixo, resto) → um caminho por faixa
+  const f=fs[0]; if(!f) return; if(isAudioFile(f)){ loadAudioFile(f); e.target.value=''; return; }   // gravação → modo áudio
   $('song').value='file', loadMidi(f).then(()=>{ if(!st.playing) $('play').onclick(); }); e.target.value=''; };
 addEventListener('dragover',e=>{ e.preventDefault(); document.body.classList.add('drop'); });
 addEventListener('dragleave',()=>document.body.classList.remove('drop'));
@@ -1694,7 +1730,7 @@ function frame(ts){
   const dt=Math.min(0.1,(ts-frame.last)/1000); frame.last=ts;
   if(AUD.active){ drawAudio(ctx,W,H,dt,Math.min(W/1500,H/900)*1.25); requestAnimationFrame(frame); return; }   // modo áudio: a gravação vira um caminho no espaço da PCA
   if(st.playing) st.now+=dt*st.bpm/60;
-  scheduleAudio(); vozSync(); seekUI();
+  scheduleAudio(); vozSync(); stemsSync(); seekUI();
   if(LIVE) liveUpdate(st.now);
   const NOW=st.now, from=NOW-st.mem;
   const ORB=st.view==='orbita';
