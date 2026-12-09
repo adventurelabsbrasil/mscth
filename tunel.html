@@ -1058,7 +1058,8 @@ function liveVoiceStop(vc){ if(!vc||!ac) return; const t=ac.currentTime; vc.g.ga
 function startLive(){
   initAudio(); if(ac.state==='suspended') ac.resume();
   audExit(); LIVE=true; setDrums([]); clearParts();
-  if(!L.guitarraEscolhida && L.posGuitarra==='off'){ L.posGuitarra='tl'; syncPosFlags(); placeBoxes(); wirePos(); }   // ao vivo: o braço aparece pra tocar violão/guitarra DRUM_SEEN=false; BASE_RAW=[]; BASE=BASE_RAW; TL=[]; LOOP=1e9; BPB=4; OFFSET=0; LOW=36; HIGH=96; MAXD=0.05; polyGain=1;
+  if(!L.guitarraEscolhida && L.posGuitarra==='off'){ L.posGuitarra='tl'; syncPosFlags(); placeBoxes(); wirePos(); }   // ao vivo: o braço aparece pra tocar violão/guitarra
+  DRUM_SEEN=false; BASE_RAW=[]; BASE=BASE_RAW; TL=[]; LOOP=1e9; BPB=4; OFFSET=0; LOW=36; HIGH=96; MAXD=0.05; polyGain=1;
   st.now=0; schedUntil=0; KEY={tonic:0,mode:'maior'}; THREADK={melodia:1,baixo:1}; SONG='improviso-ao-vivo';
   if(window.artReady) artClear(); buildPanel();
   $('midiIn').hidden=false; $('micIn').hidden=false; $('kbMode').hidden=false; recUI(); setKbMode(KBMODE);
