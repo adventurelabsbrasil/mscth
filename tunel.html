@@ -747,16 +747,18 @@ function loadParsed(r,label){
     $('fname').textContent=label+' · '+BASE.length+' notas'+(DRUMS.length?' · '+DRUMS.length+' batidas de bateria':'')+(new Set(PARTS.map(p=>p.gm)).size>=2?' · '+PARTS.length+' instrumentos':'')+' · '+r.bpm+' bpm'; SONG=label;
     renderBand();
 }
+// seletor na opção 'seu MIDI', mostrando o nome do arquivo (sem pasta nem .mid)
+const songFile=n=>{ $('song').value='file'; $('song').querySelector('option[value=file]').textContent=(n||'').split('/').pop().replace(/\.midi?$/i,'')||'seu MIDI'; };
 $('up').onclick=()=>$('file').click();
 $('file').onchange=e=>{ const fs=[...e.target.files]; if(fs.length>1&&fs.every(isAudioFile)){ stemsCarrega(fs,fs[0].name.replace(/[-_ ]?(vocals?|drums|bass|other)\.[a-z0-9]+$/i,'')||'gravação'); e.target.value=''; return; }   // várias gravações = faixas separadas (voz, bateria, baixo, resto) → um caminho por faixa
   const f=fs[0]; if(!f) return; if(isAudioFile(f)){ loadAudioFile(f); e.target.value=''; return; }   // gravação → modo áudio
-  $('song').value='file', loadMidi(f).then(()=>{ if(!st.playing) $('play').onclick(); }); e.target.value=''; };
+  songFile(f.name), loadMidi(f).then(()=>{ if(!st.playing) $('play').onclick(); }); e.target.value=''; };
 addEventListener('dragover',e=>{ e.preventDefault(); document.body.classList.add('drop'); });
 addEventListener('dragleave',()=>document.body.classList.remove('drop'));
-addEventListener('drop',e=>{ e.preventDefault(); document.body.classList.remove('drop'); const df=e.dataTransfer.files[0]; if(df && isAudioFile(df)){ loadAudioFile(df); return; } if(df) $('song').value='file', loadMidi(df).then(()=>{ if(!st.playing) $('play').onclick(); }); });
+addEventListener('drop',e=>{ e.preventDefault(); document.body.classList.remove('drop'); const df=e.dataTransfer.files[0]; if(df && isAudioFile(df)){ loadAudioFile(df); return; } if(df) songFile(df.name), loadMidi(df).then(()=>{ if(!st.playing) $('play').onclick(); }); });
 // teste: #midi=arquivo.mid&t=10 (Chrome com --allow-file-access-from-files)
 const hm=(location.hash.match(/midi=([^&]+)/)||[])[1];
-if(hm) fetch(hm).then(r=>r.arrayBuffer()).then(buf=>loadMidi({name:hm,arrayBuffer:()=>Promise.resolve(buf)})).then(()=>{ if(!isNaN(hashT)) st.now=hashT; });
+if(hm) fetch(hm).then(r=>r.arrayBuffer()).then(buf=>loadMidi({name:hm,arrayBuffer:()=>Promise.resolve(buf)})).then(()=>{ songFile(hm); if(!isNaN(hashT)) st.now=hashT; });
 afterLoad();
 // músicas embutidas: o exemplo curto e Für Elise (Beethoven, WoO 59 · MIDI do Mutopia Project, domínio público)
 function loadDemo(){
