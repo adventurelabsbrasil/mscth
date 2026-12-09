@@ -1,4 +1,8 @@
 // forma pelo timbre: a altura da nota decide a grossura do fio (tunel.html, pitchW); o instrumento decide a FORMA.
+// REGRA (aprendida na marra): as texturas daqui e do tunel.html (roughEdge, guitarNow, formaOndula, formaFio) tremem POR PONTO
+// do fio. Mudar a densidade de pontos (hoje ~14 por tempo) ou dobrar o fio (bend) faz o tremor virar zigue-zague, que parece choque.
+// Marca periódica (trança, onda) usa fase contínua no tempo absoluto: fase que recomeça a cada nota desenha "setinhas" nas notas curtas.
+// Verifique sempre com print com e sem a camada nova.
 // catálogo (uma família por forma):
 //   piano       martelo: um nó brilhante no ataque que se espalha num anel (piano, percussão afinada, tímpano)
 //   corda       violão, guitarra limpa, harpa, pizzicato: o fio vibra fino e rápido logo depois do ataque e se acalma
