@@ -209,15 +209,18 @@ function trajCor(q, f){ if(L.corCaminho === 'instrumento') return q.c;
 // cor do ataque da bateria (lampejo do prato, bolha do tambor)
 function trajCorAtaque(q, o){ return L.corCaminho === 'instrumento' ? q.c : trajPecaCor(o.pk, q.c); }
 // traço da memória longa: cada família com o seu tracejado (identidade mesmo sem cor)
-const TRJ_DASH = {piano: [], corda: [7, 3], distorcida: [2, 2], baixo: [], contrabaixo: [10, 2, 2, 2], arco: [1, 3], sopro: [9, 5], tubo: [14, 3, 2, 3], voz: [], bateria: [2, 3], liso: []};
+// REGRA: ponto = só ataque. Nenhum traço pode ser curto a ponto de virar pontinho (traço >= 4, ou vazio); os pontos da tela são os nós de trajNo/trajMarca.
+const TRJ_DASH = {piano: [], corda: [7, 3], distorcida: [5, 2], baixo: [], contrabaixo: [10, 2, 4, 2], arco: [6, 3], sopro: [9, 5], tubo: [14, 3, 4, 3], voz: [], bateria: [], liso: []};
+// marca periódica no fio, presa ao ÍNDICE f do ponto (a densidade e a fase não mudam). Nunca devolve 'ponto': ponto é só ataque.
+function trajMarcaFio(fo, f){ return fo === 'piano' && f % 4 === 0 ? 'risco' : null; }
 // textura do trecho recente: o instrumento se reconhece pelo traço — martelos, corda dupla, serra, onda, fibras, sopros, tubo, véu, batidas
 function trajSeg(ctx, a, b, c, fo, w, cor, al, f, tNow){
   const m1x = (a[0] + b[0]) / 2, m1y = (a[1] + b[1]) / 2, m2x = (b[0] + c[0]) / 2, m2y = (b[1] + c[1]) / 2;
   let nx = -(c[1] - a[1]), ny = c[0] - a[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
   const curva = (o, lw, alpha) => { ctx.strokeStyle = rgba(cor, alpha); ctx.lineWidth = lw; ctx.beginPath();
     ctx.moveTo(m1x + nx * o, m1y + ny * o); ctx.quadraticCurveTo(b[0] + nx * o, b[1] + ny * o, m2x + nx * o, m2y + ny * o); ctx.stroke(); };
-  if(fo === 'bateria'){ curva(0, Math.max(0.8, w * 0.6), Math.min(1, al * 1.25));   // batidas: um fio contínuo com contas (o rastro da bateria fica visível)
-    if(f % 2 === 0){ ctx.fillStyle = rgba(mix(cor, [255, 235, 210], 0.25), Math.min(1, al * 1.3)); ctx.beginPath(); ctx.arc(b[0], b[1], Math.max(0.9, w * 0.75), 0, 7); ctx.fill(); } return; }
+  if(fo === 'bateria'){ curva(0, Math.max(0.8, w * 0.6), Math.min(1, al * 1.25));   // batidas: um fio contínuo e liso (o rastro da bateria fica visível; os golpes são os nós)
+    return; }   // sem conta periódica: ponto = só ataque (o golpe é o nó de trajNo, na cor da peça)
   if(fo === 'corda'){ const v = Math.sin(f * 1.7 + tNow * 30) * w * 0.06; curva(-w * 0.28 + v, Math.max(0.45, w * 0.22), al); curva(w * 0.28 - v, Math.max(0.45, w * 0.22), al * 0.7); return; }   // corda dupla fina, vibrando de leve
   if(fo === 'distorcida'){ const z = (f % 2 ? 1 : -1) * w * 0.28; ctx.strokeStyle = rgba(cor, al); ctx.lineWidth = Math.max(0.5, w * 0.5); ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(m1x, m1y); ctx.lineTo(b[0] + nx * z, b[1] + ny * z); ctx.lineTo(m2x, m2y); ctx.stroke(); return; }   // grão: a borda áspera da distorção, sem serrote
   if(fo === 'baixo' || fo === 'contrabaixo'){ const o = Math.sin(f * 0.55) * w * 0.9; curva(o, w * 1.15, al);   // onda grossa
@@ -227,7 +230,8 @@ function trajSeg(ctx, a, b, c, fo, w, cor, al, f, tNow){
   if(fo === 'tubo'){ curva(0, w * 1.4, al * 0.18); curva(-w * 0.5, Math.max(0.5, w * 0.28), al); curva(w * 0.5, Math.max(0.5, w * 0.28), al); return; }   // tubo: paredes
   if(fo === 'voz'){ curva(0, w * 2.4, al * 0.28); curva(0, Math.max(0.5, w * 0.4), al * 0.9); return; }   // véu de ar
   curva(0, w, al);
-  if(fo === 'piano' && f % 4 === 0){ ctx.fillStyle = rgba(cor, al); ctx.beginPath(); ctx.arc(b[0], b[1], w * 0.85, 0, 7); ctx.fill(); }   // marteladas
+  if(trajMarcaFio(fo, f) === 'risco'){ const h = w * 1.0; ctx.strokeStyle = rgba(cor, al * 0.8); ctx.lineWidth = Math.max(0.35, w * 0.22); ctx.lineCap = 'butt';   // marteladas: risquinho fino transversal (não é ponto: ponto = ataque)
+    ctx.beginPath(); ctx.moveTo(b[0] - nx * h, b[1] - ny * h); ctx.lineTo(b[0] + nx * h, b[1] + ny * h); ctx.stroke(); }
 }
 // gravidade: a direção de cada instante vem da PCA (os caminhos seguem dançando), a distância do centro é a altura do som.
 // grave no miolo, compacto (baixo, bumbo, tambores); agudo longe e espalhado (guitarra, voz, pratos). altura de cada quadro:
@@ -410,4 +414,4 @@ function trajMinis(NOW){
   if(T) trajBig(T, i, secF);
 }
 
-if(typeof module !== 'undefined') module.exports = {trajPecaCor, trajPecaQuadros, TRJ_COR_PECA, trajFrames, drumFrames, trajHold, trajVazio, trajGrav, trajGravV, trajAltura, trajQuebraPeca, pcaN, TRJ_HOP};
+if(typeof module !== 'undefined') module.exports = {trajMarcaFio, TRJ_DASH, trajPecaCor, trajPecaQuadros, TRJ_COR_PECA, trajFrames, drumFrames, trajHold, trajVazio, trajGrav, trajGravV, trajAltura, trajQuebraPeca, pcaN, TRJ_HOP};
