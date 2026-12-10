@@ -25,6 +25,7 @@ Todas as mudanças notáveis deste projeto. Baseado em [Keep a Changelog](https:
 - **Cores.** Tema *luz* (padrão) com as 12 notas em 12 tons bem separados, na mesma ordem do espectro (antes F♯, G e G♯ eram três vermelhos iguais); a versão anterior virou o tema *luz física*. 16 cores de instrumento sem repetir.
 
 ### changed
+- **Constelação: ponto = só ataque.** A bateria desenhava uma conta a cada 1/4 de tempo (`f % 2`) e o piano uma martelada a cada `f % 4`, tocasse ou não; o aluno lia como nota. Agora o fio da bateria é liso (o golpe é o nó da peça, que já existia) e a martelada do piano virou um risquinho transversal, preso ao mesmo índice. Os tracejados da memória que viravam pontinho (bateria, arco, distorcida) ficaram traços de verdade. Densidade e índice dos pontos não mudaram. Contagem (Walk This Way, 12 s): contas de textura da bateria 86 → 0, golpes reais 57; Für Elise: martelos de textura 49 → 0, ataques 64.
 - **Constelação: marcas mais calmas.** Guitarra jazz e violão: ponto macio com halo quente; aço e limpa: ponto com anel fino; distorcida: ponto com grãos e um choque curto só no ataque (a memória fica calma); sem palitinhos nem raio.
 - **Teclado:** a nota que já tocou some (sem memória embaixo das teclas); clarão do ataque menor e na cor da nota. No túnel, a faísca do piano ficou menor e quase sem branco.
 - **Constelação mais leve com muitos instrumentos:** orçamento de pontos por quadro e a história dos 2D guardada numa camada — 14 instrumentos (November Rain) a 61 quadros por segundo.
