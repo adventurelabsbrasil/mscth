@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>grill #57 · átomo da música · bancada de decisão</title>
+<style>
+  :root { --bg:#0e1013; --fg:#d9dde3; --dim:#7b8390; --line:#2a2f37; --acc:#e8b04a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  header { padding:20px 28px 4px; }
+  h1 { font-size:18px; margin:0 0 4px; font-weight:600; }
+  p.lead { margin:0; color:var(--dim); max-width:1100px; font-size:14px; }
+  .ctl { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); padding:10px 28px; display:grid; gap:7px; }
+  .grp { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .grp > .lab { color:var(--dim); font-size:13px; width:92px; }
+  button { background:#1b1f25; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 11px; font:inherit; font-size:14px; cursor:pointer; }
+  button.on { background:var(--acc); color:var(--bg); border-color:var(--acc); }
+  .grp.compared button { opacity:.45; pointer-events:none; }
+  .grp.compared .lab::after { content:" ← nos 3 painéis"; color:var(--acc); }
+  .chips { display:flex; gap:5px; flex-wrap:wrap; }
+  .ch { border:1px solid var(--line); border-radius:6px; padding:2px 8px; font-size:13px; color:var(--dim); }
+  .ch { cursor:pointer; }
+  .ch.on { color:var(--bg); background:var(--acc); border-color:var(--acc); }
+  .grid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:16px; padding:14px 28px 6px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:10px 12px 12px; }
+  .card h3 { font-size:15px; margin:0 0 2px; font-weight:600; }
+  .card .sub { color:var(--dim); font-size:12.5px; min-height:36px; margin:0 0 4px; }
+  canvas { width:100%; aspect-ratio:1/1; display:block; }
+  .note { color:var(--dim); font-size:13px; max-width:1100px; padding:4px 28px 26px; }
+  .note b { color:var(--fg); font-weight:600; }
+  .key { display:inline-flex; align-items:center; gap:5px; margin-right:12px; }
+  .sw { width:22px; height:0; border-top:2px solid; display:inline-block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Grill #57 · átomo da música · bancada de decisão</h1>
+  <p class="lead"><b>gradual</b>: escala subindo e descendo grau a grau (1 → 8 → 1), cada grau com o seu acorde (I ii iii IV V vi vii° I …) e o baixo na fundamental: as três vozes no mesmo grau, para ver o mesmo grau como acorde e como nota.
+  <b>canção</b>: peça curta original com melodia, baixo e acordes independentes. Escolha em <b>comparar</b> qual decisão os 3 painéis mostram; as outras seguem os botões marcados. Use ◀ ▶ para revisar grau por grau.</p>
+</header>
+
+<div class="ctl">
+  <div class="grp" id="gPeca"><span class="lab">peça</span><button data-v="gradual" class="on">gradual (sobe e desce)</button><button data-v="cancao">canção</button></div>
+  <div class="grp" id="gCmp"><span class="lab">comparar</span>
+    <button data-v="forma">forma da órbita</button><button data-v="medida">medida da melodia</button><button data-v="acorde" class="on">acorde no átomo</button></div>
+  <div class="grp" id="g-forma"><span class="lab">forma</span>
+    <button data-v="a">contínua</button><button data-v="b">anéis exatos</button><button data-v="c" class="on">híbrido (anéis + tremido)</button></div>
+  <div class="grp" id="g-medida"><span class="lab">melodia</span>
+    <button data-v="a">degraus (semitons)</button><button data-v="b">círculo de quintas</button><button data-v="c" class="on">estabilidade (Krumhansl)</button></div>
+  <div class="grp" id="g-acorde"><span class="lab">acorde</span>
+    <button data-v="a">um corpo</button><button data-v="b">as notas</button><button data-v="c" class="on">corpo + satélites</button></div>
+  <div class="grp" id="gVoz"><span class="lab">vozes</span>
+    <button data-v="mel" class="on">melodia</button><button data-v="bai" class="on">baixo</button><button data-v="aco" class="on">acordes</button>
+    <span class="lab" style="width:auto;margin-left:14px">tocar</span><button id="som">som desligado</button><button id="prv">◀ anterior</button><button id="pp">pausar</button><button id="nxt">próximo ▶</button><button id="clr">limpar rastros</button>
+  </div>
+  <div class="grp"><span class="lab">acorde</span><div class="chips" id="bars"></div></div>
+</div>
+
+<div class="grid">
+  <div class="card"><h3 id="t0"></h3><p class="sub" id="s0"></p><canvas id="c0" width="720" height="720"></canvas></div>
+  <div class="card"><h3 id="t1"></h3><p class="sub" id="s1"></p><canvas id="c1" width="720" height="720"></canvas></div>
+  <div class="card"><h3 id="t2"></h3><p class="sub" id="s2"></p><canvas id="c2" width="720" height="720"></canvas></div>
+</div>
+<div class="note">
+  <span class="key"><span class="sw" style="border-color:rgba(217,221,227,.35)"></span> anéis de <b>acorde</b> (tensão, <code>tensao.js</code>), rótulo à esquerda</span>
+  <span class="key"><span class="sw" style="border-top-style:dotted;border-color:rgba(120,180,235,.6)"></span> anéis de <b>nota</b> (medida da melodia), rótulo à direita</span>
+  <span class="key">● melodia</span><span class="key">◯ baixo</span><span class="key">■ acorde</span><br>
+  Cores das notas: paleta "luz espectro" do <code>index.html:2340</code>. As três vozes giram defasadas (120°) só para não se sobreporem: o ângulo ainda não foi decidido.
+</div>
+
+<script>
+// ================= dados =================
+const BEAT = 0.6; let LOOP, HARM, MEL, BAS, OMEGA;
+const NN = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'], GG = ['1','♭2','2','♭3','3','4','♯4','5','♭6','6','♭7','7'];
+// acordes: fundamental, intervalos, grau, tensão do grau e aspereza (valores rodando tunel/tensao.js)
+const CHD = {
+  C:{r:0,iv:[0,4,7],g:'I',base:0,asp:0},   Am:{r:9,iv:[0,3,7],g:'vi',base:.20,asp:0}, F:{r:5,iv:[0,4,7],g:'IV',base:.25,asp:0},
+  G7:{r:7,iv:[0,4,7,10],g:'V7',base:.85,asp:.04}, Em:{r:4,iv:[0,3,7],g:'iii',base:.30,asp:0}, Dm:{r:2,iv:[0,3,7],g:'ii',base:.40,asp:0},
+  Bdim:{r:11,iv:[0,3,6],g:'vii°',base:.80,asp:.04}, G:{r:7,iv:[0,4,7],g:'V',base:.60,asp:0},
+};
+function loadPiece(nome){
+  if(nome === 'cancao'){
+    HARM = [['C',0,4],['Am',4,4],['F',8,4],['G7',12,4],['Em',16,4],['Dm',20,4],['Bdim',24,2],['G7',26,2],['C',28,4]].map(([n,b,d]) => ({n, b, d, ...CHD[n]}));
+    // melodia (midi, duração em batidas): composição própria
+    MEL = [[67,1],[64,1],[72,1],[67,1], [69,1],[71,1],[72,1],[76,1], [77,1],[76,1],[72,1],[69,1], [71,1],[74,1],[77,2],
+           [76,1],[74,1],[71,1],[67,1], [65,1],[69,1],[74,1],[72,1], [74,1],[71,1],[68,1],[67,1], [72,4]];
+    { let b = 0; MEL = MEL.map(e => { const o = {b, d:e[1], m:e[0]}; b += e[1]; return o; }); }
+    BAS = []; HARM.forEach(c => { for(let k=0;k<c.d;k+=2) BAS.push({b:c.b+k, d:2, m:36 + c.r + (k%4 ? 12 : 0)}); });
+    LOOP = 32*BEAT; OMEGA = 2*Math.PI/(4*BEAT);
+  } else {
+    // gradual: graus 1..8..1, 2 batidas cada; melodia = o grau (C5..C6), acorde = tríade do grau, baixo = fundamental
+    const SEMI = [0,2,4,5,7,9,11,12], TRI = ['C','Dm','Em','F','G','Am','Bdim','C'], D = 2;
+    const graus = [0,1,2,3,4,5,6,7,6,5,4,3,2,1,0];
+    HARM = graus.map((g,k) => ({n:TRI[g], b:k*D, d:D, ...CHD[TRI[g]]}));
+    MEL  = graus.map((g,k) => ({b:k*D, d:D, m:72 + SEMI[g]}));
+    BAS  = graus.map((g,k) => ({b:k*D, d:D, m:36 + SEMI[g]%12}));
+    LOOP = graus.length*D*BEAT; OMEGA = 2*Math.PI/(D*BEAT);
+  }
+}
+// medidas da distância da nota ao núcleo (0 = tônica, 1 = borda)
+const KK = [6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88], kLo = Math.min(...KK), kHi = Math.max(...KK);
+const MEDIDA = {
+  a: pc => pc/11,
+  b: pc => { const k = (pc*7)%12; return Math.min(k, 12-k)/6; },
+  c: pc => 1 - (KK[pc]-kLo)/(kHi-kLo),
+};
+const NOMES = {
+  forma:  {a:['contínua','o raio segue a curva suavizada: espiral'], b:['anéis exatos','um anel por grau, salto na hora, sem aspereza'], c:['híbrido','anéis + salto com tempo + tremido da aspereza (≤45% do vão)']},
+  medida: {a:['degraus (semitons)','nota longe = mais semitons acima da tônica'], b:['círculo de quintas','nota longe = mais quintas de distância do Dó'], c:['estabilidade (Krumhansl)','nota longe = menos estável no tom, como o ouvido sente']},
+  acorde: {a:['um corpo','o acorde é um ponto no anel da tensão, na cor da fundamental'], b:['as notas','cada nota do acorde nos anéis de nota, cada uma na sua cor'], c:['corpo + satélites','corpo nos anéis de tensão; notas giram em volta, distância = medida da nota']},
+};
+
+// ================= cor: luz espectro (cópia do index.html) =================
+function noteLightNm(pc){ let f = 440*Math.pow(2,(pc-9)/12); while(f < 400e12) f *= 2; while(f >= 800e12) f /= 2; return 299792458/f*1e9; }
+function nmToRgb(nm){ let r=0,g=0,b=0;
+  if(nm<440){ r=-(nm-440)/60; b=1; } else if(nm<490){ g=(nm-440)/50; b=1; } else if(nm<510){ g=1; b=-(nm-510)/20; }
+  else if(nm<580){ r=(nm-510)/70; g=1; } else if(nm<645){ r=1; g=-(nm-645)/65; } else { r=1; }
+  let k=1; if(nm<420) k=0.55+0.45*(nm-380)/40; else if(nm>650) k=0.5+0.5*(780-nm)/130;
+  const c=x=>Math.round(255*Math.pow(Math.max(0,Math.min(1,x*k)),0.8)); return [c(r),c(g),c(b)]; }
+const SPEC = [...Array(12).keys()].map(pc => nmToRgb(Math.max(380, Math.min(780, noteLightNm(pc)))));
+const rgba = (pc, a) => `rgba(${SPEC[pc].join(',')},${a})`;
+
+// ================= estado da interface =================
+const ST = { cmp:'acorde', forma:'c', medida:'c', acorde:'c', voz:{mel:true, bai:true, aco:true} };
+function optFor(panel, dim){ return ST.cmp === dim ? 'abc'[panel] : ST[dim]; }
+
+// ================= som =================
+let AC = null, somOn = false;
+const hz = m => 440*Math.pow(2,(m-69)/12);
+function toca(midis, dur, tipo){
+  if(!AC || !somOn) return; const t0 = AC.currentTime + 0.01, out = AC.createGain();
+  const V = {mel:{w:[[1,'triangle',1],[2,'sine',.3]], g:.20, at:.01}, bai:{w:[[1,'sine',1],[1,'triangle',.5]], g:.30, at:.01}, aco:{w:[[1,'sine',1],[2,'sine',.15]], g:.10, at:.06}}[tipo];
+  out.gain.value = V.g/Math.sqrt(midis.length); out.connect(AC.destination);
+  midis.forEach(m => V.w.forEach(([mul,type,amp]) => { const o=AC.createOscillator(), g=AC.createGain(); o.type=type; o.frequency.value=hz(m)*mul;
+    g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(amp,t0+V.at); g.gain.exponentialRampToValueAtTime(amp*.45,t0+.3); g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+    o.connect(g); g.connect(out); o.start(t0); o.stop(t0+dur+.05); }));
+}
+
+// ================= simulação por painel =================
+const R0 = 0.14, K = 0.74, TRAIL = 700, FASE = {aco:0, bai:2*Math.PI/3, mel:4*Math.PI/3};
+const rad = t => R0 + K*t;
+const SH_H = [...new Map(Object.values(CHD).map(c=>[c.g, {g:c.g, t:c.base}])).values()];
+function shellsM(med){ const m = new Map(); for(let pc=0;pc<12;pc++){ const t = +MEDIDA[med](pc).toFixed(3); m.set(t, (m.has(t) ? m.get(t)+'·' : '') + GG[pc]); } return [...m].map(([t,g])=>({t,g})); }
+function gapAt(sh, t){ let g = 1; sh.forEach(s => { const d = Math.abs(s.t-t); if(d > 1e-6) g = Math.min(g, d); }); return g; }
+function smoother(up, dn){ let v = null; return (dt, a, mode) => { if(v === null || mode === 'b') return v = a; const tau = mode === 'a' ? (a > v ? up : dn) : 0.18; v += (a-v)*(1-Math.exp(-dt/tau)); return v; }; }
+const at = (list, beat) => { for(let i=list.length-1;i>=0;i--) if(list[i].b <= beat) return i; return 0; };
+
+function Panel(i){
+  const P = { i, ctx: document.getElementById('c'+i).getContext('2d') };
+  P.clear = () => { P.tr = {aco:[], bai:[], mel:[], notas:{}}; P.sm = {aco:smoother(BEAT*2,BEAT*3), bai:smoother(BEAT,BEAT*1.5), mel:smoother(BEAT*.5,BEAT*.75)}; };
+  P.clear();
+  P.step = (dt, t) => {
+    const beat = (t % LOOP)/BEAT, forma = optFor(i,'forma'), med = MEDIDA[optFor(i,'medida')], th = OMEGA*t;
+    const c = HARM[at(HARM, beat)], m = MEL[at(MEL, beat)], b = BAS[at(BAS, beat)];
+    const amp = forma === 'c' ? Math.min(c.asp*3, .45*K*gapAt(SH_H, c.base)) : 0;
+    const ra = rad(P.sm.aco(dt, forma === 'a' ? c.base + c.asp : c.base, forma)) + amp*Math.sin(7*th + 3*t);
+    const push = (arr, r, ph, pc) => { arr.push([r*Math.cos(th+ph), r*Math.sin(th+ph), pc]); if(arr.length > TRAIL) arr.shift(); };
+    push(P.tr.aco, ra, FASE.aco, c.r);
+    push(P.tr.bai, rad(P.sm.bai(dt, med(b.m%12), forma)), FASE.bai, b.m%12);
+    push(P.tr.mel, rad(P.sm.mel(dt, med(m.m%12), forma)), FASE.mel, m.m%12);
+    const on = c.iv.map(x => (c.r+x)%12);
+    for(let pc=0;pc<12;pc++){ const a = P.tr.notas[pc] || (P.tr.notas[pc] = []);
+      if(on.includes(pc)){ const r = rad(med(pc)); a.push([r*Math.cos(th+FASE.aco), r*Math.sin(th+FASE.aco)]); } else a.push(null);
+      if(a.length > TRAIL) a.shift(); }
+    P.cur = {c, on, med, t};
+  };
+  P.draw = () => {
+    const x = P.ctx, W = x.canvas.width, C = W/2, H = W/2*.9, ac = optFor(i,'acorde');
+    x.fillStyle = '#0e1013'; x.fillRect(0,0,W,W);
+    x.font = '19px -apple-system, system-ui'; x.textAlign = 'center';
+    SH_H.forEach((s,k) => { const r = rad(s.t)*H, la = Math.PI + (-70 + k*(140/SH_H.length))*Math.PI/180;
+      x.strokeStyle='rgba(217,221,227,.12)'; x.lineWidth=1.4; x.setLineDash([]); x.beginPath(); x.arc(C,C,r,0,2*Math.PI); x.stroke();
+      x.fillStyle='rgba(217,221,227,.45)'; x.fillText(s.g, C+(r+12)*Math.cos(la), C+(r+12)*Math.sin(la)+6); });
+    shellsM(optFor(i,'medida')).forEach((s,k,arr) => { const r = rad(s.t)*H, la = (-70 + k*(140/arr.length))*Math.PI/180;
+      x.strokeStyle='rgba(120,180,235,.16)'; x.lineWidth=1.2; x.setLineDash([3,6]); x.beginPath(); x.arc(C,C,r,0,2*Math.PI); x.stroke();
+      x.fillStyle='rgba(120,180,235,.6)'; x.fillText(s.g, C+(r+14)*Math.cos(la), C+(r+14)*Math.sin(la)+6); });
+    x.setLineDash([]);
+    const g = x.createRadialGradient(C,C,0,C,C,H*.1); g.addColorStop(0,'rgba(232,176,74,.95)'); g.addColorStop(1,'rgba(232,176,74,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(C,C,H*.1,0,2*Math.PI); x.fill();
+    x.fillStyle = '#0e1013'; x.font = 'bold 19px -apple-system, system-ui'; x.textBaseline = 'middle'; x.fillText('Dó',C,C); x.textBaseline = 'alphabetic';
+    const trail = (arr, w) => { for(let j=1;j<arr.length;j++){ const a=arr[j-1], b=arr[j]; if(!a||!b) continue; const al=j/arr.length;
+      x.strokeStyle = rgba(b[2], (.04+.7*al*al)); x.lineWidth = w; x.beginPath(); x.moveTo(C+a[0]*H,C+a[1]*H); x.lineTo(C+b[0]*H,C+b[1]*H); x.stroke(); } };
+    if(!P.cur) return;
+    if(ST.voz.aco){
+      if(ac === 'b'){
+        for(let pc=0;pc<12;pc++){ const a = P.tr.notas[pc]; if(!a) continue; for(let j=1;j<a.length;j++){ if(!a[j-1]||!a[j]) continue; const al=j/a.length;
+          x.strokeStyle = rgba(pc, .04+.6*al*al); x.lineWidth = 2; x.beginPath(); x.moveTo(C+a[j-1][0]*H,C+a[j-1][1]*H); x.lineTo(C+a[j][0]*H,C+a[j][1]*H); x.stroke(); }
+          const p = a[a.length-1]; if(p){ x.fillStyle = rgba(pc,1); x.fillRect(C+p[0]*H-7, C+p[1]*H-7, 14, 14); } }
+      } else {
+        trail(P.tr.aco, 2.4);
+        const p = P.tr.aco[P.tr.aco.length-1], bx = C+p[0]*H, by = C+p[1]*H;
+        if(ac === 'a'){ x.fillStyle = rgba(p[2],1); x.fillRect(bx-10, by-10, 20, 20); }
+        else { P.cur.on.forEach(pc => { const sr = (.05 + .10*P.cur.med(pc))*H, an = pc*Math.PI/6 + 2.2*P.cur.t;
+            x.strokeStyle='rgba(217,221,227,.12)'; x.lineWidth=1; x.beginPath(); x.arc(bx,by,sr,0,2*Math.PI); x.stroke();
+            x.fillStyle = rgba(pc,1); x.fillRect(bx+sr*Math.cos(an)-6, by+sr*Math.sin(an)-6, 12, 12); });
+          x.fillStyle='rgba(217,221,227,.9)'; x.fillRect(bx-5, by-5, 10, 10); }
+      }
+    }
+    if(ST.voz.bai){ trail(P.tr.bai, 1.6); const p = P.tr.bai[P.tr.bai.length-1]; x.strokeStyle = rgba(p[2],1); x.lineWidth = 3.5; x.beginPath(); x.arc(C+p[0]*H, C+p[1]*H, 11, 0, 2*Math.PI); x.stroke(); }
+    if(ST.voz.mel){ trail(P.tr.mel, 1.8); const p = P.tr.mel[P.tr.mel.length-1]; x.fillStyle = rgba(p[2],1); x.beginPath(); x.arc(C+p[0]*H, C+p[1]*H, 9, 0, 2*Math.PI); x.fill(); }
+  };
+  return P;
+}
+const panels = [0,1,2].map(Panel);
+
+// ================= relógio, som por evento =================
+let t = 0, playing = true, prev = performance.now(), lastIdx = {mel:-1, bai:-1, aco:-1};
+function tick(dt){
+  t += dt; const beat = (t % LOOP)/BEAT;
+  [['mel',MEL],['bai',BAS],['aco',HARM]].forEach(([v,L]) => { const k = at(L, beat); if(k !== lastIdx[v]){ lastIdx[v] = k; const e = L[k];
+    if(ST.voz[v]) toca(v === 'aco' ? e.iv.map(q => 60 + e.r + q - (e.r > 6 ? 12 : 0)) : [e.m], e.d*BEAT*.95, v); } });
+  panels.forEach(p => p.step(dt, t));
+}
+function restart(){ t = 0; lastIdx = {mel:-1, bai:-1, aco:-1}; panels.forEach(p => p.clear()); }
+const SIM = () => { const save = somOn; somOn = false; for(let k=0;k<Math.round(LOOP*60);k++) tick(1/60); somOn = save; };
+
+// ================= interface =================
+const barsEl = document.getElementById('bars');
+function renderChips(){ barsEl.innerHTML = '';
+  HARM.forEach((c,k) => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c.n + ' · ' + c.g; s.onclick = () => goTo(k); barsEl.appendChild(s); }); }
+// vai ao acorde k: refaz o rastro em silêncio até ali, para, e toca o que soa naquele ponto
+function goTo(k){
+  k = (k + HARM.length) % HARM.length; const alvo = HARM[k].b*BEAT + 0.001;
+  const save = somOn; somOn = false; restart(); while(t < alvo) tick(Math.min(1/60, alvo - t + 1e-6)); somOn = save;
+  if(playing) document.getElementById('pp').click();
+  const beat = (t % LOOP)/BEAT;
+  [['mel',MEL],['bai',BAS],['aco',HARM]].forEach(([v,L]) => { const e = L[at(L, beat)];
+    if(ST.voz[v]) toca(v === 'aco' ? e.iv.map(q => 60 + e.r + q - (e.r > 6 ? 12 : 0)) : [e.m], e.d*BEAT*.95, v); });
+}
+const curIdx = () => at(HARM, (t % LOOP)/BEAT);
+document.getElementById('prv').onclick = () => { if(!AC){ AC = new (window.AudioContext || window.webkitAudioContext)(); } AC.resume(); if(!somOn) document.getElementById('som').click(); goTo(curIdx() - 1); };
+document.getElementById('nxt').onclick = () => { if(!AC){ AC = new (window.AudioContext || window.webkitAudioContext)(); } AC.resume(); if(!somOn) document.getElementById('som').click(); goTo(curIdx() + 1); };
+document.querySelectorAll('#gPeca button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#gPeca button').forEach(x => x.classList.toggle('on', x === b));
+  loadPiece(b.dataset.v); renderChips(); restart(); if(!somOn) SIM(); });
+function render(){
+  document.querySelectorAll('#gCmp button').forEach(b => b.classList.toggle('on', b.dataset.v === ST.cmp));
+  ['forma','medida','acorde'].forEach(d => { const g = document.getElementById('g-'+d); g.classList.toggle('compared', ST.cmp === d);
+    g.querySelectorAll('button').forEach(b => b.classList.toggle('on', ST.cmp !== d && b.dataset.v === ST[d])); });
+  document.querySelectorAll('#gVoz button[data-v]').forEach(b => b.classList.toggle('on', ST.voz[b.dataset.v]));
+  [0,1,2].forEach(i => { const o = NOMES[ST.cmp]['abc'[i]]; document.getElementById('t'+i).textContent = '('+'abc'[i]+') '+o[0]; document.getElementById('s'+i).textContent = o[1]; });
+}
+const reset = () => { render(); restart(); if(!somOn) SIM(); };
+document.querySelectorAll('#gCmp button').forEach(b => b.onclick = () => { ST.cmp = b.dataset.v; reset(); });
+['forma','medida','acorde'].forEach(d => document.querySelectorAll('#g-'+d+' button').forEach(b => b.onclick = () => { ST[d] = b.dataset.v; reset(); }));
+document.querySelectorAll('#gVoz button[data-v]').forEach(b => b.onclick = () => { ST.voz[b.dataset.v] = !ST.voz[b.dataset.v]; render(); });
+document.getElementById('som').onclick = e => { if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); AC.resume();
+  somOn = !somOn; e.target.textContent = somOn ? 'som ligado' : 'som desligado'; e.target.classList.toggle('on', somOn);
+  if(somOn){ restart(); if(!playing) document.getElementById('pp').click(); } };
+document.getElementById('pp').onclick = e => { playing = !playing; e.target.textContent = playing ? 'pausar' : 'tocar'; prev = performance.now(); };
+document.getElementById('clr').onclick = () => panels.forEach(p => p.clear());
+function frame(now){ const dt = Math.min(.05, (now-prev)/1000); prev = now; if(playing) tick(dt);
+  const ci = curIdx(); [...barsEl.children].forEach((s,k) => s.classList.toggle('on', k === ci));
+  panels.forEach(p => p.draw()); requestAnimationFrame(frame); }
+loadPiece('gradual'); renderChips(); render(); SIM(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

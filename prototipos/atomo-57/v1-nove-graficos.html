@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>grill #57 · forma da órbita · harmonia e melodia</title>
+<style>
+  :root { --bg:#0e1013; --fg:#d9dde3; --dim:#7b8390; --line:#2a2f37; --acc:#e8b04a; --blue:#78b4eb; --red:#e0605a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  header, section { padding:0 28px; }
+  header { padding-top:22px; }
+  h1 { font-size:18px; margin:0 0 4px; font-weight:600; }
+  h2.row { font-size:16px; margin:22px 0 2px; font-weight:600; }
+  p.lead { margin:0 0 6px; color:var(--dim); max-width:1050px; }
+  .grid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:16px; margin-top:8px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:10px 12px 12px; }
+  .card h3 { font-size:14px; margin:0 0 2px; font-weight:600; }
+  .card .sub { color:var(--dim); font-size:12.5px; min-height:34px; margin:0 0 4px; }
+  canvas { width:100%; display:block; }
+  canvas.orb { aspect-ratio:1/1; }
+  .rec { color:var(--acc); font-size:11px; letter-spacing:.04em; text-transform:uppercase; }
+  .bar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:6px 0 0; }
+  .ch { border:1px solid var(--line); border-radius:6px; padding:3px 8px; font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  .ch.on { color:var(--bg); background:var(--acc); border-color:var(--acc); }
+  button.snd.on { background:var(--acc); color:var(--bg); border-color:var(--acc); }
+  button { background:#1b1f25; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:5px 12px; font:inherit; cursor:pointer; }
+  .ctl { position:sticky; top:0; background:var(--bg); padding:10px 28px; z-index:2; border-bottom:1px solid var(--line); display:flex; gap:8px; }
+  .note { color:var(--dim); font-size:13px; max-width:1050px; margin:10px 0 28px; }
+  .note b { color:var(--fg); font-weight:600; }
+  code { font-size:12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Grill #57 · Pergunta 2 · forma da órbita, olhando harmonia e melodia em todos os graus</h1>
+  <p class="lead">Núcleo = tônica (Dó maior). Distância ao núcleo = tensão no tom. <b>Acordes</b>: valores calculados rodando <code>tunel/tensao.js</code>.
+  <b>Notas</b>: estabilidade pelo perfil Krumhansl-Kessler que o túnel já usa para achar o tom (<code>tunel.html:425</code>), normalizado para 0 = tônica, 1 = menos estável.</p>
+</header>
+<div class="ctl"><button id="pp">pausar</button><button id="clr">limpar rastros</button><span style="color:var(--dim);align-self:center;margin-left:14px">som:</span><button class="snd on" data-s="">desligado</button><button class="snd" data-s="H">harmonia</button><button class="snd" data-s="M">melodia</button><button class="snd" data-s="A">acorde</button><span style="color:var(--dim);align-self:center;font-size:13px">ligar o som reinicia a fileira do primeiro grau</span></div>
+
+<section>
+  <h2 class="row">0 · a régua: onde cada grau cai nas duas escalas</h2>
+  <p class="lead">Linha de cima: acordes. Linha de baixo: notas. As linhas finas ligam o acorde à sua fundamental (o acorde G ao Sol, etc.).</p>
+  <canvas id="ruler" width="2200" height="330"></canvas>
+</section>
+
+<section>
+  <h2 class="row">1 · harmônico: I → ii → iii → IV → V → vi → vii° → V7 → I</h2>
+  <div class="bar" id="barH"></div>
+  <div class="grid">
+    <div class="card"><h3>(a) contínua</h3><p class="sub">Raio segue a curva suavizada. Vira espiral.</p><canvas class="orb" id="Ha" width="700" height="700"></canvas></div>
+    <div class="card"><h3>(b) camadas exatas</h3><p class="sub">Um anel por grau; troca = salto na hora; sem aspereza.</p><canvas class="orb" id="Hb" width="700" height="700"></canvas></div>
+    <div class="card"><h3>(c) híbrido <span class="rec">· recomendação</span></h3><p class="sub">Anéis + salto com tempo + tremido da aspereza, limitado a 45% do espaço até o anel vizinho.</p><canvas class="orb" id="Hc" width="700" height="700"></canvas></div>
+  </div>
+</section>
+
+<section>
+  <h2 class="row">2 · melódico: escala subindo (1 → 7 → 1) e depois as cinco cromáticas</h2>
+  <div class="bar" id="barM"></div>
+  <div class="grid">
+    <div class="card"><h3>(a) contínua</h3><p class="sub">Raio segue a curva suavizada.</p><canvas class="orb" id="Ma" width="700" height="700"></canvas></div>
+    <div class="card"><h3>(b) camadas exatas</h3><p class="sub">Um anel por grau (12 anéis).</p><canvas class="orb" id="Mb" width="700" height="700"></canvas></div>
+    <div class="card"><h3>(c) híbrido</h3><p class="sub">Nota solta não tem aspereza: aqui (c) = (b) com salto que leva tempo.</p><canvas class="orb" id="Mc" width="700" height="700"></canvas></div>
+  </div>
+  <p class="note">
+    <b>O que olhar:</b> (1) na régua, o <b>acorde</b> V mora longe (0,60) e a <b>nota</b> 5 mora perto (0,28): o mesmo Sol tem dois endereços.
+    (2) Nos acordes, vi, IV, iii e ii se espremem entre 0,20 e 0,40. (3) Nas notas, as cinco cromáticas se espremem entre 0,93 e 1,00:
+    cinco anéis quase colados na borda. (4) Em (a), nos dois casos, o rastro não deixa reconhecer grau nenhum.
+  </p>
+</section>
+
+<section>
+  <h2 class="row">3 · o acorde no átomo: I → ii → iii → IV → V → vi → vii° → V7 → I &nbsp;<span style="color:var(--dim);font-weight:400;font-size:13px">(som: <b>acorde</b>)</span></h2>
+  <div class="bar" id="barA"></div>
+  <div class="bar" id="legA" style="margin-top:8px"></div>
+  <div class="grid">
+    <div class="card"><h3>(a) um corpo</h3><p class="sub">O acorde é um ponto no anel da sua tensão, na cor da fundamental (luz espectro).</p><canvas class="orb" id="Aa" width="700" height="700"></canvas></div>
+    <div class="card"><h3>(b) as notas</h3><p class="sub">Cada nota do acorde orbita no anel da sua estabilidade (12 anéis), cada uma na sua cor. O acorde é a figura que elas formam.</p><canvas class="orb" id="Ab" width="700" height="700"></canvas></div>
+    <div class="card"><h3>(c) corpo + satélites <span class="rec">· sua aposta</span></h3><p class="sub">O corpo anda nos anéis de tensão; as notas giram em volta dele como satélites, cada uma na sua cor, a distância do corpo = estabilidade.</p><canvas class="orb" id="Ac" width="700" height="700"></canvas></div>
+  </div>
+  <p class="note"><b>O que olhar:</b> (a) é o mais limpo, mas não diz quais notas soam. (b) mostra as notas, mas o acorde se desmancha em 3 ou 4 rastros e a harmonia
+  (tensão do acorde) some. (c) guarda o caminho harmônico no rastro do corpo e mostra as notas só no presente, sem rastro, para não poluir.
+  Cores: paleta "luz espectro" do <code>index.html:2340</code> (a nota dobrada ~40 oitavas até virar luz).</p>
+</section>
+
+<script>
+// ---------- dados (calculados do código do repo) ----------
+const HARM = [  // base = tensão do grau, asp = aspereza (tensao.js)
+  {n:'C',g:'I',r:0,base:0.00,asp:0.00}, {n:'Dm',g:'ii',r:2,base:0.40,asp:0}, {n:'Em',g:'iii',r:4,base:0.30,asp:0},
+  {n:'F',g:'IV',r:5,base:0.25,asp:0},  {n:'G',g:'V',r:7,base:0.60,asp:0},  {n:'Am',g:'vi',r:9,base:0.20,asp:0},
+  {n:'Bdim',g:'vii°',r:11,base:0.80,asp:0.04}, {n:'G7',g:'V7',r:7,base:0.85,asp:0.04}, {n:'C',g:'I',r:0,base:0.00,asp:0},
+];
+const KK = [6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88];
+const lo = Math.min(...KK), hi = Math.max(...KK);
+const NN = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'], GG = ['1','♭2','2','♭3','3','4','♯4','5','♭6','6','♭7','7'];
+const NOTE = i => ({n:NN[i], g:GG[i], r:i, base: 1 - (KK[i]-lo)/(hi-lo), asp:0});
+const MEL = [0,2,4,5,7,9,11,0, 1,3,6,8,10, 0].map(NOTE);
+// vozes: baixo na oitava 2, tríade/tétrade fechada a partir da fundamental na oitava 4
+const INT = {I:[0,4,7], ii:[0,3,7], iii:[0,3,7], IV:[0,4,7], V:[0,4,7], vi:[0,3,7], 'vii°':[0,3,6], V7:[0,4,7,10]};
+HARM.forEach(c => c.midi = [36 + c.r, ...INT[c.g].map(i => 60 + c.r + i)]);
+const OCT = [60,62,64,65,67,69,71,72, 61,63,66,68,70, 60];
+MEL.forEach((c,i) => c.midi = [OCT[i]]);
+const SH_H = [...new Map(HARM.map(c=>[c.g,{g:c.g,t:c.base}])).values()];
+const SH_M = [...Array(12).keys()].map(NOTE).map(x=>({g:x.g,t:x.base}));
+
+const R0 = 0.14, K = 0.74, OMEGA = 2*Math.PI/1.6, TRAIL = 1100;
+const rad = t => R0 + K*t;
+
+// ---------- régua ----------
+(function ruler(){
+  const cv = document.getElementById('ruler'), x = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const L = 120, Rr = W - 60, yH = 95, yM = 235, X = t => L + t*(Rr-L);
+  x.fillStyle='#0e1013'; x.fillRect(0,0,W,H);
+  x.font='26px -apple-system, system-ui'; x.fillStyle='#7b8390';
+  x.fillText('acordes', 10, yH+9); x.fillText('notas', 10, yM+9);
+  [yH,yM].forEach(y=>{ x.strokeStyle='#2a2f37'; x.lineWidth=2; x.beginPath(); x.moveTo(L,y); x.lineTo(Rr,y); x.stroke(); });
+  for(let k=0;k<=10;k++){ const xx=X(k/10); x.fillStyle='#4a515c'; x.font='20px -apple-system, system-ui'; x.textAlign='center'; x.fillText((k/10).toFixed(1).replace('.',','), xx, H-12); }
+  x.fillText('núcleo', X(0), H-40); x.fillText('borda', X(1), H-40);
+  // ligações acorde → fundamental
+  SH_H.forEach(s=>{ const c = HARM.find(h=>h.g===s.g), m = NOTE(c.r);
+    x.strokeStyle='rgba(217,221,227,0.18)'; x.lineWidth=1.5; x.beginPath(); x.moveTo(X(s.t), yH+12); x.lineTo(X(m.base), yM-12); x.stroke(); });
+  // marcas
+  const mark = (t,y,lab,col,up,dx)=>{ x.fillStyle=col; x.beginPath(); x.arc(X(t),y,9,0,2*Math.PI); x.fill();
+    x.font='24px -apple-system, system-ui'; x.textAlign='center'; x.fillStyle='#d9dde3'; x.fillText(lab, X(t)+(dx||0), up? y-22 : y+40); };
+  const offH = {'IV':-14,'iii':16,'vi':-16}; SH_H.forEach(s=>mark(s.t,yH,s.g,'#e8b04a',true,offH[s.g]||0));
+  const offM = {'♭6':-10,'♭3':10,'♭7':24,'♭2':38,'♯4':-30}; SH_M.forEach(s=>mark(s.t,yM,s.g,'#78b4eb',false,offM[s.g]||0));
+})();
+
+// ---------- órbitas ----------
+let AC = null, SOM = '';
+function hz(m){ return 440 * Math.pow(2, (m - 69)/12); }
+function toca(midis, dur){
+  if(!AC) return; const t0 = AC.currentTime + 0.01, out = AC.createGain();
+  out.gain.value = 0.22 / Math.sqrt(midis.length); out.connect(AC.destination);
+  midis.forEach(m => [[1,'triangle',1],[2,'sine',0.25]].forEach(([mul,type,amp]) => {
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = hz(m) * mul;
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(amp, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(amp * 0.35, t0 + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + dur + 0.05); }));
+}
+function smoother(tauUp, tauDn){ let v=null; return (dt,a)=>{ if(v===null) return v=a; const tau=a>v?tauUp:tauDn; v+=(a-v)*(1-Math.exp(-dt/tau)); return v; }; }
+function gapAt(shells, t){ let g=1; shells.forEach(s=>{ const d=Math.abs(s.t-t); if(d>1e-6) g=Math.min(g,d); }); return g; }
+
+function makeRow(seq, seg, shells, ids, barId, col, key){
+  const bar = document.getElementById(barId);
+  seq.forEach(c=>{ const s=document.createElement('span'); s.className='ch'; s.textContent = c.n+' · '+c.g; bar.appendChild(s); });
+  const ctx = ids.map(id=>document.getElementById(id).getContext('2d'));
+  const tr = [[],[],[]], loop = seg*seq.length;
+  const smA = smoother(seg*0.5, seg*0.75), hopC = smoother(0.18, 0.18);
+  let t = 0, last = -1;
+  const idx = () => Math.floor((t % loop)/seg);
+  function step(dt){
+    t += dt; const k = idx(), c = seq[k], th = OMEGA*t;
+    if(k !== last){ last = k; if(SOM === key) toca(c.midi, seg * 0.95); }
+    const ra = rad(smA(dt, c.base + c.asp));
+    const rb = rad(c.base);
+    const cap = 0.45 * K * gapAt(shells, c.base);                 // tremido nunca passa de 45% do espaço até o anel vizinho
+    const amp = Math.min(c.asp * 3.0, cap);
+    const rc = rad(hopC(dt, c.base)) + amp*Math.sin(7*th + 3*t);
+    [ra,rb,rc].forEach((r,k)=>{ tr[k].push([r*Math.cos(th), r*Math.sin(th)]); if(tr[k].length>TRAIL) tr[k].shift(); });
+  }
+  function base(x, withShells){
+    const W=x.canvas.width, c=W/2, h=W/2*0.9;
+    x.fillStyle='#0e1013'; x.fillRect(0,0,W,W);
+    if(withShells) shells.forEach((s,i)=>{ const r=rad(s.t)*h, la=(-150+i*(300/shells.length))*Math.PI/180;
+      x.strokeStyle='rgba(217,221,227,0.11)'; x.lineWidth=1.4; x.beginPath(); x.arc(c,c,r,0,2*Math.PI); x.stroke();
+      x.fillStyle='rgba(217,221,227,0.42)'; x.font='20px -apple-system, system-ui'; x.textAlign='center';
+      x.fillText(s.g, c+(r+13)*Math.cos(la), c+(r+13)*Math.sin(la)+7); });
+    const g=x.createRadialGradient(c,c,0,c,c,h*0.1); g.addColorStop(0,'rgba(232,176,74,.95)'); g.addColorStop(1,'rgba(232,176,74,0)');
+    x.fillStyle=g; x.beginPath(); x.arc(c,c,h*0.1,0,2*Math.PI); x.fill();
+    x.fillStyle='#0e1013'; x.font='bold 20px -apple-system, system-ui'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('Dó',c,c); x.textBaseline='alphabetic';
+    return {c,h};
+  }
+  function draw(){
+    const k = idx(); [...bar.children].forEach((s,i)=>s.classList.toggle('on', i===k));
+    ctx.forEach((x,j)=>{ const {c,h} = base(x, j>0), T = tr[j];
+      for(let i=1;i<T.length;i++){ const a=T[i-1], b=T[i], al=i/T.length;
+        x.strokeStyle=`rgba(${col[j]},${0.05+0.75*al*al})`; x.lineWidth=2; x.beginPath(); x.moveTo(c+a[0]*h,c+a[1]*h); x.lineTo(c+b[0]*h,c+b[1]*h); x.stroke(); }
+      const p=T[T.length-1]; if(p){ x.fillStyle=`rgb(${col[j]})`; x.beginPath(); x.arc(c+p[0]*h,c+p[1]*h,8,0,2*Math.PI); x.fill(); } });
+  }
+  for(let i=0;i<Math.round(loop*60);i++) step(1/60);   // pré-simula 1 volta do loop
+  return {key, step, draw, clear:()=>tr.forEach(T=>T.length=0), restart(){ t = 0; last = -1; tr.forEach(T=>T.length=0); }};
+}
+const COL = ['224,96,90','120,180,235','232,176,74'];
+const rows = [ makeRow(HARM, 1.6, SH_H, ['Ha','Hb','Hc'], 'barH', COL, 'H'), makeRow(MEL, 0.9, SH_M, ['Ma','Mb','Mc'], 'barM', COL, 'M') ];
+// ---------- seção 3: o acorde no átomo ----------
+function noteLightNm(pc){ let f = 440*Math.pow(2,(pc-9)/12); while(f < 400e12) f *= 2; while(f >= 800e12) f /= 2; return 299792458/f*1e9; }
+function nmToRgb(nm){ let r=0,g=0,b=0;
+  if(nm<440){ r=-(nm-440)/60; b=1; } else if(nm<490){ g=(nm-440)/50; b=1; } else if(nm<510){ g=1; b=-(nm-510)/20; }
+  else if(nm<580){ r=(nm-510)/70; g=1; } else if(nm<645){ r=1; g=-(nm-645)/65; } else { r=1; }
+  let k=1; if(nm<420) k=0.55+0.45*(nm-380)/40; else if(nm>650) k=0.5+0.5*(780-nm)/130;
+  const c=x=>Math.round(255*Math.pow(Math.max(0,Math.min(1,x*k)),0.8)); return [c(r),c(g),c(b)]; }
+const SPEC = [...Array(12).keys()].map(pc => nmToRgb(Math.max(380, Math.min(780, noteLightNm(pc)))));
+const rgba = (pc, a) => `rgba(${SPEC[pc].join(',')},${a})`;
+const STAB = pc => NOTE(pc).base;
+
+function makeChordRow(){
+  const seq = HARM, seg = 1.6, loop = seg*seq.length, key = 'A';
+  const bar = document.getElementById('barA');
+  seq.forEach(c=>{ const s=document.createElement('span'); s.className='ch'; s.textContent=c.n+' · '+c.g; bar.appendChild(s); });
+  const leg = document.getElementById('legA');
+  NN.forEach((n,pc)=>{ const s=document.createElement('span'); s.className='ch'; s.style.cssText=`color:${rgba(pc,1)};border-color:${rgba(pc,.6)}`; s.textContent=n; leg.appendChild(s); });
+  const ctx = ['Aa','Ab','Ac'].map(id=>document.getElementById(id).getContext('2d'));
+  let t = 0, last = -1, body = [], notes = {};
+  const hop = smoother(0.18, 0.18);
+  const idx = () => Math.floor((t % loop)/seg);
+  const pcsOf = c => INT[c.g].map(i => (c.r + i) % 12);
+  function step(dt){
+    t += dt; const k = idx(), c = seq[k], th = OMEGA*t;
+    if(k !== last){ last = k; if(SOM === key) toca(c.midi, seg*0.95); }
+    const amp = Math.min(c.asp*3.0, 0.45*K*gapAt(SH_H, c.base));
+    const r = rad(hop(dt, c.base)) + amp*Math.sin(7*th + 3*t);
+    body.push([r*Math.cos(th), r*Math.sin(th), c.r]); if(body.length > TRAIL) body.shift();
+    const on = pcsOf(c);
+    for(let pc=0; pc<12; pc++){ const a = notes[pc] || (notes[pc] = []);
+      if(on.includes(pc)){ const rr = rad(STAB(pc)); a.push([rr*Math.cos(th), rr*Math.sin(th)]); } else a.push(null);
+      if(a.length > TRAIL) a.shift(); }
+  }
+  function base(x, shells){
+    const W=x.canvas.width, c=W/2, h=W/2*0.9;
+    x.fillStyle='#0e1013'; x.fillRect(0,0,W,W);
+    shells.forEach((s,i)=>{ const r=rad(s.t)*h, la=(-150+i*(300/shells.length))*Math.PI/180;
+      x.strokeStyle='rgba(217,221,227,0.11)'; x.lineWidth=1.4; x.beginPath(); x.arc(c,c,r,0,2*Math.PI); x.stroke();
+      x.fillStyle='rgba(217,221,227,0.42)'; x.font='20px -apple-system, system-ui'; x.textAlign='center'; x.fillText(s.g, c+(r+13)*Math.cos(la), c+(r+13)*Math.sin(la)+7); });
+    const g=x.createRadialGradient(c,c,0,c,c,h*0.1); g.addColorStop(0,'rgba(232,176,74,.95)'); g.addColorStop(1,'rgba(232,176,74,0)');
+    x.fillStyle=g; x.beginPath(); x.arc(c,c,h*0.1,0,2*Math.PI); x.fill();
+    x.fillStyle='#0e1013'; x.font='bold 20px -apple-system, system-ui'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('Dó',c,c); x.textBaseline='alphabetic';
+    return {c,h};
+  }
+  function bodyTrail(x, c, h, dim){
+    for(let i=1;i<body.length;i++){ const a=body[i-1], b=body[i], al=i/body.length;
+      x.strokeStyle=rgba(b[2], (0.05+0.75*al*al)*dim); x.lineWidth=2.2; x.beginPath(); x.moveTo(c+a[0]*h,c+a[1]*h); x.lineTo(c+b[0]*h,c+b[1]*h); x.stroke(); }
+  }
+  function draw(){
+    const k = idx(), cur = seq[k], th = OMEGA*t, on = pcsOf(cur);
+    [...bar.children].forEach((s,i)=>s.classList.toggle('on', i===k));
+    [...leg.children].forEach((s,pc)=>{ s.style.background = on.includes(pc) ? rgba(pc,.25) : 'transparent'; });
+    // (a) um corpo
+    { const x=ctx[0], {c,h}=base(x, SH_H); bodyTrail(x,c,h,1); const p=body[body.length-1];
+      x.fillStyle=rgba(p[2],1); x.beginPath(); x.arc(c+p[0]*h,c+p[1]*h,11,0,2*Math.PI); x.fill(); }
+    // (b) as notas
+    { const x=ctx[1], {c,h}=base(x, SH_M);
+      for(let pc=0;pc<12;pc++){ const a=notes[pc]; if(!a) continue;
+        for(let i=1;i<a.length;i++){ if(!a[i-1]||!a[i]) continue; const al=i/a.length;
+          x.strokeStyle=rgba(pc, 0.05+0.75*al*al); x.lineWidth=2; x.beginPath(); x.moveTo(c+a[i-1][0]*h,c+a[i-1][1]*h); x.lineTo(c+a[i][0]*h,c+a[i][1]*h); x.stroke(); }
+        const p=a[a.length-1]; if(p){ x.fillStyle=rgba(pc,1); x.beginPath(); x.arc(c+p[0]*h,c+p[1]*h,9,0,2*Math.PI); x.fill(); } }
+      // a figura do acorde: liga as notas do presente
+      const pts = on.map(pc=>notes[pc] && notes[pc][notes[pc].length-1]).filter(Boolean);
+      if(pts.length>1){ x.strokeStyle='rgba(217,221,227,0.35)'; x.lineWidth=1.2; x.beginPath(); pts.forEach((p,i)=>{ const X=c+p[0]*h,Y=c+p[1]*h; i?x.lineTo(X,Y):x.moveTo(X,Y); }); x.stroke(); } }
+    // (c) corpo + satélites
+    { const x=ctx[2], {c,h}=base(x, SH_H); bodyTrail(x,c,h,0.7); const p=body[body.length-1], bx=c+p[0]*h, by=c+p[1]*h;
+      on.forEach(pc=>{ const sr=(0.05 + 0.10*STAB(pc))*h, ang=pc*Math.PI/6 + 2.2*t, sx=bx+sr*Math.cos(ang), sy=by+sr*Math.sin(ang);
+        x.strokeStyle='rgba(217,221,227,0.12)'; x.lineWidth=1; x.beginPath(); x.arc(bx,by,sr,0,2*Math.PI); x.stroke();
+        x.fillStyle=rgba(pc,1); x.beginPath(); x.arc(sx,sy,7,0,2*Math.PI); x.fill(); });
+      x.fillStyle='rgba(217,221,227,0.9)'; x.beginPath(); x.arc(bx,by,6,0,2*Math.PI); x.fill(); }
+  }
+  for(let i=0;i<Math.round(loop*60);i++) step(1/60);
+  return {key, step, draw, clear(){ body.length=0; notes={}; }, restart(){ t=0; last=-1; body.length=0; notes={}; }};
+}
+rows.push(makeChordRow());
+
+let playing = true, prev = performance.now();
+document.getElementById('pp').onclick = e => { playing=!playing; e.target.textContent = playing?'pausar':'tocar'; prev=performance.now(); };
+document.getElementById('clr').onclick = () => rows.forEach(r=>r.clear());
+document.querySelectorAll('button.snd').forEach(b => b.onclick = () => {
+  if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  AC.resume(); SOM = b.dataset.s;
+  document.querySelectorAll('button.snd').forEach(x => x.classList.toggle('on', x === b));
+  rows.forEach(r => { if(r.key === SOM) r.restart(); });
+  if(!playing) document.getElementById('pp').click();
+});
+function frame(now){ const dt=Math.min(0.05,(now-prev)/1000); prev=now; rows.forEach(r=>{ if(playing) r.step(dt); r.draw(); }); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
