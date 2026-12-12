@@ -47,6 +47,7 @@
 </header>
 <div class="ctl">
   <label class="file">abrir MIDI…<input type="file" id="fi" accept=".mid,.midi"></label>
+  <button data-u="jingle-bells-banda.mid" title="arranjo do mscth, domínio público: flauta, baixo, cordas, piano e bateria leve">Jingle Bells · banda</button>
   <span class="lab">teste local:</span>
   <button data-f="bon-jovi-living-on-a-prayer.mid">Living on a Prayer</button>
   <button data-f="aerosmith-walk-this-way.mid">Walk This Way</button>
@@ -62,7 +63,7 @@
 <section>
   <h2>Disputa de faixa</h2>
   <p class="note">Cada instrumento numa linha no mesmo eixo de altura: traço fino = do mais grave ao mais agudo; barra grossa = metade central das notas (25% a 75%); ponto = mediana.
-  Barras que se sobrepõem são instrumentos que <b>brigam pela mesma região</b>.</p>
+  Barras que se sobrepõem são instrumentos que <b>brigam pela mesma região</b>. A bateria fica fora: nela o número da nota é a peça (bumbo, caixa, prato), não a altura.</p>
   <canvas id="faixa" width="2200" height="400"></canvas>
 </section>
 
@@ -134,11 +135,12 @@ function desenharLinha(T){
   else p.notes.forEach(n => { const a = X(n.s), b = X(n.s + n.d); if(b < 0 || a > W) return; x.fillStyle = rgba(n.m, 0.3 + 0.7*n.v); x.fillRect(a, Y(n.m) - nh/2, Math.max(1.5, b - a - 0.5), nh); });
 }
 function desenharFaixa(){
-  const cv = $('faixa'), x = cv.getContext('2d'), W = cv.width, n = TR.length, lh = 30; cv.height = 40 + n*lh; const H = cv.height;
+  const TRf = TR.filter(T => !T.p.drums);   // bateria fica fora: na bateria o número da nota é a peça (bumbo, prato), não a altura
+  const cv = $('faixa'), x = cv.getContext('2d'), W = cv.width, n = TRf.length, lh = 30; cv.height = 40 + n*lh; const H = cv.height;
   const L = 330, Rr = W - 30, X = m => L + (m - LO)/(HI - LO)*(Rr - L);
   x.fillStyle = '#0e1013'; x.fillRect(0,0,W,H); x.font = '20px -apple-system, system-ui';
   for(let m = 24; m <= HI; m += 12){ x.strokeStyle = 'rgba(217,221,227,.1)'; x.beginPath(); x.moveTo(X(m), 0); x.lineTo(X(m), H - 22); x.stroke(); x.fillStyle = 'rgba(217,221,227,.45)'; x.textAlign = 'center'; x.fillText('C' + (m/12 - 1), X(m), H - 4); }
-  TR.forEach((T, i) => { const {p, f} = T, y = 16 + i*lh, nome = p.drums ? 'bateria' : gmName(p.prog);
+  TRf.forEach((T, i) => { const {p, f} = T, y = 16 + i*lh, nome = gmName(p.prog);
     x.textAlign = 'right'; x.fillStyle = audivel(T) ? '#d9dde3' : '#4a515c'; x.fillText(`ch${p.ch+1} ${nome}`, L - 12, y + 7);
     const c = p.drums ? 'rgba(217,221,227,' : `rgba(${SPEC[Math.round(f.mediana)%12].join(',')},`;
     x.strokeStyle = c + '.5)'; x.lineWidth = 2; x.beginPath(); x.moveTo(X(f.grave), y); x.lineTo(X(f.agudo), y); x.stroke();
@@ -190,6 +192,7 @@ $('ax').onclick = e => { axisComum = !axisComum; e.target.textContent = axisComu
 $('win').onclick = e => { janela = !janela; e.target.textContent = janela ? '30 s andando' : 'música inteira'; e.target.classList.toggle('on', janela); TR.forEach(desenharLinha); cursor(); };
 $('fi').onchange = e => { const f = e.target.files[0]; if(f) f.arrayBuffer().then(b => carregar(b, f.name)); };
 document.querySelectorAll('button[data-f]').forEach(b => b.onclick = () => abrirUrl('/teste/midis/' + b.dataset.f));
+document.querySelectorAll('button[data-u]').forEach(b => b.onclick = () => abrirUrl(b.dataset.u));
 function abrirUrl(u){ fetch(u).then(r => { if(!r.ok) throw new Error(r.status + ' em ' + u); return r.arrayBuffer(); })
   .then(b => carregar(b, decodeURIComponent(u.split('/').pop()))).catch(err => { $('info').textContent = 'não abriu: ' + err.message + ' (rodar tools/serve-teste.sh, ou abrir o arquivo pelo botão)'; }); }
 const D = $('drop');
