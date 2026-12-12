@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trilhas 2D · cada instrumento do MIDI</title>
+<style>
+  :root { --bg:#0e1013; --fg:#d9dde3; --dim:#7b8390; --line:#2a2f37; --acc:#e8b04a; --row:104px; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.4 -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  header { padding:18px 24px 6px; }
+  h1 { font-size:18px; margin:0 0 3px; font-weight:600; }
+  .lead { color:var(--dim); margin:0; max-width:1150px; }
+  .ctl { position:sticky; top:0; z-index:3; background:var(--bg); border-bottom:1px solid var(--line); padding:9px 24px; display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
+  .ctl .lab { color:var(--dim); font-size:12.5px; margin-left:8px; }
+  button, .file { background:#1b1f25; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 10px; font:inherit; cursor:pointer; }
+  button.on { background:var(--acc); color:var(--bg); border-color:var(--acc); }
+  .file input { display:none; }
+  #pos { width:240px; }
+  #info { color:var(--dim); font-size:12.5px; }
+  #drop { margin:14px 24px; border:1px dashed var(--line); border-radius:10px; padding:28px; text-align:center; color:var(--dim); }
+  #drop.hot { border-color:var(--acc); color:var(--fg); }
+  #rows { padding:4px 24px 0; }
+  .row { display:grid; grid-template-columns:330px 1fr; border-bottom:1px solid var(--line); min-height:var(--row); }
+  .row.off { opacity:.35; }
+  .meta { padding:7px 10px 7px 0; font-size:12.5px; color:var(--dim); }
+  .meta .nm { color:var(--fg); font-size:14px; font-weight:600; }
+  .meta .badge { display:inline-block; border:1px solid var(--line); border-radius:5px; padding:0 6px; margin-left:4px; font-size:11.5px; color:var(--fg); }
+  .meta .num { font-variant-numeric:tabular-nums; }
+  .meta .mv { display:flex; height:7px; border-radius:3px; overflow:hidden; margin:4px 0 2px; width:210px; }
+  .meta .ms button { padding:0 7px; font-size:12px; margin-right:3px; }
+  .plot { position:relative; }
+  .plot canvas { width:100%; height:var(--row); display:block; }
+  .head { position:absolute; top:0; bottom:0; width:1px; background:var(--acc); pointer-events:none; }
+  section { padding:16px 24px 30px; }
+  h2 { font-size:15px; margin:0 0 4px; font-weight:600; }
+  .note { color:var(--dim); font-size:12.5px; max-width:1150px; }
+  .note b { color:var(--fg); }
+  #faixa { width:100%; display:block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trilhas 2D · cada instrumento do MIDI, um por linha</h1>
+  <p class="lead">Material para o grill da #57: antes de desenhar o átomo, ver como cada instrumento se comporta. Tempo × altura (escala log, linhas de Dó), cor = nota (luz espectro), brilho = força.
+  A ficha à esquerda mede cada trilha; o <b>papel</b> é uma heurística para conferir de olho.</p>
+</header>
+<div class="ctl">
+  <label class="file">abrir MIDI…<input type="file" id="fi" accept=".mid,.midi"></label>
+  <span class="lab">teste local:</span>
+  <button data-f="bon-jovi-living-on-a-prayer.mid">Living on a Prayer</button>
+  <button data-f="aerosmith-walk-this-way.mid">Walk This Way</button>
+  <button data-f="metallica-enter_sandman.mid">Enter Sandman</button>
+  <button data-f="guns-n-roses-november-rain.mid">November Rain</button>
+  <span class="lab">eixo:</span><button id="ax" class="on">comum</button>
+  <span class="lab">janela:</span><button id="win">música inteira</button>
+  <span class="lab">tocar:</span><button id="pp">▶</button><input type="range" id="pos" min="0" max="1000" value="0">
+  <span id="info"></span>
+</div>
+<div id="drop">arraste um arquivo .mid aqui (ele não sai do seu computador)</div>
+<div id="rows"></div>
+<section>
+  <h2>Disputa de faixa</h2>
+  <p class="note">Cada instrumento numa linha no mesmo eixo de altura: traço fino = do mais grave ao mais agudo; barra grossa = metade central das notas (25% a 75%); ponto = mediana.
+  Barras que se sobrepõem são instrumentos que <b>brigam pela mesma região</b>.</p>
+  <canvas id="faixa" width="2200" height="400"></canvas>
+</section>
+
+<script src="../../tunel/midi-parse.js"></script>
+<script src="../../tunel/banda.js"></script>
+<script src="ficha.js"></script>
+<script>
+// ---------- cor: luz espectro (cópia do index.html) ----------
+function noteLightNm(pc){ let f = 440*Math.pow(2,(pc-9)/12); while(f < 400e12) f *= 2; while(f >= 800e12) f /= 2; return 299792458/f*1e9; }
+function nmToRgb(nm){ let r=0,g=0,b=0;
+  if(nm<440){ r=-(nm-440)/60; b=1; } else if(nm<490){ g=(nm-440)/50; b=1; } else if(nm<510){ g=1; b=-(nm-510)/20; }
+  else if(nm<580){ r=(nm-510)/70; g=1; } else if(nm<645){ r=1; g=-(nm-645)/65; } else { r=1; }
+  let k=1; if(nm<420) k=0.55+0.45*(nm-380)/40; else if(nm>650) k=0.5+0.5*(780-nm)/130;
+  const c=x=>Math.round(255*Math.pow(Math.max(0,Math.min(1,x*k)),0.8)); return [c(r),c(g),c(b)]; }
+const SPEC = [...Array(12).keys()].map(pc => nmToRgb(Math.max(380, Math.min(780, noteLightNm(pc)))));
+const rgba = (m, a) => `rgba(${SPEC[((m%12)+12)%12].join(',')},${a})`;
+
+// ---------- estado ----------
+let P = null, TR = [], spb = 0.5, LEN = 1, axisComum = true, janela = false;
+const $ = id => document.getElementById(id);
+const pct = x => Math.round(100*x) + '%';
+
+function carregar(buf, nome){
+  P = parseMidi(buf); spb = 60/(P.bpm || 120); LEN = P.length*spb;
+  TR = partes(P).map(p => ({p, f: fichaParte(p, P), mudo:false, solo:false}));
+  $('drop').style.display = 'none';
+  $('info').textContent = `${nome} · ${P.bpm} bpm · ${(LEN/60).toFixed(1)} min · ${TR.length} partes`;
+  montar(); parar(); posT = 0; desenharTudo();
+}
+
+// ---------- linhas ----------
+function montar(){
+  const R = $('rows'); R.innerHTML = '';
+  TR.forEach((T, i) => {
+    const {p, f} = T, nome = p.drums ? 'bateria' : gmName(p.prog), fam = p.drums ? 'percussão' : gmFam(p.prog);
+    const row = document.createElement('div'); row.className = 'row'; T.row = row;
+    const mov = p.drums ? '' : `<div class="mv" title="repete ${pct(f.repete)} · passo ${pct(f.passo)} · salto médio ${pct(f.saltoMedio)} · salto grande ${pct(f.saltoGrande)}">
+        <span style="width:${pct(f.repete)};background:#4a515c"></span><span style="width:${pct(f.passo)};background:#78b4eb"></span>
+        <span style="width:${pct(f.saltoMedio)};background:#e8b04a"></span><span style="width:${pct(f.saltoGrande)};background:#e0605a"></span></div>
+        <div>repete ${pct(f.repete)} · <span style="color:#78b4eb">passo ${pct(f.passo)}</span> · <span style="color:#e8b04a">salto ${pct(f.saltoMedio)}</span> · <span style="color:#e0605a">grande ${pct(f.saltoGrande)}</span></div>`;
+    row.innerHTML = `<div class="meta">
+        <div><span class="nm">${nome}</span><span class="badge">${f.papel}</span><span class="badge">${f.carater}</span></div>
+        <div>ch ${p.ch+1} · ${fam}${p.nome && !p.drums ? ' · “' + p.nome + '”' : ''}</div>
+        <div class="num">${nomeNota(f.grave)}–${nomeNota(f.agudo)} (mediana ${nomeNota(Math.round(f.mediana))}) · ${f.notas} notas · ${f.porSeg.toFixed(1)}/s · soa ${pct(f.ocupacao)}</div>
+        ${p.drums ? `<div class="num">${f.pecas} peças</div>` : `<div class="num">polifonia ${f.polifonia.toFixed(1)} · duração típica ${f.durMediana.toFixed(2)} tempo</div>`}
+        ${mov}
+        <div class="ms" style="margin-top:4px"><button data-k="mudo">mudo</button><button data-k="solo">solo</button></div>
+      </div><div class="plot"><canvas width="1800" height="208"></canvas><div class="head"></div></div>`;
+    T.cv = row.querySelector('canvas'); T.head = row.querySelector('.head');
+    row.querySelectorAll('.ms button').forEach(b => b.onclick = () => { T[b.dataset.k] = !T[b.dataset.k]; b.classList.toggle('on', T[b.dataset.k]); estadoMudo(); });
+    R.appendChild(row);
+  });
+}
+function audivel(T){ const solo = TR.some(x => x.solo); return solo ? T.solo : !T.mudo; }
+function estadoMudo(){ TR.forEach(T => T.row.classList.toggle('off', !audivel(T))); }
+
+// ---------- desenho ----------
+const LO = 21, HI = 108;   // A0–C8
+function janelaT(){ if(!janela) return [0, LEN]; const w = 30, a = Math.max(0, Math.min(LEN - w, posT - w*0.3)); return [a, a + w]; }
+function desenharLinha(T){
+  const cv = T.cv, x = cv.getContext('2d'), W = cv.width, H = cv.height, {p, f} = T, [t0, t1] = janelaT();
+  const lo = axisComum ? LO : Math.max(LO, f.grave - 2), hi = axisComum ? HI : Math.min(HI, f.agudo + 2), span = Math.max(6, hi - lo);
+  const Y = m => H - 6 - (m - lo)/span*(H - 12), X = s => (s*spb - t0)/(t1 - t0)*W;
+  x.fillStyle = '#0e1013'; x.fillRect(0,0,W,H);
+  x.font = '18px -apple-system, system-ui'; x.fillStyle = 'rgba(217,221,227,.35)';
+  for(let m = Math.ceil(lo/12)*12; m <= hi; m += 12){ const y = Y(m); x.strokeStyle = 'rgba(217,221,227,.09)'; x.lineWidth = 1; x.beginPath(); x.moveTo(0,y); x.lineTo(W,y); x.stroke(); x.fillText('C' + (m/12 - 1), 4, y - 3); }
+  const nh = Math.max(2, Math.min(9, (H - 12)/span*0.9));
+  if(p.drums){ p.notes.forEach(n => { const xx = X(n.s); if(xx < -4 || xx > W + 4) return; x.fillStyle = `rgba(217,221,227,${0.25 + 0.7*n.v})`; x.fillRect(xx - 1.5, Y(n.m) - 3, 3, 6); }); }
+  else p.notes.forEach(n => { const a = X(n.s), b = X(n.s + n.d); if(b < 0 || a > W) return; x.fillStyle = rgba(n.m, 0.3 + 0.7*n.v); x.fillRect(a, Y(n.m) - nh/2, Math.max(1.5, b - a - 0.5), nh); });
+}
+function desenharFaixa(){
+  const cv = $('faixa'), x = cv.getContext('2d'), W = cv.width, n = TR.length, lh = 30; cv.height = 40 + n*lh; const H = cv.height;
+  const L = 330, Rr = W - 30, X = m => L + (m - LO)/(HI - LO)*(Rr - L);
+  x.fillStyle = '#0e1013'; x.fillRect(0,0,W,H); x.font = '20px -apple-system, system-ui';
+  for(let m = 24; m <= HI; m += 12){ x.strokeStyle = 'rgba(217,221,227,.1)'; x.beginPath(); x.moveTo(X(m), 0); x.lineTo(X(m), H - 22); x.stroke(); x.fillStyle = 'rgba(217,221,227,.45)'; x.textAlign = 'center'; x.fillText('C' + (m/12 - 1), X(m), H - 4); }
+  TR.forEach((T, i) => { const {p, f} = T, y = 16 + i*lh, nome = p.drums ? 'bateria' : gmName(p.prog);
+    x.textAlign = 'right'; x.fillStyle = audivel(T) ? '#d9dde3' : '#4a515c'; x.fillText(`ch${p.ch+1} ${nome}`, L - 12, y + 7);
+    const c = p.drums ? 'rgba(217,221,227,' : `rgba(${SPEC[Math.round(f.mediana)%12].join(',')},`;
+    x.strokeStyle = c + '.5)'; x.lineWidth = 2; x.beginPath(); x.moveTo(X(f.grave), y); x.lineTo(X(f.agudo), y); x.stroke();
+    x.fillStyle = c + '.75)'; x.fillRect(X(f.q25), y - 8, Math.max(3, X(f.q75) - X(f.q25)), 16);
+    x.fillStyle = '#0e1013'; x.beginPath(); x.arc(X(f.mediana), y, 5, 0, 2*Math.PI); x.fill(); });
+}
+function desenharTudo(){ TR.forEach(desenharLinha); desenharFaixa(); cursor(); }
+function cursor(){ const [t0, t1] = janelaT(); TR.forEach(T => { T.head.style.left = (100*(posT - t0)/(t1 - t0)) + '%'; }); $('pos').value = Math.round(1000*posT/LEN); }
+
+// ---------- som: sintetizador simples por família ----------
+let AC = null, tocando = false, posT = 0, inicio = 0, filaN = [], ptr = 0, timer = null, ultimoDesenho = 0;
+function voz(n, fam, when, dur){
+  const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(), v = 0.05 + 0.10*n.v;
+  const tipo = {piano:'triangle', 'percussão cromática':'sine', 'órgão':'sine', guitarra:'sawtooth', baixo:'triangle', cordas:'sawtooth', conjunto:'sawtooth', metais:'sawtooth', palhetas:'square', sopros:'triangle'}[fam] || 'triangle';
+  const sust = /órgão|cordas|conjunto|metais|palhetas|sopros|synth pad/.test(fam), at = sust ? 0.04 : 0.006;
+  o.type = tipo; o.frequency.value = 440*Math.pow(2, (n.m - 69)/12); f.type = 'lowpass'; f.frequency.value = fam === 'baixo' ? 900 : 2600;
+  g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(v, when + at);
+  g.gain.setTargetAtTime(sust ? v*0.7 : v*0.25, when + at, sust ? 0.3 : 0.12); g.gain.setTargetAtTime(0, when + dur, 0.06);
+  o.connect(f); f.connect(g); g.connect(AC.destination); o.start(when); o.stop(when + dur + 0.4);
+}
+let RUIDO = null;
+function bateria(n, when){
+  if(!RUIDO){ RUIDO = AC.createBuffer(1, AC.sampleRate*0.4, AC.sampleRate); const d = RUIDO.getChannelData(0); for(let i=0;i<d.length;i++) d[i] = Math.random()*2 - 1; }
+  const g = AC.createGain(), v = 0.06 + 0.14*n.v;
+  if(n.m === 35 || n.m === 36){ const o = AC.createOscillator(); o.frequency.setValueAtTime(110, when); o.frequency.exponentialRampToValueAtTime(40, when + 0.12);
+    g.gain.setValueAtTime(v*1.6, when); g.gain.exponentialRampToValueAtTime(0.001, when + 0.25); o.connect(g); g.connect(AC.destination); o.start(when); o.stop(when + 0.3); return; }
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(); s.buffer = RUIDO;
+  const prato = n.m >= 42 && n.m !== 43 && n.m !== 45 && n.m !== 47 && n.m !== 48 && n.m !== 50, dur = prato ? (n.m === 42 || n.m === 44 ? 0.05 : 0.35) : 0.15;
+  f.type = prato ? 'highpass' : 'bandpass'; f.frequency.value = prato ? 7000 : 1800;
+  g.gain.setValueAtTime(v, when); g.gain.exponentialRampToValueAtTime(0.001, when + dur); s.connect(f); f.connect(g); g.connect(AC.destination); s.start(when); s.stop(when + dur + 0.05);
+}
+function prepararFila(){ filaN = []; TR.forEach(T => T.p.notes.forEach(n => filaN.push({t:n.s*spb, n, T}))); filaN.sort((a, b) => a.t - b.t); ptr = filaN.findIndex(e => e.t >= posT); if(ptr < 0) ptr = filaN.length; }
+function agenda(){
+  const agora = AC.currentTime - inicio, ate = agora + 0.12;
+  while(ptr < filaN.length && filaN[ptr].t < ate){ const e = filaN[ptr++]; if(!audivel(e.T) || e.t < agora - 0.05) continue;
+    const when = inicio + e.t; if(e.T.p.drums) bateria(e.n, when); else voz(e.n, gmFam(e.T.p.prog), when, Math.min(4, e.n.d*spb)); }
+  if(ptr >= filaN.length && agora > LEN){ parar(); posT = 0; cursor(); }
+}
+function tocar(){ if(!P) return; if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); AC.resume();
+  tocando = true; inicio = AC.currentTime + 0.05 - posT; prepararFila(); timer = setInterval(agenda, 25); $('pp').textContent = '⏸'; requestAnimationFrame(quadro); }
+function parar(){ tocando = false; clearInterval(timer); $('pp').textContent = '▶'; }
+function quadro(now){ if(!tocando) return; posT = AC.currentTime - inicio;
+  if(janela && now - ultimoDesenho > 250){ ultimoDesenho = now; TR.forEach(desenharLinha); } cursor(); requestAnimationFrame(quadro); }
+
+// ---------- controles ----------
+$('pp').onclick = () => tocando ? parar() : tocar();
+$('pos').oninput = e => { posT = e.target.value/1000*LEN; if(tocando){ parar(); tocar(); } else { if(janela) TR.forEach(desenharLinha); cursor(); } };
+$('ax').onclick = e => { axisComum = !axisComum; e.target.textContent = axisComum ? 'comum' : 'próprio'; e.target.classList.toggle('on', axisComum); TR.forEach(desenharLinha); };
+$('win').onclick = e => { janela = !janela; e.target.textContent = janela ? '30 s andando' : 'música inteira'; e.target.classList.toggle('on', janela); TR.forEach(desenharLinha); cursor(); };
+$('fi').onchange = e => { const f = e.target.files[0]; if(f) f.arrayBuffer().then(b => carregar(b, f.name)); };
+document.querySelectorAll('button[data-f]').forEach(b => b.onclick = () => abrirUrl('/teste/midis/' + b.dataset.f));
+function abrirUrl(u){ fetch(u).then(r => { if(!r.ok) throw new Error(r.status + ' em ' + u); return r.arrayBuffer(); })
+  .then(b => carregar(b, decodeURIComponent(u.split('/').pop()))).catch(err => { $('info').textContent = 'não abriu: ' + err.message + ' (rodar tools/serve-teste.sh, ou abrir o arquivo pelo botão)'; }); }
+const D = $('drop');
+['dragover','dragenter'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); D.classList.add('hot'); }));
+document.addEventListener('dragleave', () => D.classList.remove('hot'));
+document.addEventListener('drop', e => { e.preventDefault(); D.classList.remove('hot'); const f = e.dataTransfer.files[0]; if(f) f.arrayBuffer().then(b => carregar(b, f.name)); });
+{ const m = location.hash.match(/midi=([^&]+)/); if(m) abrirUrl(decodeURIComponent(m[1])); }
+</script>
+</body>
+</html>
