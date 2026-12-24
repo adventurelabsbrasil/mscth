@@ -36,6 +36,17 @@
   #pedal{padding:2px 8px;border:1px solid #3a3a40;border-radius:3px}
   #pedal.on{border-color:#7bd88f;color:#7bd88f}
   video{display:none}
+  #guia{position:absolute;left:12px;top:12px;width:min(400px,44vw);background:#121216f4;border:1px solid var(--accent);border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.55;color:#d8d8d0;display:none}
+  #guia.on{display:block}
+  #guia h3{margin:0 0 4px;font-size:12px;color:var(--ink3);font-weight:500;letter-spacing:.04em}
+  #guia .faca{font-size:15px;color:var(--ink);margin:4px 0 8px}
+  #guia .vivo{font-size:13px;padding:6px 8px;border-radius:4px;background:#1c1c21;margin:6px 0}
+  #guia .ok{color:#7bd88f}#guia .ruim{color:#ff8a6a}
+  #guia .barra{height:6px;background:#2a2a30;border-radius:3px;overflow:hidden;margin:6px 0}
+  #guia .barra i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+  #guia .acoes{display:flex;gap:8px;margin-top:8px}
+  #guia .msg{margin-top:8px;padding:6px 8px;border-left:2px solid #7bb6ff;color:#cfe3ff;display:none}
+  #guia .res{font-size:12px;color:var(--ink2);margin-top:6px;white-space:pre-line}
 </style>
 </head>
 <body>
@@ -43,6 +54,7 @@
   <a href="desenho.html">← desenho sonoro</a>
   <b>piano na mesa</b><span style="color:var(--ink4)">protótipo</span>
   <button id="cam">📷 ligar câmera</button><span id="cam-on">● câmera ligada</span>
+  <button id="guiaBt" title="calibração passo a passo: mão esquerda, direita, pretas, acorde, pedal">🧭 calibração guiada</button>
   <button id="calibrar" title="apoie as duas mãos na mesa, paradas, na posição de tocar">🎯 calibrar</button>
   <label title="notebook: câmera de frente (a imagem das mãos é girada 180° pra ficar como vídeo de piano) · celular por cima: câmera atrás/acima de você olhando a mesa (experimental)">vista <select id="vista"><option value="frente">notebook (de frente)</option><option value="cima">celular por cima</option></select></label>
   <label>teclado <select id="oitavas"><option value="1">1 oitava</option><option value="2" selected>2 oitavas</option><option value="3">3 oitavas</option></select></label>
@@ -51,7 +63,7 @@
   <button id="roll">▶ roll</button>
   <label>velocidade <select id="rvel"><option value="0.5">50%</option><option value="0.75" selected>75%</option><option value="1">100%</option></select></label>
   <label title="o roll também toca a música (pra ouvir antes de tocar junto)"><input type="checkbox" id="ouvir"> ouvir a música</label>
-  <label title="mostra a imagem da câmera atrás do teclado"><input type="checkbox" id="verCam" checked> ver as mãos</label>
+  <label title="mostra a imagem da câmera atrás do teclado (por padrão só o esqueleto das mãos)"><input type="checkbox" id="verCam"> vídeo da câmera</label>
 </header>
 <div id="palco">
   <canvas id="tela" aria-label="teclado de piano com notas caindo; toque na mesa para tocar"></canvas>
@@ -64,6 +76,10 @@
     <small style="color:var(--ink3)">A imagem é lida só neste aparelho para achar mãos e rosto. Nada é gravado nem enviado.</small>
     <div style="margin-top:10px;display:flex;gap:10px"><button id="cam2">📷 ligar câmera</button><button id="fecha">fechar</button></div>
   </div>
+  <div id="guia"><h3 id="gPasso"></h3><div class="faca" id="gFaca"></div><div class="barra"><i id="gBarra"></i></div>
+    <div class="vivo" id="gVivo">—</div><div class="res" id="gRes"></div>
+    <div class="acoes"><button id="gRefaz">↺ refazer</button><button id="gPula">pular →</button><button id="gFecha">fechar</button></div>
+    <div class="msg" id="gMsg"></div></div>
   <div id="cal"><div id="cal-txt"></div><div id="cal-barra"><i></i></div></div>
   <details>
     <summary>ajustes (pra calibrar o toque)</summary>
@@ -102,7 +118,7 @@ const tela = $('tela'), g = tela.getContext('2d'), video = $('video');
 let W = 0, H = 0, dpr = 1;
 
 // ---------- estado ----------
-const S = {vista: 'frente', oitavas: 2, inicio: 48, verCam: true, fileira: 0.52, pedalCabeca: true,
+const S = {vista: 'frente', oitavas: 2, inicio: 48, verCam: false, fileira: 0.52, pedalCabeca: true,
   ajuste: {fundo: 0.11, vel: 0.9}, vizinho: 0.6, pedalLiga: 0.1};
 let kb = MS.tecladoMesa(S.inicio, S.oitavas);
 let Z = {z: 1, c0: {x: 0, y: 0}, c1: {x: 0, y: 0}};   // zoom da calibração (tela base → tela)
@@ -207,7 +223,7 @@ function leRosto(r, t){
   if(!lm){ return; }
   const res = pedalDet(MS.razaoCabeca(lm[1], lm[33], lm[263]), t);
   if(res.on !== pedalRosto){ pedalRosto = res.on; atualizaPedal(); }
-  pedalD = res.d;
+  pedalD = res.d; if(GUIA.ativo) GUIA.rosto(res, t); TEL.rosto = {visto: true, d: +res.d.toFixed(3), on: res.on, t};
 }
 let pedalD = 0;
 const pedalDet = MS.pedalCabeca({liga: S.pedalLiga, solta: S.pedalLiga * 0.5});
@@ -229,6 +245,7 @@ function leMaos(r, t){
     prof.forEach((pf, f) => {
       const res = mo.dedos[f](pf, t);
       mo.d[f] = res.d || 0;
+      TEL.dedo(chave, f, res.d || 0, mo.dedos[f].estado().v);
       if(res.toque) toques.push({i: f, d: res.d, forca: res.toque});
       if(res.solta){ const v = mo.vozes.get(f); if(v){ soltaNota(v.m, v.voz); mo.vozes.delete(f); } }
       // posição de repouso da ponta (antes de descer): é ela que diz branca ou preta. Na vista girada, o dedo que desce
@@ -240,11 +257,13 @@ function leMaos(r, t){
       const p = mo.pts[MS.PONTAS[tq.i]], r0 = mo.rep[tq.i] || p, u = (r0.x - k.x0) / (k.x1 - k.x0), frente = r0.y < yPretas(k);
       const m = MS.teclaEm(kb, u, frente);
       if(m === null) continue;
+      aoToque({tipo: 'toque', ts: t, nota: nomeM(m), preta: !kb.brancas.includes(m), mao: chave, dedo: tq.i, forca: +tq.forca.toFixed(2), d: +tq.d.toFixed(3), yRep: Math.round(r0.y), yPretas: Math.round(yPretas(k))});
       const voz = tocaNota(m, tq.forca, chave);
       mo.vozes.set(tq.i, {m, voz});
     }
   });
   for(const [c, mo] of maos) if(!vistas.has(c)){ for(const [, v] of mo.vozes) soltaNota(v.m, v.voz); maos.delete(c); }
+  if(GUIA.ativo) GUIA.quadro(r, t);
 }
 
 // ---------- calibração ----------
@@ -391,8 +410,11 @@ function desenhaFaiscas(dt){
 function desenhaMaos(){
   for(const [, mo] of maos){
     if(!mo.pts) continue;
-    g.strokeStyle = 'rgba(233,233,228,.25)'; g.lineWidth = 1.5;
-    MS.PONTAS.forEach((p, f) => { const b = mo.pts[MS.BASES[f]], q = mo.pts[p]; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(q.x, q.y); g.stroke(); });
+    // esqueleto da mão (as 21 articulações ligadas), sem vídeo
+    g.strokeStyle = 'rgba(123,182,255,.55)'; g.lineWidth = 2; g.lineCap = 'round';
+    for(const [a, b] of OSSOS){ const p = mo.pts[a], q = mo.pts[b]; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
+    g.fillStyle = 'rgba(123,182,255,.8)';
+    mo.pts.forEach((p, i) => { if(!MS.PONTAS.includes(i)){ g.beginPath(); g.arc(p.x, p.y, 2.5, 0, 7); g.fill(); } });
     MS.PONTAS.forEach((p, f) => {
       const q = mo.pts[p], tocando = mo.vozes.has(f), d = Math.max(0, mo.d[f]) / Math.max(0.01, S.ajuste.fundo);
       g.fillStyle = tocando ? '#ffffff' : 'rgba(255,255,255,.55)';
@@ -413,6 +435,7 @@ function desenhaPedal(){
   g.fillStyle = 'rgba(233,233,228,.6)'; g.font = '10px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText('cabeça', x + 5, y0 + h + 14);
 }
 
+const OSSOS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
 let tAnt = performance.now();
 function quadro(agora){
   const dt = Math.min(0.05, (agora - tAnt) / 1000); tAnt = agora;
@@ -455,6 +478,159 @@ liga('aPedal', 'vPedal', v => { S.pedalLiga = v; pedalDet.ajusta({liga: v, solta
 $('aPedalOn').onchange = e => { S.pedalCabeca = e.target.checked; if(!e.target.checked){ pedalRosto = false; atualizaPedal(); } };
 addEventListener('keydown', e => { if(e.key === ' ' && !e.repeat && e.target.tagName !== 'SELECT'){ e.preventDefault(); pedalTeclado = true; atualizaPedal(); } });
 addEventListener('keyup', e => { if(e.key === ' '){ pedalTeclado = false; atualizaPedal(); } });
+// ---------- modo guiado (?guia): manda um resumo numérico do que a câmera lê pro servidor local de teste ----------
+// sem imagem: posição das mãos (0..1 da câmera), quanto cada dedo desceu/velocidade, toques, rosto/pedal. Só com ?guia.
+const TEL = {on: new URLSearchParams(location.search).has('guia'), eventos: [], max: {}, rosto: null,
+  ev(e){ if(this.on){ e.t = Math.round(performance.now()); this.eventos.push(e); } },
+  dedo(m, f, d, v){ if(!this.on) return; const k = m + f, o = this.max[k] || (this.max[k] = {d: -9, v: -99}); o.d = Math.max(o.d, d); o.v = Math.max(o.v, v); }};
+if(TEL.on){
+  const ultimoRaw = {r: null}; const leOrig = leMaos;
+  leMaos = function(r, t){ ultimoRaw.r = r; return leOrig(r, t); };
+  setInterval(() => {
+    const r = ultimoRaw.r, k = KR();
+    const maosRaw = r && r.landmarks ? r.landmarks.map((lm, i) => {
+      const xs = lm.map(p => p.x), ys = lm.map(p => p.y), h = r.handednesses && r.handednesses[i] && r.handednesses[i][0];
+      const mo = maos.get(h ? h.categoryName : 'mao');
+      return {rotulo: h ? h.categoryName : '?', score: h ? +h.score.toFixed(2) : null,
+        caixa: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(v => +v.toFixed(3)),
+        tamanho: +Math.hypot(lm[9].x - lm[0].x, lm[9].y - lm[0].y).toFixed(3),
+        pontasTela: mo && mo.pts ? MS.PONTAS.map(p => [Math.round(mo.pts[p].x), Math.round(mo.pts[p].y)]) : null,
+        maxDedo: [0, 1, 2, 3, 4].map(f => { const o = TEL.max[(h ? h.categoryName : 'mao') + f]; return o ? [+o.d.toFixed(3), +o.v.toFixed(2)] : null; })};
+    }) : [];
+    const pacote = {t: Math.round(performance.now()), cam: !!stream, video: stream ? [video.videoWidth, video.videoHeight] : null, tela: [Math.round(W), Math.round(H)],
+      calibrado: Z.z !== 1, zoom: +Z.z.toFixed(2), teclado: {x0: Math.round(k.x0), x1: Math.round(k.x1), y0: Math.round(k.y0), yPretas: Math.round(yPretas(k)), y1: Math.round(k.y1), notas: [nomeM(kb.brancas[0]), nomeM(kb.brancas[kb.brancas.length - 1])]},
+      ajustes: {fundo: S.ajuste.fundo, vel: S.ajuste.vel, vizinho: S.vizinho, fileira: S.fileira, pedal: S.pedalLiga}, vista: S.vista,
+      maos: maosRaw, rosto: TEL.rosto, pedal: pedal(), modeloMs: mediana(amostras.modelo), eventos: TEL.eventos.splice(0)};
+    TEL.max = {}; TEL.rosto = TEL.rosto && Object.assign({}, TEL.rosto, {visto: false});
+    fetch('/telemetria', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(pacote), keepalive: true}).catch(() => {});
+  }, 300);
+  document.title = '● guia · ' + document.title;
+}
+function aoToque(e){ TEL.ev(e); if(GUIA.ativo) GUIA.toque(e); }
+
+// ---------- calibração guiada: cada passo mede o gesto real e ajusta o detector ----------
+const GUIA = (() => {
+  const G = {ativo: false, i: 0, dados: {}};
+  const med = a => { if(!a.length) return null; const q = [...a].sort((x, y) => x - y); return q[q.length >> 1]; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lado = mo => mo.pts && mo.pts[0].x < W / 2 ? 'esq' : 'dir';
+  // detector de batidas independente do limiar: pico de descida de cada dedo
+  const picos = new Map();   // chave+dedo → {max, vmax, subindo}
+  let batidas = [];          // {lado, d, v, t, f}
+  function picosQuadro(t){
+    for(const [c, mo] of maos){ if(!mo.pts) continue;
+      mo.d.forEach((d, f) => { const k = c + f, v = mo.dedos[f].estado().v, P = picos.get(k) || {max: 0, vmax: 0, em: false};
+        if(!P.em && d > 0.025){ P.em = true; P.max = d; P.vmax = v; }
+        else if(P.em){ P.max = Math.max(P.max, d); P.vmax = Math.max(P.vmax, v);
+          if(d < P.max * 0.5){ P.em = false; batidas.push({lado: lado(mo), d: P.max, v: P.vmax, t, f}); } }
+        picos.set(k, P); }); }
+  }
+  const nBat = l => batidas.filter(b => !l || b.lado === l).length;
+  // ruído com as mãos paradas
+  let ruido = [];
+  const P = [
+    {nome: 'posição da câmera', faca: 'Apoie as <b>duas mãos</b> na mesa como se fosse tocar e fique parado.',
+      ini(){ ruido = []; this.ok = 0; },
+      quadro(r, t){
+        const ls = r.landmarks || [];
+        if(ls.length < 2) return viv('ruim', 'Vejo ' + ls.length + ' mão' + (ls.length === 1 ? '' : 's') + '. Preciso das duas.', 0);
+        const prob = [];
+        ls.forEach((lm, i) => { const xs = lm.map(p => p.x), ys = lm.map(p => p.y), tam = Math.hypot(lm[9].x - lm[0].x, lm[9].y - lm[0].y);
+          const nome = i ? 'uma mão' : 'uma mão';
+          if(Math.min(...ys) < 0.015 || Math.max(...ys) > 0.985) prob.push(nome + ' cortada em cima/embaixo: incline a tela pra trás ou afaste as mãos');
+          if(Math.min(...xs) < 0.015 || Math.max(...xs) > 0.985) prob.push(nome + ' cortada do lado: aproxime as mãos do centro');
+          if(tam < 0.06) prob.push('mãos pequenas demais na imagem: aproxime-as da câmera');
+          if(tam > 0.24) prob.push('mãos perto demais da câmera: afaste-as'); });
+        if(prob.length){ this.ok = 0; return viv('ruim', prob[0], 0); }
+        for(const [, mo] of maos) mo.d.forEach(d => ruido.push(Math.abs(d)));
+        this.ok++; viv('ok', 'Duas mãos inteiras ✓ — segure parado…', this.ok / 90);
+        if(this.ok >= 90){ G.dados.ruido = +(ruido.sort((a, b) => a - b)[Math.floor(ruido.length * 0.95)] || 0).toFixed(3); G.dados.tamanho = ls.map(lm => +Math.hypot(lm[9].x - lm[0].x, lm[9].y - lm[0].y).toFixed(3)); return true; }
+      }},
+    {nome: 'calibrar o teclado', faca: 'Continue com as duas mãos paradas na posição de tocar. O teclado vai se ajustar a elas.',
+      ini(){ Z = {z: 1, c0: {x: 0, y: 0}, c1: {x: 0, y: 0}}; cal = {amostras: [], ini: performance.now()}; $('cal').classList.add('on'); },
+      quadro(){ if(cal) return viv('', 'Medindo… ' + Math.round(cal.amostras.length / 60 * 100) + '%', cal.amostras.length / 60);
+        if(Z.z !== 1){ G.dados.zoom = +Z.z.toFixed(2); return true; } this.ini(); }},
+    {nome: 'mão esquerda · brancas', faca: 'Com a <b>mão esquerda</b>, bata <b>8 vezes</b> na mesa, um dedo de cada vez (como teclas brancas), num ritmo calmo.',
+      ini(){ batidas = []; this.toq = 0; },
+      toque(e){ if(maos.get(e.mao) && lado(maos.get(e.mao)) === 'esq') this.toq++; G.dados.yBrancas = (G.dados.yBrancas || []).concat(e.yRep); },
+      quadro(){ const n = nBat('esq'); viv(this.toq >= n * 0.8 && n ? 'ok' : '', 'batidas vistas: <b>' + n + '</b>/8 · viraram nota: <b>' + this.toq + '</b>', n / 8);
+        if(n >= 8){ G.dados.esq = {bat: batidas.filter(b => b.lado === 'esq'), toq: this.toq}; return true; } }},
+    {nome: 'mão direita · brancas', faca: 'Agora a <b>mão direita</b>: <b>8 batidas</b>, um dedo de cada vez.',
+      ini(){ batidas = []; this.toq = 0; },
+      toque(e){ if(maos.get(e.mao) && lado(maos.get(e.mao)) === 'dir') this.toq++; G.dados.yBrancas = (G.dados.yBrancas || []).concat(e.yRep); },
+      quadro(){ const n = nBat('dir'); viv(this.toq >= n * 0.8 && n ? 'ok' : '', 'batidas vistas: <b>' + n + '</b>/8 · viraram nota: <b>' + this.toq + '</b>', n / 8);
+        if(n >= 8){ G.dados.dir = {bat: batidas.filter(b => b.lado === 'dir'), toq: this.toq}; ajustaToque(); return true; } }},
+    {nome: 'teclas pretas', faca: 'Leve a mão <b>um pouco pra frente</b> (em direção à tela) e toque <b>6 teclas pretas</b>, qualquer mão.',
+      ini(){ this.p = 0; this.b = 0; this.y = []; },
+      toque(e){ e.preta ? this.p++ : this.b++; this.y.push(e.yRep); },
+      quadro(){ viv(this.p >= this.b ? 'ok' : 'ruim', 'pretas: <b>' + this.p + '</b> · caíram na branca: <b>' + this.b + '</b>', (this.p + this.b) / 6);
+        if(this.p + this.b >= 6){ ajustaFileira(this.y); G.dados.pretas = {p: this.p, b: this.b}; return true; } }},
+    {nome: 'acorde', faca: 'Toque um <b>acorde de 3 dedos</b> (os três descendo juntos), <b>3 vezes</b>.',
+      ini(){ this.gr = []; },
+      toque(e){ const u = this.gr[this.gr.length - 1]; if(u && e.ts - u.t < 120) u.n++; else this.gr.push({t: e.ts, n: 1}); },
+      quadro(){ const ac = this.gr.filter(x => x.n >= 3).length, n = this.gr.length; viv(ac === n && n ? 'ok' : '', 'acordes: <b>' + n + '</b> · com 3 notas: <b>' + ac + '</b>' + (n ? ' (notas: ' + this.gr.map(x => x.n).join(', ') + ')' : ''), n / 3);
+        if(n >= 3){ G.dados.acorde = this.gr.map(x => x.n); return true; } }},
+    {nome: 'um dedo só', faca: 'Agora <b>um dedo só</b> por vez, <b>6 vezes</b>, firme. Testa se o vizinho não toca junto.',
+      ini(){ this.gr = []; },
+      toque(e){ const u = this.gr[this.gr.length - 1]; if(u && e.ts - u.t < 120) u.n++; else this.gr.push({t: e.ts, n: 1}); },
+      quadro(){ const ext = this.gr.filter(x => x.n > 1).length, n = this.gr.length; viv(ext ? 'ruim' : 'ok', 'toques: <b>' + n + '</b> · com vizinho junto: <b>' + ext + '</b>', n / 6);
+        if(n >= 6){ G.dados.umDedo = this.gr.map(x => x.n);
+          if(ext >= 2){ S.vizinho = clamp(S.vizinho + 0.1 * ext, 0.3, 1); $('aViz').value = S.vizinho; $('aViz').oninput(); }
+          return true; } }},
+    {nome: 'pedal pela cabeça', faca: 'Baixe a cabeça (como o pé no pedal) e volte, <b>3 vezes</b>, devagar.',
+      ini(){ this.pk = []; this.em = false; this.max = 0; },
+      rosto(res){ const d = res.d; if(!this.em && d > 0.03){ this.em = true; this.max = d; } else if(this.em){ this.max = Math.max(this.max, d); if(d < this.max * 0.4){ this.em = false; this.pk.push(this.max); } } },
+      quadro(){ if(!fl) return viv('ruim', 'O modelo do rosto não carregou: use a barra de espaço como pedal.', 1) || (this.pk.length >= 0 && false);
+        viv('', 'movimentos vistos: <b>' + this.pk.length + '</b>/3 · pedal agora: <b>' + (pedal() ? '▼ abaixado' : 'solto') + '</b>', this.pk.length / 3);
+        if(this.pk.length >= 3){ const m = med(this.pk); S.pedalLiga = +clamp(m * 0.5, 0.03, 0.3).toFixed(2); $('aPedal').value = S.pedalLiga; $('aPedal').oninput(); G.dados.pedal = {picos: this.pk.map(x => +x.toFixed(3)), liga: S.pedalLiga}; return true; } }},
+  ];
+  function ajustaToque(){
+    const bs = [...(G.dados.esq ? G.dados.esq.bat : []), ...(G.dados.dir ? G.dados.dir.bat : [])];
+    if(bs.length < 6) return;
+    const dm = med(bs.map(b => b.d)), vm = med(bs.map(b => b.v)), rd = G.dados.ruido || 0;
+    const fundo = +clamp(Math.max(dm * 0.5, rd * 2.5), 0.03, 0.3).toFixed(2), vel = +clamp(vm * 0.4, 0.2, 3).toFixed(1);
+    G.dados.toque = {picoD: +dm.toFixed(3), picoV: +vm.toFixed(2), fundo, vel};
+    $('aFundo').value = fundo; $('aFundo').oninput(); $('aVel').value = vel; $('aVel').oninput();
+    res('toque ajustado: profundidade ' + fundo + ', velocidade ' + vel + ' (suas batidas: ' + dm.toFixed(2) + ' de fundo)');
+  }
+  function ajustaFileira(yPretasTent){
+    const yb = med(G.dados.yBrancas || []), yp = med(yPretasTent), k = KR();
+    if(yb === null || yp === null || yp >= yb - 4){ res('pretas: a mão não foi pra frente o bastante para separar das brancas. Tente levar mais à frente.'); return; }
+    const alvo = (yb + yp) / 2; S.fileira = +clamp((alvo - k.y0) / (k.y1 - k.y0), 0.3, 0.75).toFixed(2);
+    $('aPreta').value = S.fileira; $('aPreta').oninput(); G.dados.fileira = S.fileira;
+    res('fileira das pretas ajustada entre onde seus dedos ficam nas brancas e nas pretas (' + Math.round(S.fileira * 100) + '%)');
+  }
+  function viv(cl, html, u){ const el = $('gVivo'); el.className = 'vivo ' + (cl || ''); el.innerHTML = html; $('gBarra').style.width = Math.round(clamp(u || 0, 0, 1) * 100) + '%'; }
+  function res(t){ $('gRes').textContent += ($('gRes').textContent ? '\n' : '') + '• ' + t; }
+  function vai(i){
+    G.i = i;
+    if(i >= P.length){ $('gPasso').textContent = 'PRONTO'; $('gFaca').innerHTML = 'Calibração guardada neste aparelho. Toque livre ou abra um roll.'; viv('ok', 'Tudo medido ✓', 1);
+      localStorage.setItem('mscth-mesa-ajustes', JSON.stringify(S.ajuste && {fundo: S.ajuste.fundo, vel: S.ajuste.vel, vizinho: S.vizinho, fileira: S.fileira, pedal: S.pedalLiga}));
+      TEL.ev({tipo: 'resumo', dados: G.dados, ajustes: {fundo: S.ajuste.fundo, vel: S.ajuste.vel, vizinho: S.vizinho, fileira: S.fileira, pedal: S.pedalLiga}}); return; }
+    const p = P[i]; $('gPasso').textContent = 'PASSO ' + (i + 1) + ' DE ' + P.length + ' · ' + p.nome.toUpperCase(); $('gFaca').innerHTML = p.faca; viv('', 'aguardando…', 0);
+    p.ini && p.ini(); TEL.ev({tipo: 'passo', i: i + 1, nome: p.nome});
+  }
+  G.quadro = (r, t) => { picosQuadro(t); const p = P[G.i]; if(!p) return;
+    if(p.quadro(r, t) === true){ TEL.ev({tipo: 'passoFeito', i: G.i + 1, nome: p.nome, dados: G.dados}); vai(G.i + 1); } };
+  G.toque = e => { const p = P[G.i]; if(p && p.toque) p.toque(e); };
+  G.rosto = (r, t) => { const p = P[G.i]; if(p && p.rosto) p.rosto(r, t); };
+  G.abre = async () => { $('aviso').style.display = 'none'; $('guia').classList.add('on'); $('gRes').textContent = ''; G.dados = {}; G.ativo = true;
+    $('gPula').textContent = 'pular →'; $('gPula').onclick = () => vai(G.i + 1);
+    if(!stream){ viv('', 'ligando a câmera…', 0); await ligaCamera(); } vai(0); };
+  $('gRefaz').onclick = () => vai(G.i); $('gPula').onclick = () => vai(G.i + 1);
+  $('gFecha').onclick = () => { G.ativo = false; $('guia').classList.remove('on'); };
+  return G;
+})();
+$('guiaBt').onclick = GUIA.abre;
+// ajustes guardados pela calibração guiada
+try{ const a = JSON.parse(localStorage.getItem('mscth-mesa-ajustes') || 'null');
+  if(a){ [['aFundo', a.fundo], ['aVel', a.vel], ['aViz', a.vizinho], ['aPreta', a.fileira], ['aPedal', a.pedal]].forEach(([id, v]) => { if(v != null){ $(id).value = v; $(id).oninput(); } }); } }catch(e){}
+if(TEL.on){
+  $('guia').classList.add('on'); $('gPasso').textContent = 'CALIBRAÇÃO GUIADA'; $('gFaca').innerHTML = 'Clique em <b>começar</b>. Cada passo mede seu gesto de verdade e ajusta o detector.';
+  $('gPula').textContent = 'começar →'; $('gPula').onclick = GUIA.abre;
+  // recado do Claude pro painel (servidor local de teste)
+  setInterval(() => fetch('/guia-msg', {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => { const el = $('gMsg'); el.style.display = t.trim() ? 'block' : 'none'; el.textContent = t.trim() ? 'Claude: ' + t.trim() : ''; }).catch(() => {}), 1500);
+}
 redimensiona(); requestAnimationFrame(quadro);
 </script>
 </body>
