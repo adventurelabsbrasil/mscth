@@ -35,3 +35,15 @@ test('roll: Ode à Alegria cabe toda nas 8 faixas', () => {
   assert.ok(r.every(n => n.faixa >= 0));
   assert.deepStrictEqual(r.slice(0, 4).map(n => n.faixa), [2, 2, 3, 4]);
 });
+
+test('pinça adaptável: mão relaxada em 0,35–0,5 conta como aberta', () => {
+  const f = P.pincaAdapt();
+  // padrão de quem toca: fecha em ~0,08, relaxa em ~0,4
+  const seq = []; for(let k = 0; k < 12; k++){ for(let i = 0; i < 8; i++) seq.push(0.07 + (i % 3) * 0.02); for(let i = 0; i < 14; i++) seq.push(0.36 + (i % 4) * 0.04); }
+  seq.forEach(f);
+  const l = f.limiares();
+  assert.ok(l.abre < 0.36 && l.fecha < l.abre && l.fecha >= 0.1, JSON.stringify(l));
+  assert.strictEqual(f(0.08), true);
+  assert.strictEqual(f(0.25), true);    // no meio do caminho: continua fechada (folga)
+  assert.strictEqual(f(0.38), false);   // relaxou: abriu
+});

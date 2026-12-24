@@ -50,7 +50,7 @@
 <script src="desenho/mapa.js?v=20261224c"></script>
 <script src="desenho/som.js?v=20261224b"></script>
 <script src="desenho/salamander.js?v=20261224"></script>
-<script src="desenho/pads.js?v=20261224"></script>
+<script src="desenho/pads.js?v=20261224b"></script>
 <script>
 'use strict';
 const P = window.PADS, D = window.DESENHO, $ = id => document.getElementById(id);
@@ -117,7 +117,7 @@ function leMaos(r, t){
   (r.landmarks || []).forEach((lm, i) => {
     const pts = lm.map(p => naTela(p, M));
     let chave = pts[0].x < W / 2 ? 'esq' : 'dir'; if(vistas.has(chave)) chave = chave === 'esq' ? 'dir' : 'esq'; vistas.add(chave);
-    if(!maos.has(chave)) maos.set(chave, {pinca: D.pinca(0.3, 0.45), fx: D.umEuro(1.2, 0.02), fy: D.umEuro(1.2, 0.02), fechada: false, zona: null, faixa: null, vozes: []});
+    if(!maos.has(chave)) maos.set(chave, {pinca: P.pincaAdapt(), fx: D.umEuro(1.2, 0.02), fy: D.umEuro(1.2, 0.02), fechada: false, zona: null, faixa: null, vozes: []});
     const mo = maos.get(chave); mo.pts = pts; mo.t = t;
     mo.razao = P.razaoPinca(pts);
     // cursor: o meio da pinça, filtrado contra o tremor
@@ -215,7 +215,7 @@ function desenha(agora){
     g.strokeStyle = 'rgba(123,182,255,.35)'; g.lineWidth = 2;
     for(const [a, b] of OSSOS){ g.beginPath(); g.moveTo(mo.pts[a].x, mo.pts[a].y); g.lineTo(mo.pts[b].x, mo.pts[b].y); g.stroke(); }
     const c = mo.cur; if(!c) continue;
-    const u = Math.max(0, Math.min(1, (mo.razao - 0.3) / 0.6));   // anel encolhe conforme a pinça fecha
+    const L = mo.pinca.limiares(), u = Math.max(0, Math.min(1, (mo.razao - L.fecha) / (2 * (L.abre - L.fecha) + 0.01)));   // anel encolhe conforme a pinça fecha
     g.lineWidth = 3; g.strokeStyle = mo.fechada ? '#ffffff' : 'rgba(255,255,255,.85)';
     g.beginPath(); g.arc(c.x, c.y, 12 + 22 * u, 0, 7); g.stroke();
     g.fillStyle = mo.fechada ? '#ffffff' : 'rgba(255,255,255,.3)'; g.beginPath(); g.arc(c.x, c.y, mo.fechada ? 12 : 6, 0, 7); g.fill(); g.lineWidth = 1;
@@ -227,7 +227,7 @@ function desenha(agora){
 const TEL = {on: new URLSearchParams(location.search).has('guia'), eventos: [], ev(e){ if(this.on){ e.t = Math.round(performance.now()); this.eventos.push(e); } }};
 if(TEL.on){ setInterval(() => {
   const pacote = {t: Math.round(performance.now()), pagina: 'maos', cam: !!stream, tela: [Math.round(W), Math.round(H)],
-    maos: [...maos.entries()].map(([c, m]) => ({c, razao: m.razao ? +m.razao.toFixed(2) : null, fechada: m.fechada, zona: m.zona, faixa: m.faixa, cur: m.cur ? [Math.round(m.cur.x), Math.round(m.cur.y)] : null})),
+    maos: [...maos.entries()].map(([c, m]) => ({c, razao: m.razao ? +m.razao.toFixed(2) : null, lim: m.pinca.limiares(), fechada: m.fechada, zona: m.zona, faixa: m.faixa, cur: m.cur ? [Math.round(m.cur.x), Math.round(m.cur.y)] : null})),
     roll: roll ? {i: roll.i, erros: roll.erros, esperando: !roll.rodando} : null, eventos: TEL.eventos.splice(0)};
   fetch('/telemetria', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(pacote), keepalive: true}).catch(() => {});
 }, 300); document.title = '● guia · ' + document.title; }
