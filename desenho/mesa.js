@@ -154,6 +154,22 @@ function pontasFora(lm, borda){
   return PONTAS.some(i => lm[i].x < b || lm[i].x > 1 - b || lm[i].y < b || lm[i].y > 1 - b);
 }
 
-const MESA = {pontasFora, PONTAS, BASES, tecladoMesa, teclaEm, dedo, filtraArrasto, profundidades, pedalCabeca, razaoCabeca, calibra, palma, calibraPalma, altura, vizinhoNoTempo};
+// quanto a mão AVANÇOU em direção à tela desde a palma calibrada, em tamanhos de mão (+ = pra frente, pras pretas).
+// Mede pela palma, que fica na imagem mesmo quando as pontas chegam na borda. De frente (notebook), ir pra frente
+// desce na imagem crua; por cima (celular atrás de você), sobe.
+function avanco(p, ref, vista){
+  if(!ref) return 0;
+  return vista === 'cima' ? (ref.y - p.y) / ref.tam : (p.y - ref.y) / ref.tam;
+}
+// liga/desliga com folga, pra mão no limite não ficar trocando de fileira a cada quadro
+function fileiraPretas(opts){
+  const o = Object.assign({liga: 0.3, solta: 0.6}, opts || {});
+  let on = false;
+  const f = av => { if(!on && av > o.liga) on = true; else if(on && av < o.liga * o.solta) on = false; return on; };
+  f.ajusta = novo => Object.assign(o, novo);
+  return f;
+}
+
+const MESA = {avanco, fileiraPretas, pontasFora, PONTAS, BASES, tecladoMesa, teclaEm, dedo, filtraArrasto, profundidades, pedalCabeca, razaoCabeca, calibra, palma, calibraPalma, altura, vizinhoNoTempo};
 if(typeof module !== 'undefined') module.exports = MESA;
 if(typeof window !== 'undefined') window.MESA = MESA;

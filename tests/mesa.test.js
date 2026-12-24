@@ -106,3 +106,12 @@ test('pontas fora da imagem', () => {
   assert.strictEqual(M.pontasFora(lm), false);
   lm[12] = {x: 0.5, y: 1.04}; assert.strictEqual(M.pontasFora(lm), true);
 });
+
+test('pretas pelo avanço da palma, com folga', () => {
+  const ref = {y: 400, tam: 100};
+  assert.ok(Math.abs(M.avanco({y: 430, tam: 100}, ref, 'frente') - 0.3) < 1e-9);
+  assert.ok(M.avanco({y: 370, tam: 100}, ref, 'cima') > 0.29);
+  assert.strictEqual(M.avanco({y: 430, tam: 100}, null, 'frente'), 0);
+  const f = M.fileiraPretas({liga: 0.3, solta: 0.6});
+  assert.deepStrictEqual([0.1, 0.35, 0.25, 0.2, 0.17, 0.31].map(f), [false, true, true, true, false, true]);
+});
