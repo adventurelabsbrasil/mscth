@@ -61,6 +61,22 @@ function filtraArrasto(toques, razao){
   return toques.filter(t => t.d >= razao * max);
 }
 
+// o arrasto também chega atrasado: o vizinho cruza o limiar um ou dois quadros depois do dedo que tocou, e no mesmo
+// quadro o filtro acima não o vê. Um por mão: guarda os toques recentes; o toque de um dedo ADJACENTE dentro de `janela`
+// ms que desceu menos que `razao` × o fundo do recente é arrasto. Recebe [{i, d, forca}] e o tempo; devolve os que ficam.
+function vizinhoNoTempo(opts){
+  const o = Object.assign({janela: 150, razao: 0.6}, opts || {});
+  let recentes = [];
+  const f = function(toques, t){
+    recentes = recentes.filter(r => t - r.t <= o.janela);
+    const fica = toques.filter(tq => !recentes.some(r => r.t < t && Math.abs(r.i - tq.i) === 1 && tq.d < o.razao * r.d));
+    for(const tq of fica) recentes.push({i: tq.i, d: tq.d, t});
+    return fica;
+  };
+  f.ajusta = novo => Object.assign(o, novo);
+  return f;
+}
+
 // profundidade de cada dedo a partir dos 21 pontos da mão (coordenadas de tela): + = ponta abaixo da base na imagem
 function profundidades(pts, vista){
   const tam = Math.hypot(pts[9].x - pts[0].x, pts[9].y - pts[0].y) || 1;
@@ -79,7 +95,10 @@ function pedalCabeca(opts){
     const d = razao - neutro;
     if(!on && d > o.liga) on = true;
     else if(on && d < o.solta) on = false;
-    if(!on && Math.abs(d) < o.liga * 0.8) neutro += Math.min(1, dt / o.aprende) * (razao - neutro);
+    // perto do neutro reaprende devagar; com a cabeça ACIMA do neutro (encostou na cadeira, endireitou) reaprende rápido,
+    // senão o neutro fica preso lá embaixo e o pedal nunca mais liga
+    if(!on && d < 0) neutro += Math.min(1, dt * 4 / o.aprende) * (razao - neutro);
+    else if(!on && d < o.liga * 0.8) neutro += Math.min(1, dt / o.aprende) * (razao - neutro);
     return {on, d};
   };
   f.ajusta = novo => Object.assign(o, novo);
@@ -106,6 +125,35 @@ function calibra(amostras, folga){
   return {x0: x0 - larg * folga, x1: x1 + larg * folga, linha: med(ys), mao: med(tams)};
 }
 
-const MESA = {PONTAS, BASES, tecladoMesa, teclaEm, dedo, filtraArrasto, profundidades, pedalCabeca, razaoCabeca, calibra};
+// mão apoiada × mão no ar. A profundidade acima é só o dedo dobrando em relação ao nó: ela não sabe onde a mesa está,
+// e um dedo que dobra rápido no ar dá o mesmo sinal de um toque. Por isso a calibração grava a postura da palma apoiada
+// (na câmera crua, em pixels, sem giro) e cada quadro mede o quanto a mão saiu dela.
+const PALMA = [0, 5, 9, 13, 17];   // pulso e os quatro nós da base
+function palma(pts){
+  const y = PALMA.reduce((s, i) => s + pts[i].y, 0) / PALMA.length;
+  return {y, tam: Math.hypot(pts[9].x - pts[0].x, pts[9].y - pts[0].y) || 1};
+}
+// `maos` = lista de mãos (21 pontos cada), de vários quadros; mediana da altura e do tamanho da palma
+function calibraPalma(maos){
+  if(!maos || maos.length < 4) return null;
+  const med = a => { const s = a.slice().sort((p, q) => p - q); return s[s.length >> 1]; };
+  const ps = maos.map(palma);
+  return {y: med(ps.map(p => p.y)), tam: med(ps.map(p => p.tam))};
+}
+// quanto a mão está acima da mesa, em tamanhos de mão (0 = apoiada; + = no ar). De frente (notebook), erguer a mão a faz
+// subir na imagem; ir pra frente (pretas) a faz descer, e isso não conta como erguer. Por cima (celular), erguer
+// aproxima a mão da câmera e ela cresce: o crescimento relativo vale em dobro pra ficar na mesma escala.
+function altura(p, ref, vista){
+  if(!ref) return 0;
+  return vista === 'cima' ? Math.max(0, (p.tam / ref.tam - 1) * 2) : Math.max(0, (ref.y - p.y) / ref.tam);
+}
+
+// alguma ponta de dedo fora da imagem (normalizada 0..1)? O modelo inventa a posição do que não vê, e o "toque" vira ruído
+function pontasFora(lm, borda){
+  const b = borda == null ? 0.02 : borda;
+  return PONTAS.some(i => lm[i].x < b || lm[i].x > 1 - b || lm[i].y < b || lm[i].y > 1 - b);
+}
+
+const MESA = {pontasFora, PONTAS, BASES, tecladoMesa, teclaEm, dedo, filtraArrasto, profundidades, pedalCabeca, razaoCabeca, calibra, palma, calibraPalma, altura, vizinhoNoTempo};
 if(typeof module !== 'undefined') module.exports = MESA;
 if(typeof window !== 'undefined') window.MESA = MESA;

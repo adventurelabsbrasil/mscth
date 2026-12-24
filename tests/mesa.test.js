@@ -69,3 +69,40 @@ test('calibração: teclado cobre as pontas com folga e acha a linha da mesa', (
   assert.strictEqual(c.linha, 420);
   assert.ok(Math.abs(c.mao - 60) < 1);
 });
+
+// mão com a palma em (x, y) e tamanho t (pulso → nó do médio)
+const maoEm = (x, y, t) => Array.from({length: 21}, (_, i) => ({x: x + (i % 5) * 4, y: i === 0 ? y + t / 2 : (i === 9 ? y - t / 2 : y)}));
+
+test('mão no ar: palma calibrada apoiada; erguer conta, ir pra frente não', () => {
+  const ref = M.calibraPalma([maoEm(300, 400, 100), maoEm(302, 401, 100), maoEm(301, 399, 100), maoEm(300, 400, 100)]);
+  assert.ok(ref && Math.abs(ref.y - 400) < 2 && Math.abs(ref.tam - 100) < 3);
+  assert.ok(M.altura(M.palma(maoEm(300, 400, 100)), ref, 'frente') < 0.05);   // apoiada
+  assert.ok(M.altura(M.palma(maoEm(300, 340, 100)), ref, 'frente') > 0.5);    // 60 px acima = 0,6 mão
+  assert.strictEqual(M.altura(M.palma(maoEm(300, 450, 100)), ref, 'frente'), 0);   // pra frente (pretas): não é erguer
+  assert.ok(M.altura(M.palma(maoEm(300, 400, 130)), ref, 'cima') > 0.5);      // por cima: a mão cresce ao subir
+  assert.strictEqual(M.altura(M.palma(maoEm(300, 400, 100)), null, 'frente'), 0);   // sem calibração: filtro desligado
+  assert.strictEqual(M.calibraPalma([maoEm(0, 0, 10)]), null);
+});
+
+test('vizinho atrasado: arrasto de um quadro depois é ignorado; acorde e dedo longe passam', () => {
+  const f = M.vizinhoNoTempo({janela: 150, razao: 0.6});
+  assert.strictEqual(f([{i: 1, d: 0.3, forca: 0.7}], 1000).length, 1);      // indicador toca
+  assert.strictEqual(f([{i: 2, d: 0.13, forca: 0.3}], 1033).length, 0);     // médio arrastado 2 quadros depois: fora
+  assert.strictEqual(f([{i: 3, d: 0.12, forca: 0.3}], 1040).length, 1);     // anelar não é vizinho do indicador: passa
+  assert.strictEqual(f([{i: 0, d: 0.28, forca: 0.6}], 1050).length, 1);     // polegar fundo (acorde escalonado): passa
+  assert.strictEqual(f([{i: 2, d: 0.12, forca: 0.3}], 1400).length, 1);     // fora da janela: toque novo
+});
+
+test('pedal: cabeça acima do neutro reaprende e o pedal volta a ligar', () => {
+  const p = M.pedalCabeca({liga: 0.1, solta: 0.05, aprende: 2500});
+  let t = 0; p(0.3, t);
+  for(let i = 0; i < 200; i++){ t += 33; p(0.0, t); }     // endireitou: 0,3 acima do neutro antigo
+  let on = false; for(let i = 0; i < 5; i++){ t += 33; on = p(0.15, t).on; }   // baixa a cabeça a partir da nova postura
+  assert.ok(on);
+});
+
+test('pontas fora da imagem', () => {
+  const lm = Array.from({length: 21}, () => ({x: 0.5, y: 0.5}));
+  assert.strictEqual(M.pontasFora(lm), false);
+  lm[12] = {x: 0.5, y: 1.04}; assert.strictEqual(M.pontasFora(lm), true);
+});
