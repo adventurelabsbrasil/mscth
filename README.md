@@ -37,6 +37,8 @@ Cada seção tem botão `?` que abre modal explicativo com profundidade teórica
 
 **Drawer lateral** (`≡ menu`) reúne progresso, desafio do dia, voicing, inversão, tema, cores e o link de compartilhar.
 
+**Desenho sonoro** (`desenho.html`, protótipo): improvisar dentro do tom desenhando no ar pela câmera (pinça polegar + indicador) ou com mouse/toque. O ângulo em volta do centro escolhe a nota do modo e a distância escolhe a altura (*roda*: anel = oitava; *espiral*: uma volta = uma oitava). Cada mão um instrumento (piano, guitarra, guitarra distorcida), graus I–VII do campo harmônico com filtro *só notas do acorde*, rastro na cor da nota e teia ligando os ataques. A câmera é lida só no aparelho.
+
 ---
 
 ## piano interativo (sticky)
