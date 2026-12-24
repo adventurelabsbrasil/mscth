@@ -2,7 +2,7 @@
 // um laço de atraso do tamanho de um período: a palhetada enche o laço de ruído, e a média de duas
 // amostras vizinhas a cada volta tira os agudos aos poucos, como a corda de verdade.
 // o comprimento do laço (a frequência) pode mudar com a corda soando: é o traste (legato), o slide e o bend.
-// mensagens: {tipo:'palheta', vel 0..1}; {tipo:'abafa'}. Devolve {energia} ~60×/s pra desenhar a vibração.
+// mensagens: {tipo:'palheta', vel 0..1, f? (Hz, pra corda recém-criada)}; {tipo:'abafa'}. Devolve {energia} ~60×/s pra desenhar a vibração.
 
 class CordaKS extends AudioWorkletProcessor {
   static get parameterDescriptors(){
@@ -17,13 +17,13 @@ class CordaKS extends AudioWorkletProcessor {
     this.soma = 0; this.cont = 0;
     this.port.onmessage = e => {
       const m = e.data;
-      if(m.tipo === 'palheta') this.palheta(m.vel);
+      if(m.tipo === 'palheta') this.palheta(m.vel, m.f);
       else if(m.tipo === 'abafa') this.abafar = Math.round(sampleRate * 0.08);
     };
   }
-  palheta(vel){
+  palheta(vel, fMsg){
     // um período de ruído; palhetada forte = ruído mais brilhante e mais alto
-    const f = this.fAtual || 82.41, n = Math.max(2, Math.round(sampleRate / f));
+    const f = fMsg || this.fAtual || 82.41, n = Math.max(2, Math.round(sampleRate / f));
     const a = 0.15 + 0.8 * vel, g = 0.25 + 0.75 * vel;
     const e = new Float32Array(n); let s = 0;
     for(let i = 0; i < n; i++){ s += a * ((Math.random() * 2 - 1) - s); e[i] = s * g; }
