@@ -128,3 +128,11 @@ test('movimento: mão andando não está parada; quadro com salto é falha', () 
   t += 33; r = f({x: 172, y: 100, tam: 160}, t); assert.ok(r.falha);   // "cresceu" 60% num quadro
   t += 33; r = f({x: 260, y: 100, tam: 100}, t); assert.ok(r.falha);   // palma saltou quase uma mão
 });
+
+test('movimento: mão que mudou de lugar de verdade é aceita depois de 3 quadros', () => {
+  const f = M.movimento();
+  let t = 0, r;
+  for(let i = 0; i < 10; i++){ t += 33; r = f({x: 100, y: 100, tam: 100}, t); }
+  const rs = []; for(let i = 0; i < 6; i++){ t += 33; rs.push(f({x: 300, y: 100, tam: 100}, t).falha); }
+  assert.deepStrictEqual(rs, [true, true, false, false, false, false]);
+});

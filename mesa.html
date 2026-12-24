@@ -108,7 +108,7 @@
 <script src="desenho/mapa.js?v=20261224c"></script>
 <script src="desenho/som.js?v=20261224b"></script>
 <script src="desenho/salamander.js?v=20261224"></script>
-<script src="desenho/mesa.js?v=20261224g"></script>
+<script src="desenho/mesa.js?v=20261224h"></script>
 <script>
 'use strict';
 const MS = window.MESA, $ = id => document.getElementById(id);
@@ -257,7 +257,13 @@ function leMaos(r, t){
     mo.alt = MS.altura(MS.palma(px), S.palma, S.vista); mo.noAr = !!S.palma && mo.alt > S.alturaMax;
     // fileira das pretas pela palma: a mão inteira avança em direção à tela. Sem calibração, vale a posição da ponta
     if(!mo.fil) mo.fil = MS.fileiraPretas({liga: S.avPretas});
-    mo.av = MS.avanco(MS.palma(px), S.palma, S.vista); mo.pretas = !!S.palma && mo.fil(mo.av);
+    // avanço medido a partir do SEU repouso recente (que acompanha devagar a mão escorregando na mesa), não do ponto da
+    // calibração: senão a mão que foi pra trás nunca alcança a fileira das pretas
+    const avAbs = MS.avanco(MS.palma(px), S.palma, S.vista);
+    if(mo.avRef == null) mo.avRef = avAbs;
+    else if(!mo.pretas && !mo.vozes.size && !mo.andando) mo.avRef += Math.min(1, Math.max(0, t - (mo.tAv || t)) / 2500) * (avAbs - mo.avRef);
+    mo.tAv = t;
+    mo.av = avAbs - mo.avRef; mo.pretas = !!S.palma && mo.fil(mo.av);
     if(mo.noAr && mo.vozes.size){ for(const [, v] of mo.vozes) soltaNota(v.m, v.voz); mo.vozes.clear(); }
     mo.base = lm.map(p => base(p, M));
     mo.pts = mo.base.map(zoom);
@@ -277,7 +283,7 @@ function leMaos(r, t){
     });
     for(const tq of mo.viz(MS.filtraArrasto(toques, S.vizinho), t)){
       const p = mo.pts[MS.PONTAS[tq.i]], r0 = mo.rep[tq.i] || p, u = (r0.x - k.x0) / (k.x1 - k.x0), frente = S.palma ? mo.pretas : r0.y < yPretas(k);
-      const m = MS.teclaEm(kb, u, frente);
+      const m = teclaAlvo(u, frente);
       if(m === null) continue;
       aoToque({tipo: 'toque', ts: t, nota: nomeM(m), preta: !kb.brancas.includes(m), mao: chave, dedo: tq.i, forca: +tq.forca.toFixed(2), d: +tq.d.toFixed(3), alt: +mo.alt.toFixed(2), av: +(mo.av || 0).toFixed(2), vMao: +(mo.vMao || 0).toFixed(2), parado: Math.round(mo.parado || 0), m, xRep: Math.round(r0.x), yRep: Math.round(r0.y), yPretas: Math.round(yPretas(k))});
       const voz = tocaNota(m, tq.forca, chave);
@@ -409,6 +415,14 @@ function mistura(a, b, u){ const ca = cor(a), cb = cor(b); return 'rgb(' + [0, 1
 const _c = document.createElement('canvas').getContext('2d');
 function cor(c){ _c.fillStyle = c; const h = _c.fillStyle; if(h[0] === '#') return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return h.match(/\d+/g).slice(0, 3).map(Number); }
 
+// com a mão na fileira das pretas, o dedo vai pra preta MAIS PRÓXIMA (as pretas são estreitas e a mira da câmera é
+// grossa); só onde não há preta perto (entre Mi–Fá e Si–Dó) fica a branca
+function teclaAlvo(u, pretas){
+  if(!pretas) return MS.teclaEm(kb, u, false);
+  let melhor = null, dm = 1e9;
+  for(const p of kb.pretas){ const d = Math.abs((p.x0 + p.x1) / 2 - u); if(d < dm){ dm = d; melhor = p.m; } }
+  return dm < kb.w * 0.75 ? melhor : MS.teclaEm(kb, u, false);
+}
 let ALVO = null;   // nota que o modo espera da aula está aguardando
 function desenhaRoll(){
   if(!roll) return;
@@ -440,25 +454,44 @@ function desenhaFaiscas(dt){
 }
 
 function desenhaMaos(){
+  const k = KR(), yp = yPretas(k), larg = k.x1 - k.x0, meioB = (yp + k.y1) / 2, meioP = (k.y0 + yp) / 2;
   for(const [, mo] of maos){
     if(!mo.pts) continue;
-    // esqueleto da mão (as 21 articulações ligadas), sem vídeo
-    g.globalAlpha = mo.noAr || mo.fora ? 0.3 : mo.andando ? 0.55 : 1;   // mão no ar ou com dedos fora da imagem: apagada, não toca
+    // a mão desenhada fica PRESA no teclado: a linha das pontas em repouso vai pro meio das brancas (ou das pretas,
+    // com a mão avançada), mesmo que a mão real escorregue pra trás na mesa. Só o desenho; o x é o de verdade
+    const pontasY = MS.PONTAS.reduce((a, i) => a + mo.pts[i].y, 0) / 5;
+    if(mo.refY == null) mo.refY = pontasY;
+    else if(!mo.pretas && !mo.vozes.size) mo.refY += 0.06 * (pontasY - mo.refY);
+    const dy = (mo.pretas ? meioP : meioB) - mo.refY;
+    const vis = mo.pts.map(p => ({x: p.x, y: p.y + dy}));
+    g.globalAlpha = mo.noAr || mo.fora ? 0.3 : mo.andando ? 0.55 : 1;
     const corMao = mo.pretas ? '255,150,70' : '123,182,255';   // laranja = mão na fileira das pretas
-    g.strokeStyle = 'rgba(' + corMao + ',.6)'; g.lineWidth = 2; g.lineCap = 'round';
-    for(const [a, b] of OSSOS){ const p = mo.pts[a], q = mo.pts[b]; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
-    g.fillStyle = 'rgba(' + corMao + ',.85)';
-    mo.pts.forEach((p, i) => { if(!MS.PONTAS.includes(i)){ g.beginPath(); g.arc(p.x, p.y, 2.5, 0, 7); g.fill(); } });
+    // a tecla embaixo de cada dedo acende de leve: é onde ele vai tocar
     MS.PONTAS.forEach((p, f) => {
-      const q = mo.pts[p], tocando = mo.vozes.has(f), d = Math.max(0, mo.d[f]) / Math.max(0.01, S.ajuste.fundo);
-      g.fillStyle = tocando ? '#ffffff' : 'rgba(255,255,255,.55)';
-      g.beginPath(); g.arc(q.x, q.y, tocando ? 7 : 4, 0, 7); g.fill();
-      // barrinha: quanto falta pra tocar (cheia = profundidade alcançada)
-      g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(q.x - 8, q.y + 10, 16, 3);
-      g.fillStyle = d >= 1 ? '#7bd88f' : '#e8451e'; g.fillRect(q.x - 8, q.y + 10, 16 * Math.min(1, d), 3);
+      const q = vis[p], u = (q.x - k.x0) / larg; if(u < 0 || u > 1) return;
+      const m = teclaAlvo(u, mo.pretas); if(m === null) return;
+      const preta = !kb.brancas.includes(m), w = (preta ? kb.w * 0.64 : kb.w) * larg, x = xTecla(m, k);
+      g.fillStyle = 'rgba(' + corMao + ',' + (mo.vozes.has(f) ? 0.55 : 0.22) + ')';
+      g.fillRect(x - w / 2 + 1, k.y0, w - 2, (preta ? yp : k.y1) - k.y0);
     });
-    if(mo.fora){ const w = mo.pts[0]; g.fillStyle = '#ff8a6a'; g.font = '11px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText('dedos fora da câmera', w.x, w.y + 18); }
-    else if(mo.noAr){ const w = mo.pts[0]; g.fillStyle = '#e9e9e4'; g.font = '11px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText('no ar', w.x, w.y + 18); }
+    g.strokeStyle = 'rgba(' + corMao + ',.6)'; g.lineWidth = 2; g.lineCap = 'round';
+    for(const [a, b] of OSSOS){ const p = vis[a], q = vis[b]; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }
+    g.fillStyle = 'rgba(' + corMao + ',.85)';
+    vis.forEach((p, i) => { if(!MS.PONTAS.includes(i)){ g.beginPath(); g.arc(p.x, p.y, 2.5, 0, 7); g.fill(); } });
+    MS.PONTAS.forEach((p, f) => {
+      const q = vis[p], tocando = mo.vozes.has(f), d = Math.max(0, mo.d[f]) / Math.max(0.01, S.ajuste.fundo);
+      // ponta grande, com anel: é o "cursor" do dedo
+      g.fillStyle = tocando ? '#ffffff' : 'rgba(' + corMao + ',.9)';
+      g.beginPath(); g.arc(q.x, q.y, tocando ? 10 : 7, 0, 7); g.fill();
+      g.strokeStyle = '#0b0b0d'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(q.x - 9, q.y + 12, 18, 4);
+      g.fillStyle = d >= 1 ? '#7bd88f' : '#e8451e'; g.fillRect(q.x - 9, q.y + 12, 18 * Math.min(1, d), 4);
+    });
+    const topo = Math.min(...MS.PONTAS.map(i => vis[i].y)) - 16, cx = MS.PONTAS.reduce((a, i) => a + vis[i].x, 0) / 5;
+    g.font = '12px ui-monospace,Menlo,monospace'; g.textAlign = 'center';
+    if(mo.fora){ g.fillStyle = '#ff8a6a'; g.fillText('dedos fora da câmera', cx, topo); }
+    else if(mo.noAr){ g.fillStyle = '#e9e9e4'; g.fillText('no ar', cx, topo); }
+    else if(mo.andando){ g.fillStyle = '#e9e9e4'; g.fillText('parando…', cx, topo); }
     g.globalAlpha = 1;
   }
 }

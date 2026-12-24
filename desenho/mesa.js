@@ -176,11 +176,16 @@ function fileiraPretas(opts){
 // f(palma {x, y, tam}, t ms) → {v (tamanhos de mão por segundo), parado (ms parado), falha (quadro a ignorar)}
 function movimento(opts){
   const o = Object.assign({vMax: 0.8, salto: 0.6, tamFaixa: 0.22}, opts || {});
-  let ant = null, tam = null, v = 0, desde = null;
+  let ant = null, tam = null, v = 0, desde = null, seguidas = 0;
   const f = function(p, t){
     if(!ant){ ant = {x: p.x, y: p.y, t}; tam = p.tam; desde = t; return {v: 0, parado: 0, falha: false}; }
     const dt = Math.max(1, t - ant.t) / 1000, passo = Math.hypot(p.x - ant.x, p.y - ant.y) / tam;
-    if(Math.abs(p.tam / tam - 1) > o.tamFaixa || passo > o.salto){ ant.t = t; return {v, parado: 0, falha: true}; }
+    if(Math.abs(p.tam / tam - 1) > o.tamFaixa || passo > o.salto){
+      // um quadro estranho é erro do modelo; três seguidos é a mão que mudou de lugar mesmo: aceita a posição nova
+      if(++seguidas < 3) return {v, parado: 0, falha: true};
+      ant = {x: p.x, y: p.y, t}; tam = p.tam; desde = t; seguidas = 0; return {v, parado: 0, falha: false};
+    }
+    seguidas = 0;
     tam += 0.1 * (p.tam - tam);
     v += 0.4 * (passo / dt - v);
     ant = {x: p.x, y: p.y, t};
