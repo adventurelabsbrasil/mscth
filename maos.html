@@ -85,6 +85,7 @@ const solta = vs => { if(!$('soar').checked) vs.forEach(v => v.solta && v.solta(
 const estado = t => { $('estado').textContent = t || ''; };
 
 // ---------- mãos ----------
+const PINCAS = {};   // a pinça aprendida de cada lado sobrevive à mão sair e voltar pra imagem
 const maos = new Map();   // chave → {pinca, fx, fy, cur, fechada, zona, faixa, vozes, pts, razao}
 let stream = null, hl = null, ultimoTs = 0; const amostras = [];
 function cover(){ const vw = video.videoWidth || 16, vh = video.videoHeight || 9, s = Math.max(W / vw, H / vh); return {s, vw, vh, ox: (W - vw * s) / 2, oy: (H - vh * s) / 2}; }
@@ -117,7 +118,7 @@ function leMaos(r, t){
   (r.landmarks || []).forEach((lm, i) => {
     const pts = lm.map(p => naTela(p, M));
     let chave = pts[0].x < W / 2 ? 'esq' : 'dir'; if(vistas.has(chave)) chave = chave === 'esq' ? 'dir' : 'esq'; vistas.add(chave);
-    if(!maos.has(chave)) maos.set(chave, {pinca: P.pincaAdapt(), fx: D.umEuro(1.2, 0.02), fy: D.umEuro(1.2, 0.02), fechada: false, zona: null, faixa: null, vozes: []});
+    if(!maos.has(chave)) maos.set(chave, {pinca: PINCAS[chave] || (PINCAS[chave] = P.pincaAdapt()), fx: D.umEuro(1.2, 0.02), fy: D.umEuro(1.2, 0.02), fechada: false, zona: null, faixa: null, vozes: []});
     const mo = maos.get(chave); mo.pts = pts; mo.t = t;
     mo.razao = P.razaoPinca(pts);
     // cursor: o meio da pinça, filtrado contra o tremor
