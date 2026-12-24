@@ -153,3 +153,48 @@ test('timbres decaem (a nota morre sozinha)', () => {
     assert.ok(rms(x.length - 2000, x.length) < rms(1000, 3000) * 0.25, timbre);
   }
 });
+
+// ---- forma "duas mãos" ----
+const geo2 = {W: 1200, H: 800, cx: 600, cy: 400, rMin: 60, rMax: 360};
+const Z = D.zonas(geo2);
+const cfg2 = extra => Object.assign({forma: 'maos', tonica: 0, intervalos: JONIO, base: 48, oitavas: 2, filtro: 'escala', grau: 0}, extra);
+const naEscada = (grau, inv) => ({x: Z.esq.x0 + (inv + 0.5) / 3 * (Z.esq.x1 - Z.esq.x0), y: Z.esq.y1 - (grau + 0.5) / 7 * (Z.esq.y1 - Z.esq.y0)});
+const naTecla = (i, n) => ({x: Z.dir.x0 + (i + 0.5) / n * (Z.dir.x1 - Z.dir.x0), y: 400});
+
+test('escada: grau de baixo pra cima, inversão pela largura', () => {
+  assert.deepStrictEqual([0, 3, 6].map(g => D.leEscada(naEscada(g, 0), geo2, cfg2()).grau), [0, 3, 6]);
+  assert.strictEqual(D.leEscada(naEscada(4, 2), geo2, cfg2()).inv, 2);
+  assert.strictEqual(D.leEscada(naTecla(3, 15), geo2, cfg2()), null);   // na zona da direita não é escada
+});
+
+test('teclado: escala da esquerda pra direita, a altura da mão não muda a nota', () => {
+  const ts = D.teclas(cfg2());
+  assert.strictEqual(ts.length, 15);   // 2 oitavas de dó maior + o dó de cima
+  assert.deepStrictEqual([0, 1, 7, 14].map(i => D.leTeclado(naTecla(i, 15), geo2, cfg2()).midi), [48, 50, 60, 72]);
+  const p = naTecla(4, 15);
+  assert.strictEqual(D.leTeclado({x: p.x, y: Z.dir.y0 + 5}, geo2, cfg2()).midi, D.leTeclado({x: p.x, y: Z.dir.y1 - 5}, geo2, cfg2()).midi);
+});
+
+test('teclado com filtro acorde: tecla fora do acorde cai na nota do acorde mais perto', () => {
+  const c = cfg2({filtro: 'acorde', grau: 4});   // G = G B D
+  const pcs = new Set();
+  for(let i = 0; i < 15; i++) pcs.add(D.leTeclado(naTecla(i, 15), geo2, c).midi % 12);
+  assert.deepStrictEqual([...pcs].sort((a, b) => a - b), [2, 7, 11]);
+});
+
+test('voicing: tríade fechada, inversões e baixo', () => {
+  assert.deepStrictEqual(D.voicing(cfg2(), 0, 0, 48), [48, 52, 55]);   // C E G
+  assert.deepStrictEqual(D.voicing(cfg2(), 0, 1, 48), [52, 55, 60]);   // E G C
+  assert.deepStrictEqual(D.voicing(cfg2(), 1, 0, 48), [50, 53, 57]);   // D F A
+  assert.deepStrictEqual(D.voicing(cfg2(), 6, 2, 48), [53, 59, 62]);   // B° 2ª inversão: F B D
+  assert.strictEqual(D.baixo(cfg2({tonica: 2, intervalos: DORICO}), 4, 36), 45);   // v de ré dórico = A1
+});
+
+test('histerese genérica: tremor entre dois graus da escada não repete o acorde', () => {
+  const c = cfg2(), h = D.histerese(p => D.leEscada(p, geo2, c), D.vizinhosEscada(geo2, c, 0.25));
+  const fronteira = Z.esq.y1 - 1 / 7 * (Z.esq.y1 - Z.esq.y0);
+  let novas = 0;
+  for(let i = 0; i < 30; i++) if(h({x: naEscada(0, 0).x, y: fronteira + (i % 2 ? 2 : -2)}).nova) novas++;
+  assert.strictEqual(novas, 1);
+  assert.strictEqual(h(naEscada(2, 0)).nova, true);
+});

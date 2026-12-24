@@ -175,6 +175,84 @@ function seguidor(folga){
   return f;
 }
 
+// ---------- forma "duas mãos": escada de acordes (esquerda) + teclado horizontal (direita) ----------
+// Pela câmera, um eixo por mão é o mais fácil: x e y da imagem são precisos, a profundidade não.
+//   esquerda  faixas de baixo pra cima = graus I..VII (subir o braço = subir no campo); x = inversão (para o centro, mais agudo)
+//   direita   colunas da esquerda pra direita = notas da escala nas oitavas; a altura da mão não muda a nota (descansa o braço)
+function zonas(geo){
+  const W = geo.W, H = geo.H, y0 = H * 0.07, y1 = H * 0.93;
+  return {esq: {x0: W * 0.03, x1: W * 0.33, y0, y1}, dir: {x0: W * 0.39, x1: W * 0.97, y0, y1}};
+}
+const dentro = (p, z) => p.x >= z.x0 && p.x <= z.x1 && p.y >= z.y0 && p.y <= z.y1;
+function zonaDe(p, geo){ const z = zonas(geo); return dentro(p, z.esq) ? 'esq' : dentro(p, z.dir) ? 'dir' : null; }
+
+// escada: ponto → {grau, inv}; inversões 0..2 em terços da largura
+function leEscada(p, geo, cfg){
+  const z = zonas(geo).esq;
+  if(!dentro(p, z)) return null;
+  const n = cfg.intervalos.length;
+  const grau = Math.min(n - 1, Math.floor((z.y1 - p.y) / (z.y1 - z.y0) * n));
+  const inv = Math.min(2, Math.floor((p.x - z.x0) / (z.x1 - z.x0) * 3));
+  return {grau, inv, chave: grau * 10 + inv};
+}
+
+// teclas do teclado: as notas da escala nas oitavas (mais a tônica de cima), sempre nas mesmas posições
+function teclas(cfg){ return alturas(Object.assign({}, cfg, {filtro: 'escala'})); }
+
+// teclado: ponto → nota; com filtro "acorde" a tecla fora do acorde cai na nota do acorde mais próxima
+// (as teclas não mudam de lugar quando o acorde muda: a mão não perde a referência)
+function leTeclado(p, geo, cfg){
+  const z = zonas(geo).dir;
+  if(!dentro(p, z)) return null;
+  const ts = teclas(cfg), i = Math.min(ts.length - 1, Math.floor((p.x - z.x0) / (z.x1 - z.x0) * ts.length));
+  let t = ts[i];
+  if(cfg.filtro === 'acorde'){
+    const ok = new Set(acordeGraus(cfg.intervalos, cfg.grau || 0, cfg.notasAcorde || 3));
+    let melhor = null;
+    for(const u of ts) if(ok.has(u.grau) && (!melhor || Math.abs(u.midi - t.midi) < Math.abs(melhor.midi - t.midi))) melhor = u;
+    t = melhor || t;
+  }
+  return {grau: t.grau, oitava: t.oitava, midi: t.midi, tecla: i, chave: t.midi};
+}
+
+// voicing do acorde: tríade fechada a partir de `base`, com a inversão pedida; baixo = fundamental uma oitava abaixo
+function voicing(cfg, grau, inv, base){
+  const n = cfg.intervalos.length, t = mod(cfg.tonica, 12);
+  const gs = acordeGraus(cfg.intervalos, grau, 3);
+  let notas = [], ant = -1;
+  for(const g of gs){ let m = base + t + cfg.intervalos[g]; while(m <= ant) m += 12; notas.push(m); ant = m; }
+  for(let k = 0; k < (inv || 0); k++){ const m = notas.shift(); notas.push(m + 12); }
+  // a mão esquerda fica na mesma região: a nota mais grave sempre entre base e base + 11
+  while(notas[0] >= base + 12) notas = notas.map(m => m - 12);
+  return notas;
+}
+function baixo(cfg, grau, base){ return base + mod(cfg.tonica + cfg.intervalos[grau], 12); }
+
+// histerese genérica: `ler(p)` dá {chave,...} ou null; troca só se nenhum dos `vizinhos(p)` ainda der a chave atual
+function histerese(ler, vizinhos){
+  let atual = null;
+  const f = function(p){
+    const n = ler(p);
+    if(!atual || !n){ atual = n; return {nota: n, nova: !!n}; }
+    if(n.chave === atual.chave) return {nota: atual, nova: false};
+    const firme = vizinhos(p).every(q => { const m = ler(q); return !m || m.chave !== atual.chave; });
+    if(!firme) return {nota: atual, nova: false};
+    atual = n;
+    return {nota: n, nova: true};
+  };
+  f.solta = () => { atual = null; };
+  return f;
+}
+// vizinhos em pixels: folga × tamanho da faixa/coluna em cada direção
+function vizinhosEscada(geo, cfg, folga){
+  const z = zonas(geo).esq, dy = folga * (z.y1 - z.y0) / cfg.intervalos.length, dx = folga * (z.x1 - z.x0) / 3;
+  return p => [{x: p.x, y: p.y + dy}, {x: p.x, y: p.y - dy}, {x: p.x + dx, y: p.y}, {x: p.x - dx, y: p.y}];
+}
+function vizinhosTeclado(geo, cfg, folga){
+  const z = zonas(geo).dir, dx = folga * (z.x1 - z.x0) / teclas(cfg).length;
+  return p => [{x: p.x + dx, y: p.y}, {x: p.x - dx, y: p.y}];
+}
+
 // pinça com histerese: fecha abaixo de `fecha`, abre acima de `abre` (fração do tamanho da mão)
 function pinca(fecha, abre){
   let fechada = false;
@@ -217,6 +295,7 @@ const NOMES_MIDI = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A'
 const nomeMidi = m => NOMES_MIDI[mod(m, 12)] + (Math.floor(m / 12) - 1);
 
 const DESENHO = {escala, grafia, acordeGraus, qualidade, cifra, romano, polar, permitidos, fatias, midiDe, leRoda,
-  alturas, alturaContinua, leEspiral, le, pontoEspiral, seguidor, pinca, forca, umEuro, corPc, nomeMidi, TONICA_NOME};
+  alturas, alturaContinua, leEspiral, le, pontoEspiral, seguidor, pinca, forca, umEuro, corPc, nomeMidi, TONICA_NOME,
+  zonas, zonaDe, leEscada, teclas, leTeclado, voicing, baixo, histerese, vizinhosEscada, vizinhosTeclado};
 if(typeof module !== 'undefined') module.exports = DESENHO;
 if(typeof window !== 'undefined') window.DESENHO = DESENHO;
