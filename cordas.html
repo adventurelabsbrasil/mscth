@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mscth · corda com traste (protótipo)</title>
+<link rel="icon" href="favicon.svg">
+<style>
+  :root{--accent:#e8451e;--ink:#e9e9e4;--ink2:#b9b9b2;--ink3:#8a8a82;--ink4:#5f5f58;--edge:rgba(255,255,255,.09)}
+  html,body{margin:0;height:100%;background:#0b0b0d;color:var(--ink);font-family:ui-monospace,Menlo,monospace;overflow:hidden}
+  body{display:flex;flex-direction:column}
+  header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--edge);font-size:13px}
+  header a{color:var(--ink3);text-decoration:none}
+  header b{font-weight:600}
+  button,select{background:#1a1a1e;color:#f1f1ea;border:1px solid #3a3a40;border-radius:4px;padding:6px 11px;font:inherit;cursor:pointer}
+  button.on{border-color:var(--accent);color:#fff;background:color-mix(in srgb,var(--accent) 24%,#1a1a1e)}
+  label{color:var(--ink2);display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+  input{accent-color:var(--accent)}
+  #cam-on{color:#ff5a4f;display:none}
+  #cam-on.on{display:inline}
+  #palco{position:relative;flex:1;min-height:0}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #aviso{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  #aviso div{max-width:560px;background:#141418ee;border:1px solid #2e2e34;border-radius:8px;padding:16px 18px;font-size:13px;line-height:1.6;color:#c9c9c2;pointer-events:auto}
+  #aviso b{color:var(--ink)}
+  footer{flex:none;height:64px;box-sizing:border-box;padding:8px 14px;border-top:1px solid var(--edge);font-size:12px;color:var(--ink3);line-height:1.6;overflow:auto}
+  #lat{color:var(--ink2)}
+  video{display:none}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">← mscth</a>
+  <b>corda com traste</b><span style="color:var(--ink4)">protótipo</span>
+  <button id="cam">📷 ligar câmera</button><span id="cam-on">● câmera ligada</span>
+  <label>corda <select id="solta">
+    <option value="40">E2 (6ª)</option><option value="45">A2 (5ª)</option><option value="50">D3 (4ª)</option>
+    <option value="55" selected>G3 (3ª)</option><option value="59">B3 (2ª)</option><option value="64">E4 (1ª)</option>
+  </select></label>
+  <label>trastes <select id="nt"><option>12</option><option selected>19</option><option>22</option></select></label>
+  <label><input type="checkbox" id="livre"> sem traste</label>
+  <label><input type="checkbox" id="tap" checked> tapping</label>
+  <label><input type="checkbox" id="canhoto"> canhoto</label>
+  <label>volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.7"></label>
+</header>
+<div id="palco">
+  <canvas id="tela"></canvas>
+  <div id="aviso"><div>
+    <b>Toque uma corda de guitarra no ar.</b><br>
+    A câmera vê as suas mãos; o vídeo é processado <b>só neste aparelho</b> e não sai dele.<br>
+    <b>Mão do braço</b> (esquerda, perto da pestana): encoste a ponta de um dedo na linha da corda para pressionar o traste. Afaste o dedo da linha para fazer <b>bend</b>; troque de traste com a corda soando para <b>hammer-on, pull-off e slide</b>.<br>
+    <b>Mão da palheta</b> (direita, na zona clara perto do cavalete): junte polegar e indicador como se segurasse a palheta e atravesse a corda.<br>
+    Sem câmera: o mouse ou o dedo na tela pressionam o traste, e <b>espaço</b> ou um clique na zona clara tocam a corda.
+    <div style="margin-top:10px"><button id="cam2">📷 ligar câmera</button> <button id="semcam">tocar sem câmera</button></div>
+  </div></div>
+</div>
+<footer>
+  <div id="estado">câmera desligada · som desligado</div>
+  <div id="lat"></div>
+</footer>
+<video id="video" playsinline muted></video>
+
+<script src="cordas/corda.js?v=20261224a"></script>
+<script>
+'use strict';
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
+const MODELO = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const $ = id => document.getElementById(id);
+const tela = $('tela'), ctx = tela.getContext('2d'), video = $('video');
+
+// ---------- estado ----------
+let W = 0, H = 0, dpr = 1;
+const S = {
+  solta: 55, nT: 19, livre: false, tap: true, canhoto: false,
+  aperto: null,          // leitura do braço (null = corda solta)
+  energia: 0,            // da corda, vinda do worklet
+  maos: [],              // [{pts: [{x,y}] 21 pontos, palheta: bool, chave}]
+  ponteiros: new Map(),  // pointerId → {x, y}
+  palhetas: new Map(),   // chave (mão ou ponteiro) → estado da palhetada
+  filtros: new Map(),    // chave → One Euro por ponto/eixo
+  ultimaPalheta: null,   // {t, vel} pro desenho
+};
+const corda = () => S.canhoto ? {x0: W * 0.94, x1: W * 0.06, y: H * 0.5, dir: -1} : {x0: W * 0.06, x1: W * 0.94, y: H * 0.5, dir: 1};
+const opBraco = () => ({nTrastes: S.nT, raio: H * 0.035, raioBend: H * 0.14, bendSemis: 2, livre: S.livre, antes: S.aperto});
+const opPalheta = () => ({nTrastes: S.nT, margem: H * 0.02, intervaloMin: 45, vMin: H * 0.3, vMax: H * 4});
+
+// ---------- som ----------
+let ac = null, no = null, ganho = null;
+async function ligaSom(){
+  if(ac){ if(ac.state === 'suspended') await ac.resume(); return; }
+  ac = new AudioContext({latencyHint: 'interactive'});
+  await ac.audioWorklet.addModule('cordas/corda-worklet.js?v=20261224b');
+  no = new AudioWorkletNode(ac, 'corda-ks', {outputChannelCount: [1]});
+  no.port.onmessage = e => { S.energia = e.data.energia; };
+  // corpo: um pouco de grave de caixa e o agudo do captador aparado
+  const corpo = ac.createBiquadFilter(); corpo.type = 'peaking'; corpo.frequency.value = 180; corpo.Q.value = 1.2; corpo.gain.value = 4;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
+  ganho = ac.createGain(); ganho.gain.value = +$('vol').value * 1.6;
+  no.connect(corpo).connect(lp).connect(ganho).connect(ac.destination);
+  afina(true);
+  estado();
+}
+function semisAgora(){ return S.aperto ? S.aperto.semis : 0; }
+function afina(ja){
+  if(!no) return;
+  const f = CORDA.midiFreq(S.solta + semisAgora()), p = no.parameters.get('freq');
+  if(ja) p.setValueAtTime(f, ac.currentTime); else p.setTargetAtTime(f, ac.currentTime, 0.004);
+}
+function toca(vel){
+  if(!no) return;
+  no.port.postMessage({tipo: 'palheta', vel});
+  S.ultimaPalheta = {t: performance.now(), vel};
+}
+
+// ---------- leitura: mãos da câmera + ponteiros → braço e palheta ----------
+function avalia(t){
+  const c = corda(), pontas = [];
+  for(const m of S.maos) if(!m.palheta) for(const i of [8, 12, 16, 20]) pontas.push(m.pts[i]);
+  for(const [id, p] of S.ponteiros) if(!CORDA.naPalhetada(c, S.nT, p.x)) pontas.push(p);
+  const antes = S.aperto, agora = CORDA.leBraco(pontas, c, opBraco());
+  S.aperto = agora;
+  afina(false);
+  if(S.tap && CORDA.martela(antes, agora, S.energia, 0.004)) toca(0.35);
+}
+function palheta(chave, x, y, t){
+  if(!S.palhetas.has(chave)) S.palhetas.set(chave, CORDA.novaPalheta());
+  const r = CORDA.palhetaPasso(S.palhetas.get(chave), x, y, t, corda(), opPalheta());
+  if(r) toca(r.vel);
+}
+
+// ---------- câmera ----------
+let hl = null, stream = null, camFps = 0;
+const amostras = {cam: [], modelo: []};
+const guarda = (a, v) => { a.push(v); if(a.length > 90) a.shift(); };
+const mediana = a => { if(!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+
+async function ligaCamera(){
+  $('aviso').style.display = 'none';
+  await ligaSom();
+  if(stream){ desligaCamera(); return; }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ estado('este navegador não dá acesso à câmera'); return; }
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: 'user', width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 60}}});
+  }catch(e){ estado('câmera negada (' + e.name + ')'); stream = null; return; }
+  video.srcObject = stream; await video.play();
+  camFps = stream.getVideoTracks()[0].getSettings().frameRate || 0;
+  $('cam').classList.add('on'); $('cam').textContent = '📷 desligar câmera'; $('cam-on').classList.add('on');
+  if(!hl){
+    estado('carregando o modelo das mãos…');
+    try{
+      const V = await import(MP + '/vision_bundle.mjs');
+      const fs = await V.FilesetResolver.forVisionTasks(MP + '/wasm');
+      const opts = d => ({baseOptions: {modelAssetPath: MODELO, delegate: d}, runningMode: 'VIDEO', numHands: 2,
+        minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5});
+      try{ hl = await V.HandLandmarker.createFromOptions(fs, opts('GPU')); }
+      catch(e){ hl = await V.HandLandmarker.createFromOptions(fs, opts('CPU')); }
+    }catch(e){ estado('não consegui carregar o modelo das mãos: ' + e.message); console.error(e); return; }
+  }
+  estado();
+  agendaQuadro();
+}
+function desligaCamera(){
+  stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null;
+  S.maos = []; avalia(performance.now());
+  $('cam').classList.remove('on'); $('cam').textContent = '📷 ligar câmera'; $('cam-on').classList.remove('on');
+  estado();
+}
+function agendaQuadro(){
+  if(!stream) return;
+  if(video.requestVideoFrameCallback) video.requestVideoFrameCallback(quadro);
+  else requestAnimationFrame(t => quadro(t, null));
+}
+let ultimoTs = 0;
+function quadro(agora, meta){
+  if(!stream || !hl) return;
+  let t0 = performance.now(); if(t0 <= ultimoTs) t0 = ultimoTs + 0.01; ultimoTs = t0;
+  const r = hl.detectForVideo(video, t0);
+  const t1 = performance.now();
+  guarda(amostras.modelo, t1 - t0);
+  // quanto tempo passou entre a câmera captar o quadro e a mão estar lida (Chrome informa captureTime)
+  if(meta && meta.captureTime && t1 - meta.captureTime > 0 && t1 - meta.captureTime < 1000) guarda(amostras.cam, t1 - meta.captureTime);
+  leMaos(r, t1);
+  agendaQuadro();
+}
+// pontos normalizados do vídeo → tela, com o mesmo recorte (cover) e espelho do desenho
+function mapa(){
+  const vw = video.videoWidth || 16, vh = video.videoHeight || 9, s = Math.max(W / vw, H / vh);
+  return {s, dw: vw * s, dh: vh * s, ox: (W - vw * s) / 2, oy: (H - vh * s) / 2};
+}
+function leMaos(r, t){
+  const M = mapa(), c = corda(), maos = [];
+  const usados = new Set();
+  (r.landmarks || []).forEach((lm, i) => {
+    let chave = (r.handednesses && r.handednesses[i] && r.handednesses[i][0] ? r.handednesses[i][0].categoryName : 'mão');
+    if(usados.has(chave)) chave += i; usados.add(chave);
+    if(!S.filtros.has(chave)) S.filtros.set(chave, lm.map(() => [CORDA.umEuro(1.2, 0.01), CORDA.umEuro(1.2, 0.01)]));
+    const F = S.filtros.get(chave);
+    const pts = lm.map((p, k) => ({x: F[k][0](W - (M.ox + p.x * M.dw), t), y: F[k][1](M.oy + p.y * M.dh, t)}));
+    // a "palheta" é o meio da pinça polegar + indicador; a mão cuja pinça está na zona clara é a da palheta
+    const pin = {x: (pts[4].x + pts[8].x) / 2, y: (pts[4].y + pts[8].y) / 2};
+    maos.push({pts, pin, chave, palheta: CORDA.naPalhetada(c, S.nT, pin.x)});
+  });
+  // mão que sumiu: esquece o filtro e a palhetada dela
+  for(const k of [...S.filtros.keys()]) if(!maos.some(m => m.chave === k)){ S.filtros.delete(k); S.palhetas.delete(k); }
+  S.maos = maos;
+  avalia(t);
+  for(const m of maos) palheta(m.chave, m.pin.x, m.pin.y, t);
+}
+
+// ---------- mouse e toque (sem câmera, ou junto) ----------
+tela.addEventListener('pointerdown', async e => {
+  $('aviso').style.display = 'none';
+  await ligaSom();
+  tela.setPointerCapture(e.pointerId);
+  const p = pos(e), c = corda();
+  if(CORDA.naPalhetada(c, S.nT, p.x)){
+    // clique na zona clara toca direto; arrastar atravessando a corda também
+    toca(0.7);
+    palheta('p' + e.pointerId, p.x, p.y, e.timeStamp);
+    S.palhetas.get('p' + e.pointerId).ultimo = e.timeStamp;
+    S.ponteiros.set(e.pointerId, {...p, zona: true});
+  }else{ S.ponteiros.set(e.pointerId, p); avalia(e.timeStamp); }
+});
+tela.addEventListener('pointermove', e => {
+  if(!S.ponteiros.has(e.pointerId)) return;
+  const p = pos(e);
+  if(S.ponteiros.get(e.pointerId).zona){ S.ponteiros.set(e.pointerId, {...p, zona: true}); palheta('p' + e.pointerId, p.x, p.y, e.timeStamp); }
+  else{ S.ponteiros.set(e.pointerId, p); avalia(e.timeStamp); }
+});
+const solta = e => { S.ponteiros.delete(e.pointerId); S.palhetas.delete('p' + e.pointerId); avalia(e.timeStamp); };
+tela.addEventListener('pointerup', solta); tela.addEventListener('pointercancel', solta);
+function pos(e){ const r = tela.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; }
+addEventListener('keydown', async e => {
+  if(e.code === 'Space' && !e.repeat && e.target.tagName !== 'SELECT'){ e.preventDefault(); $('aviso').style.display = 'none'; await ligaSom(); toca(0.75); }
+});
+
+// ---------- controles ----------
+$('cam').onclick = ligaCamera; $('cam2').onclick = ligaCamera;
+$('semcam').onclick = async () => { $('aviso').style.display = 'none'; await ligaSom(); };
+$('solta').onchange = e => { S.solta = +e.target.value; afina(false); };
+$('nt').onchange = e => { S.nT = +e.target.value; avalia(performance.now()); };
+$('livre').onchange = e => { S.livre = e.target.checked; avalia(performance.now()); };
+$('tap').onchange = e => { S.tap = e.target.checked; };
+$('canhoto').onchange = e => { S.canhoto = e.target.checked; S.palhetas.clear(); avalia(performance.now()); };
+$('vol').oninput = e => { if(ganho) ganho.gain.setTargetAtTime(+e.target.value * 1.6, ac.currentTime, 0.02); };
+
+function estado(msg){
+  const partes = [];
+  partes.push(stream ? 'câmera ' + (camFps ? Math.round(camFps) + ' quadros/s' : 'ligada') : 'câmera desligada');
+  partes.push(ac ? 'som ligado' : 'som desligado (clique em qualquer lugar)');
+  if(msg) partes.push(msg);
+  $('estado').textContent = partes.join(' · ');
+}
+// atraso: câmera → mão lida (medido) + saída de áudio (informada pelo navegador)
+setInterval(() => {
+  const cam = mediana(amostras.cam), mod = mediana(amostras.modelo);
+  const aud = ac ? ((ac.baseLatency || 0) + (ac.outputLatency || 0)) * 1000 : null;
+  if(!stream){ $('lat').textContent = aud !== null ? `atraso do áudio: ${aud.toFixed(0)} ms` : ''; return; }
+  const p = [];
+  if(mod !== null) p.push(`modelo: ${mod.toFixed(1)} ms por quadro`);
+  if(cam !== null) p.push(`câmera → mão lida: ${cam.toFixed(0)} ms`);
+  else p.push('câmera → mão lida: este navegador não informa (≥ 1 quadro)');
+  if(aud !== null) p.push(`áudio: ${aud.toFixed(0)} ms`);
+  if(cam !== null && aud !== null) p.push(`gesto → som ≈ ${(cam + aud).toFixed(0)} ms + o movimento atravessar a margem da corda`);
+  $('lat').textContent = 'atraso (mediana) · ' + p.join(' · ');
+}, 500);
+
+// ---------- desenho ----------
+function redimensiona(){
+  const r = tela.getBoundingClientRect(); dpr = devicePixelRatio || 1; W = r.width; H = r.height;
+  tela.width = Math.round(W * dpr); tela.height = Math.round(H * dpr);
+}
+addEventListener('resize', redimensiona); redimensiona();
+
+const ESPESSURA = {40: 4.2, 45: 3.5, 50: 2.8, 55: 2.2, 59: 1.6, 64: 1.2};
+function desenha(t){
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0b0b0d'; ctx.fillRect(0, 0, W, H);
+  if(stream && video.videoWidth){
+    const M = mapa();
+    ctx.save(); ctx.globalAlpha = 0.35; ctx.translate(W, 0); ctx.scale(-1, 1);
+    ctx.drawImage(video, M.ox, M.oy, M.dw, M.dh); ctx.restore();
+  }
+  const c = corda(), L = Math.abs(c.x1 - c.x0), X = d => c.x0 + c.dir * d, alto = H * 0.16;
+  const fim = CORDA.fimBraco(c, S.nT);
+  // braço
+  ctx.fillStyle = 'rgba(120,80,40,.22)';
+  ctx.fillRect(Math.min(X(0), X(fim)), c.y - alto / 2, Math.abs(fim), alto);
+  // zona da palhetada
+  const zx = X(fim + 0.02 * L);
+  ctx.fillStyle = 'rgba(232,69,30,.07)';
+  ctx.fillRect(Math.min(zx, c.x1), c.y - alto * 1.6, Math.abs(c.x1 - zx), alto * 3.2);
+  ctx.fillStyle = 'rgba(232,69,30,.55)'; ctx.font = '12px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center';
+  ctx.fillText('palhetada ↕', (zx + c.x1) / 2, c.y - alto * 1.6 + 16);
+  // faixa de pressão e de bend (onde o dedo conta)
+  const o = opBraco();
+  ctx.fillStyle = 'rgba(255,255,255,.035)';
+  ctx.fillRect(Math.min(X(0), X(fim)), c.y - o.raioBend, Math.abs(fim), o.raioBend * 2);
+  // pestana, trastes, marcações, nomes das notas
+  ctx.strokeStyle = '#d8d2c0'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(X(0), c.y - alto / 2); ctx.lineTo(X(0), c.y + alto / 2); ctx.stroke();
+  const at = S.aperto && !S.livre ? S.aperto.traste : (S.aperto ? -1 : 0);
+  for(let n = 1; n <= S.nT; n++){
+    const x = X(CORDA.trasteX(n, L));
+    ctx.strokeStyle = n === at ? '#e8451e' : '#9c968a'; ctx.lineWidth = n === at ? 3 : 2;
+    ctx.beginPath(); ctx.moveTo(x, c.y - alto / 2); ctx.lineTo(x, c.y + alto / 2); ctx.stroke();
+    const meio = X((CORDA.trasteX(n - 1, L) + CORDA.trasteX(n, L)) / 2);
+    if([3, 5, 7, 9, 15, 17, 19, 21].includes(n)){ ctx.fillStyle = '#5f5a50'; ctx.beginPath(); ctx.arc(meio, c.y + alto * 0.3, 4, 0, 7); ctx.fill(); }
+    if(n === 12){ ctx.fillStyle = '#5f5a50'; for(const k of [-0.3, 0.3]){ ctx.beginPath(); ctx.arc(meio, c.y + alto * k, 4, 0, 7); ctx.fill(); } }
+    ctx.fillStyle = n === at ? '#fff' : '#8a8a82'; ctx.font = '11px ui-monospace,Menlo,monospace';
+    ctx.fillText(CORDA.nomeMidi(S.solta + n), meio, c.y - alto / 2 - 8);
+    ctx.fillStyle = '#5f5f58'; ctx.fillText(n, meio, c.y + alto / 2 + 16);
+  }
+  ctx.fillStyle = at === 0 ? '#fff' : '#8a8a82'; ctx.fillText(CORDA.nomeMidi(S.solta) + ' solta', X(0) + c.dir * 2, c.y + alto / 2 + 30);
+  // a corda: parada da pestana ao dedo, vibrando do dedo ao cavalete
+  const dDedo = S.aperto ? (S.livre ? Math.max(S.aperto.d, 0) : CORDA.trasteX(S.aperto.traste, L)) : 0;
+  // o dedo puxa a corda pra fora da linha (bend): ela vai da pestana até o dedo e do dedo ao cavalete
+  const yb = S.aperto ? -Math.max(-o.raioBend, Math.min(o.raioBend, S.aperto.dy)) : 0;
+  const esp = ESPESSURA[S.solta] || 2;
+  ctx.strokeStyle = '#6e6a60'; ctx.lineWidth = esp;
+  ctx.beginPath(); ctx.moveTo(X(0), c.y); ctx.lineTo(X(dDedo), c.y - yb); ctx.stroke();
+  const A = Math.min(alto * 0.45, S.energia * H * 0.9), fase = t / 1000 * 2 * Math.PI * 9;
+  for(let k = 0; k < 3; k++){
+    ctx.strokeStyle = k ? 'rgba(233,233,228,.25)' : '#e9e9e4'; ctx.lineWidth = k ? esp * 0.8 : esp;
+    ctx.beginPath();
+    for(let i = 0; i <= 60; i++){
+      const u = i / 60, d = dDedo + (L - dDedo) * u;
+      const y = c.y - yb * (1 - u) + A * Math.sin(Math.PI * u) * Math.sin(fase + k * 2.1);
+      i ? ctx.lineTo(X(d), y) : ctx.moveTo(X(d), y);
+    }
+    ctx.stroke();
+  }
+  // cavalete
+  ctx.fillStyle = '#d8d2c0'; ctx.fillRect(c.x1 - 3, c.y - 10, 6, 20);
+  // mãos
+  for(const m of S.maos){
+    ctx.fillStyle = m.palheta ? 'rgba(232,69,30,.7)' : 'rgba(233,233,228,.5)';
+    for(const p of m.pts){ ctx.beginPath(); ctx.arc(p.x, p.y, 2.5, 0, 7); ctx.fill(); }
+    if(m.palheta){ ctx.strokeStyle = '#e8451e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(m.pin.x, m.pin.y, 10, 0, 7); ctx.stroke(); }
+    else for(const i of [8, 12, 16, 20]){ ctx.strokeStyle = 'rgba(233,233,228,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(m.pts[i].x, m.pts[i].y, 6, 0, 7); ctx.stroke(); }
+  }
+  for(const [, p] of S.ponteiros){ ctx.strokeStyle = p.zona ? '#e8451e' : '#e9e9e4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, 7); ctx.stroke(); }
+  if(S.aperto){ ctx.fillStyle = '#e8451e'; ctx.beginPath(); ctx.arc(X(S.aperto.d), c.y, 7, 0, 7); ctx.fill(); }
+  // nota que soa
+  const sem = semisAgora(), f = CORDA.midiFreq(S.solta + sem);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#e9e9e4'; ctx.font = '600 44px ui-monospace,Menlo,monospace';
+  ctx.fillText(CORDA.nomeMidi(S.solta + sem), 20, 58);
+  ctx.font = '13px ui-monospace,Menlo,monospace'; ctx.fillStyle = '#b9b9b2';
+  const det = [f.toFixed(1) + ' Hz'];
+  if(!S.aperto) det.push('corda solta');
+  else if(S.livre) det.push((S.aperto.semis - S.aperto.bend).toFixed(2) + ' semitons');
+  else det.push('traste ' + S.aperto.traste);
+  if(S.aperto && S.aperto.bend > 0.02) det.push('bend +' + Math.round(S.aperto.bend * 100) + ' cents');
+  ctx.fillText(det.join(' · '), 22, 82);
+  if(S.ultimaPalheta && t - S.ultimaPalheta.t < 250){
+    ctx.fillStyle = `rgba(232,69,30,${1 - (t - S.ultimaPalheta.t) / 250})`;
+    ctx.fillText('palhetada ' + Math.round(S.ultimaPalheta.vel * 100) + '%', 22, 102);
+  }
+  requestAnimationFrame(desenha);
+}
+requestAnimationFrame(desenha);
+
+// gancho de teste: injeta mãos sintéticas (pontos já em px da tela) sem câmera
+window.__corda = {S, corda, avalia, palheta, toca, ligaSom, maos: (lista, t) => { S.maos = lista; avalia(t); lista.forEach(m => palheta(m.chave, m.pin.x, m.pin.y, t)); }};
+</script>
+</body>
+</html>
