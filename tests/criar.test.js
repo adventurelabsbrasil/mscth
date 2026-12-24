@@ -56,9 +56,9 @@ test('criar: as duas pinças fecham → estica; abrir uma → prende a corda', (
   let r = K.criarPasso(E, A(true, 100, 300), A(true, 600, 300), 80);
   assert.strictEqual(r.estado, 'esticando');
   r = K.criarPasso(E, A(true, 100, 300), A(true, 800, 250), 80);
-  assert.deepStrictEqual(r.viva, {x0: 100, y0: 300, x1: 800, y1: 250});
+  assert.deepStrictEqual(r.viva, {x0: 100, y0: 300, x1: 800, y1: 250, esp: 0});
   r = K.criarPasso(E, A(true, 100, 300), A(false, 810, 250), 80);
-  assert.deepStrictEqual(r.criou, {x0: 100, y0: 300, x1: 800, y1: 250});   // prende onde estava esticada
+  assert.deepStrictEqual(r.criou, {x0: 100, y0: 300, x1: 800, y1: 250, esp: 0});   // prende onde estava esticada
   assert.strictEqual(r.estado, 'espera');
 });
 
@@ -83,4 +83,72 @@ test('distância até a corda', () => {
   const c = {x0: 0, y0: 0, x1: 100, y1: 0};
   assert.strictEqual(K.distSegmento(c, {x: 50, y: 7}), 7);
   assert.strictEqual(K.distSegmento(c, {x: 130, y: 40}), 50);
+});
+
+// etapa 2 · espessura
+function punho(cx = 500, cy = 300){
+  const pts = mao(80, cx, cy);
+  for(const i of [8, 12, 16, 20]) pts[i] = {x: cx + 20, y: cy + 10};   // pontas dobradas perto da palma (~0.95 da mão até o punho)
+  pts[4] = {x: cx + 30, y: cy + 20};
+  return pts;
+}
+function aberta(cx = 500, cy = 300){
+  const pts = mao(80, cx, cy);
+  for(const i of [8, 12, 16, 20]) pts[i] = {x: cx + (i - 14) * 6, y: cy - 90};   // dedos esticados (~1.9 da mão)
+  pts[4] = {x: cx - 70, y: cy + 10};                                            // polegar aberto, longe do indicador
+  return pts;
+}
+
+test('punho: dedos dobrados = punho; mão aberta não', () => {
+  assert.ok(K.abertura(punho()) < 1.2);
+  assert.ok(K.abertura(aberta()) > 1.6);
+});
+
+test('pegada: punho fecha a pegada (sem pinça) e marca punho; abrir a mão solta', () => {
+  const G = K.novaPegada();
+  let ev = null; for(let i = 0; i < 3; i++) ev = K.pegadaPasso(G, punho()) || ev;
+  assert.strictEqual(ev, 'fechou'); assert.strictEqual(G.punho, true);
+  ev = null; for(let i = 0; i < 3; i++) ev = K.pegadaPasso(G, aberta()) || ev;
+  assert.strictEqual(ev, 'abriu'); assert.strictEqual(G.punho, false);
+});
+
+test('pegada: trocar de pinça pra punho não solta a corda (segue fechada)', () => {
+  const G = K.novaPegada();
+  for(let i = 0; i < 3; i++) K.pegadaPasso(G, mao(20));
+  assert.strictEqual(G.fechada, true); assert.strictEqual(G.punho, false);
+  for(let i = 0; i < 3; i++) assert.strictEqual(K.pegadaPasso(G, punho()), null);
+  assert.strictEqual(G.fechada, true); assert.strictEqual(G.punho, true);
+});
+
+test('pegada: pinça com os outros dedos dobrados continua pinça (fina), não punho', () => {
+  const pts = mao(20);   // médio, anelar e mínimo encolhidos no centro da mão; indicador lá na frente
+  for(const i of [12, 16, 20]) pts[i] = {x: 505, y: 310};
+  const G = K.novaPegada();
+  for(let i = 0; i < 5; i++) K.pegadaPasso(G, pts);
+  assert.strictEqual(G.fechada, true); assert.strictEqual(G.punho, false);
+});
+
+test('espessura: pinça/pinça fina, punho/pinça média, punho/punho grossa', () => {
+  assert.strictEqual(K.espessuraDe(false, false), 0);
+  assert.strictEqual(K.espessuraDe(true, false), 1);
+  assert.strictEqual(K.espessuraDe(false, true), 1);
+  assert.strictEqual(K.espessuraDe(true, true), 2);
+});
+
+test('Mersenne: mesmo comprimento, o dobro da espessura = oitava abaixo; média = meia oitava (trítono)', () => {
+  assert.ok(Math.abs(K.notaDoComprimento(700, 700, 45, 2) - 33) < 1e-9);
+  assert.ok(Math.abs(K.notaDoComprimento(700, 700, 45, Math.SQRT2) - 39) < 1e-9);
+  // grossa e com metade do comprimento: volta pra mesma nota da fina inteira
+  assert.ok(Math.abs(K.notaDoComprimento(350, 700, 45, 2) - 45) < 1e-9);
+  assert.strictEqual(K.notaCorda(700, 700, 45, true, 2).midi, 33);
+});
+
+test('criar: a corda guarda a espessura da pegada; trocar a pegada esticando muda ao vivo', () => {
+  const E = K.novoCriar(), A = (fechada, x, punho) => ({fechada, punho, p: {x, y: 300}});
+  let r = K.criarPasso(E, A(true, 100, false), A(true, 600, false), 80);
+  assert.strictEqual(r.viva.esp, 0);
+  r = K.criarPasso(E, A(true, 100, true), A(true, 600, true), 80);
+  assert.strictEqual(r.viva.esp, 2);
+  r = K.criarPasso(E, A(true, 100, true), A(false, 600, false), 80);   // abriu: guarda a do último instante fechado
+  assert.strictEqual(r.criou.esp, 2);
 });
