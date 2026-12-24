@@ -115,3 +115,16 @@ test('pretas pelo avanço da palma, com folga', () => {
   const f = M.fileiraPretas({liga: 0.3, solta: 0.6});
   assert.deepStrictEqual([0.1, 0.35, 0.25, 0.2, 0.17, 0.31].map(f), [false, true, true, true, false, true]);
 });
+
+test('movimento: mão andando não está parada; quadro com salto é falha', () => {
+  const f = M.movimento({vMax: 0.8});
+  let t = 0, r;
+  for(let i = 0; i < 20; i++){ t += 33; r = f({x: 100, y: 100, tam: 100}, t); }
+  assert.ok(r.parado > 500 && !r.falha);
+  for(let i = 0; i < 10; i++){ t += 33; r = f({x: 100 + i * 8, y: 100, tam: 100}, t); }   // anda 2,4 mãos/s
+  assert.ok(r.v > 0.8 && r.parado < 50);
+  for(let i = 0; i < 8; i++){ t += 33; r = f({x: 172, y: 100, tam: 100}, t); }
+  assert.ok(r.parado > 0 && r.parado < 300);   // acabou de parar
+  t += 33; r = f({x: 172, y: 100, tam: 160}, t); assert.ok(r.falha);   // "cresceu" 60% num quadro
+  t += 33; r = f({x: 260, y: 100, tam: 100}, t); assert.ok(r.falha);   // palma saltou quase uma mão
+});

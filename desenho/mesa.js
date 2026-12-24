@@ -130,8 +130,8 @@ function calibra(amostras, folga){
 // (na câmera crua, em pixels, sem giro) e cada quadro mede o quanto a mão saiu dela.
 const PALMA = [0, 5, 9, 13, 17];   // pulso e os quatro nós da base
 function palma(pts){
-  const y = PALMA.reduce((s, i) => s + pts[i].y, 0) / PALMA.length;
-  return {y, tam: Math.hypot(pts[9].x - pts[0].x, pts[9].y - pts[0].y) || 1};
+  const y = PALMA.reduce((s, i) => s + pts[i].y, 0) / PALMA.length, x = PALMA.reduce((s, i) => s + pts[i].x, 0) / PALMA.length;
+  return {x, y, tam: Math.hypot(pts[9].x - pts[0].x, pts[9].y - pts[0].y) || 1};
 }
 // `maos` = lista de mãos (21 pontos cada), de vários quadros; mediana da altura e do tamanho da palma
 function calibraPalma(maos){
@@ -170,6 +170,27 @@ function fileiraPretas(opts){
   return f;
 }
 
-const MESA = {avanco, fileiraPretas, pontasFora, PONTAS, BASES, tecladoMesa, teclaEm, dedo, filtraArrasto, profundidades, pedalCabeca, razaoCabeca, calibra, palma, calibraPalma, altura, vizinhoNoTempo};
+// movimento da mão inteira (pela palma) e quadros com leitura impossível. Toque só vale com a mão PARADA há um tempo:
+// levar a mão até a tecla mexe os dedos na imagem e dava toque falso. E um quadro em que a mão muda de tamanho de
+// repente ou a palma salta é erro do modelo, não gesto.
+// f(palma {x, y, tam}, t ms) → {v (tamanhos de mão por segundo), parado (ms parado), falha (quadro a ignorar)}
+function movimento(opts){
+  const o = Object.assign({vMax: 0.8, salto: 0.6, tamFaixa: 0.22}, opts || {});
+  let ant = null, tam = null, v = 0, desde = null;
+  const f = function(p, t){
+    if(!ant){ ant = {x: p.x, y: p.y, t}; tam = p.tam; desde = t; return {v: 0, parado: 0, falha: false}; }
+    const dt = Math.max(1, t - ant.t) / 1000, passo = Math.hypot(p.x - ant.x, p.y - ant.y) / tam;
+    if(Math.abs(p.tam / tam - 1) > o.tamFaixa || passo > o.salto){ ant.t = t; return {v, parado: 0, falha: true}; }
+    tam += 0.1 * (p.tam - tam);
+    v += 0.4 * (passo / dt - v);
+    ant = {x: p.x, y: p.y, t};
+    if(v > o.vMax) desde = t;
+    return {v, parado: t - desde, falha: false};
+  };
+  f.ajusta = novo => Object.assign(o, novo);
+  return f;
+}
+
+const MESA = {movimento, avanco, fileiraPretas, pontasFora, PONTAS, BASES, tecladoMesa, teclaEm, dedo, filtraArrasto, profundidades, pedalCabeca, razaoCabeca, calibra, palma, calibraPalma, altura, vizinhoNoTempo};
 if(typeof module !== 'undefined') module.exports = MESA;
 if(typeof window !== 'undefined') window.MESA = MESA;
