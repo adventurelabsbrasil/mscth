@@ -271,7 +271,7 @@ function leMaos(r, t){
       const p = mo.pts[MS.PONTAS[tq.i]], r0 = mo.rep[tq.i] || p, u = (r0.x - k.x0) / (k.x1 - k.x0), frente = S.palma ? mo.pretas : r0.y < yPretas(k);
       const m = MS.teclaEm(kb, u, frente);
       if(m === null) continue;
-      aoToque({tipo: 'toque', ts: t, nota: nomeM(m), preta: !kb.brancas.includes(m), mao: chave, dedo: tq.i, forca: +tq.forca.toFixed(2), d: +tq.d.toFixed(3), alt: +mo.alt.toFixed(2), av: +(mo.av || 0).toFixed(2), yRep: Math.round(r0.y), yPretas: Math.round(yPretas(k))});
+      aoToque({tipo: 'toque', ts: t, nota: nomeM(m), preta: !kb.brancas.includes(m), mao: chave, dedo: tq.i, forca: +tq.forca.toFixed(2), d: +tq.d.toFixed(3), alt: +mo.alt.toFixed(2), av: +(mo.av || 0).toFixed(2), m, xRep: Math.round(r0.x), yRep: Math.round(r0.y), yPretas: Math.round(yPretas(k))});
       const voz = tocaNota(m, tq.forca, chave);
       mo.vozes.set(tq.i, {m, voz});
     }
@@ -390,6 +390,10 @@ function desenhaTeclado(agora){
   // linha de luz no alto do teclado (como no vídeo)
   const gr = g.createLinearGradient(0, k.y0 - 6, 0, k.y0 + 4); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,.55)');
   g.fillStyle = gr; g.fillRect(k.x0, k.y0 - 6, larg, 8);
+  // modo espera da aula: a tecla que falta tocar pisca em amarelo
+  if(ALVO !== null){ const preta = !kb.brancas.includes(ALVO), x = xTecla(ALVO, k), w = (preta ? kb.w * 0.64 : kb.w) * larg, y1 = preta ? yp : k.y1;
+    g.strokeStyle = 'rgba(255,214,90,' + (0.55 + 0.45 * Math.sin(agora / 150)) + ')'; g.lineWidth = 3; g.strokeRect(x - w / 2 + 2, k.y0 + 2, w - 4, y1 - k.y0 - 4); g.lineWidth = 1;
+    g.fillStyle = '#ffd65a'; g.font = 'bold 14px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText(nomeM(ALVO).replace(/-?\d+$/, ''), x, (preta ? yp : k.y1) - 12); }
   // guia discreta da fileira das pretas
   g.strokeStyle = 'rgba(232,69,30,.35)'; g.setLineDash([4, 5]); g.beginPath(); g.moveTo(k.x0, yp); g.lineTo(k.x1, yp); g.stroke(); g.setLineDash([]);
 }
@@ -397,6 +401,7 @@ function mistura(a, b, u){ const ca = cor(a), cb = cor(b); return 'rgb(' + [0, 1
 const _c = document.createElement('canvas').getContext('2d');
 function cor(c){ _c.fillStyle = c; const h = _c.fillStyle; if(h[0] === '#') return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return h.match(/\d+/g).slice(0, 3).map(Number); }
 
+let ALVO = null;   // nota que o modo espera da aula está aguardando
 function desenhaRoll(){
   if(!roll) return;
   const k = KR(), t = tempoRoll(), look = 3, topo = H * 0.02, larg = k.x1 - k.x0, px = (k.y0 - topo) / look;
@@ -410,7 +415,9 @@ function desenhaRoll(){
     if(n.acerto){ gr.addColorStop(0, 'rgba(123,216,143,.75)'); gr.addColorStop(1, 'rgba(180,255,190,.95)'); }
     else { gr.addColorStop(0, 'rgba(140,120,210,.85)'); gr.addColorStop(1, 'rgba(236,130,130,.92)'); }
     g.fillStyle = gr; g.shadowColor = n.acerto ? '#7bd88f' : '#e88a8a'; g.shadowBlur = 12;
+    if(n.erro){ g.fillStyle = 'rgba(255,110,90,.85)'; g.shadowColor = '#ff6e5a'; }
     arredondado(x, y0, w, y1 - y0, 6); g.fill(); g.shadowBlur = 0;
+    if(roll.aula && y1 - y0 > 16){ g.fillStyle = '#16161a'; g.font = 'bold 12px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText(nomeM(n.m).replace(/-?\d+$/, ''), x + w / 2, y1 - 6); }
   }
 }
 function arredondado(x, y, w, h, r){ r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -555,6 +562,68 @@ const GUIA = (() => {
         picos.set(k, P); }); }
   }
   const nBat = l => batidas.filter(b => !l || b.lado === l).length;
+  // ---- aula: piano roll no modo espera; cada nota tem gabarito ----
+  function aula(nome, faca, notas, op){
+    op = op || {};
+    return {nome, faca,
+      ini(){ $('musica').value = ''; roll = {aula: true, notas: notas.map((m, i) => ({t: 2.5 + i * 1.2, d: 0.55, m})), pos: 0, tocando: true, t0: performance.now(), ag: 0, fora: 0};
+        $('roll').textContent = '⏸ roll'; this.i = 0; this.rec = []; this.esp = false; this.tb = null; this.nb = batidas.length; ALVO = null; },
+      solta(){ this.esp = false; ALVO = null; this.tb = null; roll.t0 = performance.now() - roll.pos * 1000; roll.tocando = true; },
+      registra(n, e, bat){
+        const k = KR(), kw = kb.w * (k.x1 - k.x0);
+        const r = {esperada: nomeM(n.m), pretaEsp: !kb.brancas.includes(n.m), tocada: e ? e.nota : null, ok: !!e && e.m === n.m,
+          dx: e ? +((e.xRep - xTecla(n.m, k)) / kw).toFixed(2) : null, av: e ? e.av : null, batD: bat ? +bat.d.toFixed(3) : null, extra: 0};
+        this.rec.push(r); n.acerto = r.ok; n.erro = !r.ok; TEL.ev(Object.assign({tipo: 'aula', aula: nome, i: this.i}, r));
+        this.i++; this.solta();
+      },
+      toque(e){
+        const n = roll.notas[this.i], u = this.rec[this.rec.length - 1];
+        if(n && (this.esp || n.t - tempoRoll() < 0.45)){ if(!this.esp){ roll.pos = tempoRoll(); roll.tocando = false; } this.registra(n, e, null); }
+        else if(u){ u.extra++; }   // nota a mais logo depois (vizinho ou batida dupla)
+      },
+      quadro(){
+        const n = roll.notas[this.i];
+        if(!n){ analisa(nome, this.rec, op); roll = null; ALVO = null; $('roll').textContent = '▶ roll'; return true; }
+        if(roll.tocando && tempoRoll() >= n.t){ roll.pos = n.t; roll.tocando = false; this.esp = true; this.desde = performance.now(); this.nb = batidas.length; ALVO = n.m; }
+        if(this.esp){
+          // batida vista e nenhuma nota em 0,3 s: o toque não passou do limiar
+          if(batidas.length > this.nb){ if(!this.tb) this.tb = performance.now(); else if(performance.now() - this.tb > 300){ this.registra(n, null, batidas[batidas.length - 1]); return; } }
+          else if(performance.now() - this.desde > 8000){ this.registra(n, null, null); return; }
+        }
+        const ok = this.rec.filter(r => r.ok).length;
+        viv('', 'nota <b>' + Math.min(this.i + 1, notas.length) + '</b>/' + notas.length + ' · certas: <b>' + ok + '</b> · outra tecla: <b>' + this.rec.filter(r => r.tocada && !r.ok).length + '</b> · sem som: <b>' + this.rec.filter(r => !r.tocada).length + '</b>', this.i / notas.length);
+      }};
+  }
+  function analisa(nome, rec, op){
+    const k = KR(), kw = kb.w * (k.x1 - k.x0), out = {aula: nome, total: rec.length, certas: rec.filter(r => r.ok).length};
+    // deslocamento lateral sistemático (erros de uma tecla pro mesmo lado em várias notas = câmera, não você)
+    const dxs = rec.filter(r => r.dx !== null && Math.abs(r.dx) < 2.5).map(r => r.dx);
+    out.dx = dxs.length ? +med(dxs).toFixed(2) : null;
+    if(dxs.length >= 4 && Math.abs(out.dx) > 0.3){
+      try{ const o = JSON.parse(localStorage.getItem('mscth-mesa-cal')); o.c.x0 += out.dx * kw / Z.z; o.c.x1 += out.dx * kw / Z.z; localStorage.setItem('mscth-mesa-cal', JSON.stringify(o)); aplicaCal(o.c, false); }
+      catch(e){ Z.c1.x -= out.dx * kw; }
+      res(nome + ': seus dedos caíam ' + Math.abs(out.dx).toFixed(1) + ' tecla ' + (out.dx > 0 ? 'à direita' : 'à esquerda') + ' do alvo, sempre igual: teclado corrigido');
+    }
+    // batidas que a câmera viu mas não viraram nota: toque sensível demais pedido
+    const sem = rec.filter(r => !r.tocada && r.batD !== null);
+    out.semSom = sem.length;
+    if(sem.length >= 2){ const novo = +clamp(med(sem.map(r => r.batD)) * 0.7, 0.03, S.ajuste.fundo).toFixed(2);
+      if(novo < S.ajuste.fundo - 0.005){ $('aFundo').value = novo; $('aFundo').oninput(); res(nome + ': ' + sem.length + ' batidas sem som → profundidade baixou pra ' + novo); } }
+    // notas a mais logo depois do toque
+    out.extras = rec.filter(r => r.extra > 0).length;
+    if(out.extras >= 2){ S.vizinho = clamp(S.vizinho + 0.1, 0.3, 1); $('aViz').value = S.vizinho; $('aViz').oninput(); res(nome + ': notas a mais em ' + out.extras + ' toques → filtro de vizinho mais forte'); }
+    if(op.pretas){
+      const avB = rec.filter(r => r.tocada && !r.pretaEsp && r.av !== null).map(r => r.av), avP = rec.filter(r => r.tocada && r.pretaEsp && r.av !== null).map(r => r.av);
+      out.avBrancas = avB.length ? +med(avB).toFixed(2) : null; out.avPretas = avP.length ? +med(avP).toFixed(2) : null;
+      out.pretasCertas = rec.filter(r => r.pretaEsp && r.ok).length + '/' + rec.filter(r => r.pretaEsp).length;
+      if(avB.length >= 2 && avP.length >= 2 && out.avPretas - out.avBrancas > 0.05){
+        S.avPretas = +clamp((out.avBrancas + out.avPretas) / 2, 0.04, 0.8).toFixed(2); $('aAv').value = S.avPretas; $('aAv').oninput();
+        res('pretas: limiar de avanço ajustado pra ' + S.avPretas + ' (brancas ' + out.avBrancas + ', pretas ' + out.avPretas + ')'); }
+      else if(avP.length) res('pretas: no F♯ a mão avançou quase igual às brancas — avance mais a mão inteira');
+    }
+    res(nome + ': ' + out.certas + '/' + out.total + ' certas');
+    G.dados.aulas = (G.dados.aulas || []).concat(out); TEL.ev(Object.assign({tipo: 'aulaFim'}, out));
+  }
   // ruído com as mãos paradas
   let ruido = [];
   const P = [
@@ -581,49 +650,11 @@ const GUIA = (() => {
       ini(){ Z = {z: 1, c0: {x: 0, y: 0}, c1: {x: 0, y: 0}}; cal = {amostras: [], ini: performance.now()}; $('cal').classList.add('on'); },
       quadro(){ if(cal) return viv('', 'Medindo… ' + Math.round(cal.amostras.length / 60 * 100) + '%', cal.amostras.length / 60);
         if(Z.z !== 1){ G.dados.zoom = +Z.z.toFixed(2); return true; } this.ini(); }},
-    {nome: 'mão esquerda · brancas', faca: 'Com a <b>mão esquerda</b>, bata <b>8 vezes</b> na mesa, um dedo de cada vez (como teclas brancas), num ritmo calmo.',
-      ini(){ batidas = []; this.toq = 0; },
-      toque(e){ if(maos.get(e.mao) && lado(maos.get(e.mao)) === 'esq') this.toq++; G.dados.yBrancas = (G.dados.yBrancas || []).concat(e.yRep); },
-      quadro(){ const n = nBat('esq'); viv(this.toq >= n * 0.8 && n ? 'ok' : '', 'batidas vistas: <b>' + n + '</b>/8 · viraram nota: <b>' + this.toq + '</b>', n / 8);
-        if(n >= 8){ G.dados.esq = {bat: batidas.filter(b => b.lado === 'esq'), toq: this.toq}; return true; } }},
-    {nome: 'mão direita · brancas', faca: 'Agora a <b>mão direita</b>: <b>8 batidas</b>, um dedo de cada vez.',
-      ini(){ batidas = []; this.toq = 0; },
-      toque(e){ if(maos.get(e.mao) && lado(maos.get(e.mao)) === 'dir') this.toq++; G.dados.yBrancas = (G.dados.yBrancas || []).concat(e.yRep); },
-      quadro(){ const n = nBat('dir'); viv(this.toq >= n * 0.8 && n ? 'ok' : '', 'batidas vistas: <b>' + n + '</b>/8 · viraram nota: <b>' + this.toq + '</b>', n / 8);
-        if(n >= 8){ G.dados.dir = {bat: batidas.filter(b => b.lado === 'dir'), toq: this.toq}; ajustaToque(); return true; } }},
-    {nome: 'teclas pretas', faca: '',
-      ini(){ this.f = 0; this.n = 0; this.av = []; this.avB = null; this.p = 0; this.b = 0;
-        $('gFaca').innerHTML = '<b>1/3</b> · Deixe as duas mãos <b>paradas onde você toca as brancas</b>.'; },
-      avAgora(){ const a = [...maos.values()].filter(m => !m.fora).map(m => m.av); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; },
-      toque(e){ if(this.f === 2){ e.preta ? this.p++ : this.b++; } },
-      quadro(){
-        const a = this.avAgora();
-        if(!S.palma) return viv('ruim', 'Falta a calibração do teclado (passo 2): refaça.', 0);
-        if(a === null) return viv('ruim', 'Não vejo as mãos inteiras (pontas fora da imagem?)', 0);
-        if(this.f === 0){ this.av.push(a); viv('', 'avanço agora: <b>' + a.toFixed(2) + '</b>', this.av.length / 45);
-          if(this.av.length >= 45){ this.avB = med(this.av); this.av = []; this.f = 1; $('gFaca').innerHTML = '<b>2/3</b> · Agora <b>avance as duas mãos</b> como quem vai tocar as pretas (em direção à tela) e <b>segure</b> ali.'; } return; }
-        if(this.f === 1){ const dif = a - this.avB;
-          if(dif < 0.06){ this.av = []; return viv('ruim', 'avance mais: <b>' + dif.toFixed(2) + '</b> (preciso de pelo menos 0.06)', 0); }
-          this.av.push(a); viv('ok', 'segure… avanço <b>' + dif.toFixed(2) + '</b>', this.av.length / 45);
-          if(this.av.length >= 45){ const avP = med(this.av); S.avPretas = +clamp(this.avB + (avP - this.avB) * 0.45, 0.04, 0.8).toFixed(2);
-            $('aAv').value = S.avPretas; $('aAv').oninput(); G.dados.pretas = {avBrancas: +this.avB.toFixed(2), avPretas: +avP.toFixed(2), limiar: S.avPretas};
-            res('pretas: brancas em ' + this.avB.toFixed(2) + ', pretas em ' + avP.toFixed(2) + ' → troca de fileira em ' + S.avPretas);
-            this.f = 2; $('gFaca').innerHTML = '<b>3/3</b> · Com a mão avançada o esqueleto fica <b style="color:#ff9646">laranja</b>. Toque <b>4 pretas</b>.'; } return; }
-        const n = [...maos.values()].filter(m => m.pretas).length;
-        viv(this.p >= this.b ? 'ok' : 'ruim', 'mãos na fileira das pretas: <b>' + n + '</b> · pretas: <b>' + this.p + '</b> · caíram na branca: <b>' + this.b + '</b>', this.p / 4);
-        if(this.p >= 4 || this.p + this.b >= 8){ G.dados.pretas.toques = {p: this.p, b: this.b}; return true; } }},
-    {nome: 'acorde', faca: 'Toque um <b>acorde de 3 dedos</b> (os três descendo juntos), <b>3 vezes</b>.',
-      ini(){ this.gr = []; },
-      toque(e){ const u = this.gr[this.gr.length - 1]; if(u && e.ts - u.t < 120) u.n++; else this.gr.push({t: e.ts, n: 1}); },
-      quadro(){ const ac = this.gr.filter(x => x.n >= 3).length, n = this.gr.length; viv(ac === n && n ? 'ok' : '', 'acordes: <b>' + n + '</b> · com 3 notas: <b>' + ac + '</b>' + (n ? ' (notas: ' + this.gr.map(x => x.n).join(', ') + ')' : ''), n / 3);
-        if(n >= 3){ G.dados.acorde = this.gr.map(x => x.n); return true; } }},
-    {nome: 'um dedo só', faca: 'Agora <b>um dedo só</b> por vez, <b>6 vezes</b>, firme. Testa se o vizinho não toca junto.',
-      ini(){ this.gr = []; },
-      toque(e){ const u = this.gr[this.gr.length - 1]; if(u && e.ts - u.t < 120) u.n++; else this.gr.push({t: e.ts, n: 1}); },
-      quadro(){ const ext = this.gr.filter(x => x.n > 1).length, n = this.gr.length; viv(ext ? 'ruim' : 'ok', 'toques: <b>' + n + '</b> · com vizinho junto: <b>' + ext + '</b>', n / 6);
-        if(n >= 6){ G.dados.umDedo = this.gr.map(x => x.n);
-          if(ext >= 2){ S.vizinho = clamp(S.vizinho + 0.1 * ext, 0.3, 1); $('aViz').value = S.vizinho; $('aViz').oninput(); }
-          return true; } }},
+    aula('mão direita · Ode à Alegria', 'Toque com a <b>mão direita</b> a nota que pisca em amarelo. O roll <b>espera</b> você. Errar faz parte: eu separo o seu erro do erro da câmera.',
+      [64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62]),
+    aula('mão esquerda · escada', 'Agora a <b>mão esquerda</b>: sobe e desce de Dó a Sol.', [48, 50, 52, 53, 55, 53, 52, 50, 48]),
+    aula('pretas · Ode em Ré', 'Ode à Alegria em Ré, mão direita. O <b>F♯</b> é preto: <b>avance a mão</b> (ela fica laranja) para tocá-lo.',
+      [66, 66, 67, 69, 69, 67, 66, 64, 62, 62, 64, 66, 66, 64, 64], {pretas: true}),
     {nome: 'pedal pela cabeça', faca: 'Baixe a cabeça (como o pé no pedal) e volte, <b>3 vezes</b>, devagar.',
       ini(){ this.pk = []; this.em = false; this.max = 0; },
       rosto(res){ const d = res.d; if(!this.em && d > 0.03){ this.em = true; this.max = d; } else if(this.em){ this.max = Math.max(this.max, d); if(d < this.max * 0.4){ this.em = false; this.pk.push(this.max); } } },
