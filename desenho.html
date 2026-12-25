@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mscth · desenho sonoro (protótipo)</title>
+<link rel="icon" href="favicon.svg">
+<style>
+  :root{--accent:#e8451e;--ink:#e9e9e4;--ink2:#b9b9b2;--ink3:#8a8a82;--ink4:#5f5f58;--edge:rgba(255,255,255,.09)}
+  html,body{margin:0;height:100%;background:#0b0b0d;color:var(--ink);font-family:ui-monospace,Menlo,monospace;overflow:hidden}
+  body{display:flex;flex-direction:column}
+  header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--edge);font-size:13px}
+  header a{color:var(--ink3);text-decoration:none}
+  header b{font-weight:600}
+  .grupo{display:inline-flex;gap:6px;align-items:center}
+  button,select{background:#1a1a1e;color:#f1f1ea;border:1px solid #3a3a40;border-radius:4px;padding:6px 10px;font:inherit;cursor:pointer}
+  button.on{border-color:var(--accent);color:#fff;background:color-mix(in srgb,var(--accent) 24%,#1a1a1e)}
+  button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  label{color:var(--ink2);display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+  input{accent-color:var(--accent)}
+  #graus button{padding:6px 8px;min-width:44px}
+  #graus button small{display:block;font-size:10px;color:var(--ink3)}
+  #graus button.on small{color:#ffd9cf}
+  #cam-on{color:#ff5a4f;display:none}
+  #cam-on.on{display:inline}
+  #palco{position:relative;flex:1;min-height:0}
+  canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+  #aviso{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  #aviso div{max-width:600px;background:#141418ee;border:1px solid #2e2e34;border-radius:8px;padding:16px 18px;font-size:13px;line-height:1.65;color:#c9c9c2;pointer-events:auto}
+  #aviso b{color:var(--ink)}
+  #aviso .acoes{margin-top:12px;display:flex;gap:10px;flex-wrap:wrap}
+  footer{flex:none;min-height:40px;box-sizing:border-box;padding:8px 14px;border-top:1px solid var(--edge);font-size:12px;color:var(--ink3);line-height:1.6;display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+  #tocando{color:var(--ink);font-size:14px;min-width:120px}
+  video{display:none}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">← mscth</a>
+  <b>desenho sonoro</b><span style="color:var(--ink4)">protótipo</span>
+  <a href="maos.html" title="o jeito simples: pinça no ar sobre faixas largas, com o piano do mscth">✋ pads no ar</a>
+  <a href="bateria.html" title="bateria tocada com batidas das mãos no ar; bumbo no aceno de cabeça">🥁 bateria no ar</a>
+  <a href="mesa.html" title="finja tocar piano na mesa: a câmera lê cada dedo">🎹 piano na mesa</a>
+  <a href="coreografia.html" title="a música vira gesto: simulação de Jingle Bells e Für Elise">🎬 coreografia</a>
+  <span class="grupo">
+    <label>tom <select id="tonica"></select></label>
+    <select id="modo" aria-label="modo"></select>
+  </span>
+  <span class="grupo" id="graus" role="group" aria-label="grau do campo harmônico (teclas 1 a 7)"></span>
+  <label title="escala: todas as notas do modo · acorde: só as notas do acorde do grau escolhido (tecla E)">notas <select id="filtro"><option value="escala">da escala</option><option value="acorde">do acorde</option></select></label>
+  <label title="roda: ângulo = grau, anel = oitava · espiral: uma volta = uma oitava, a altura sobe sem salto · duas mãos: a esquerda sobe e desce numa escada de acordes, a direita sola num teclado horizontal (tecla F)">forma <select id="forma"><option value="roda">roda</option><option value="espiral">espiral</option><option value="maos">duas mãos</option></select></label>
+  <label id="esqModo" style="display:none" title="duas mãos: o que a escada da esquerda toca">esquerda <select id="esq"><option value="acorde">acordes</option><option value="baixo">baixo</option><option value="ambos" selected>baixo + acorde</option></select></label>
+  <label>oitavas <select id="oitavas"><option>2</option><option selected>3</option><option>4</option></select></label>
+  <span class="grupo">
+    <label title="mão esquerda (e o segundo dedo no toque)">✋ esq <select id="tEsq"><option value="piano" selected>piano</option><option value="guitarra">guitarra</option><option value="distorcida">guitarra distorcida</option></select></label>
+    <label title="mão direita (e o mouse)">dir ✋ <select id="tDir"><option value="piano">piano</option><option value="guitarra" selected>guitarra</option><option value="distorcida">guitarra distorcida</option></select></label>
+  </span>
+  <label title="ao trocar de grau, o acorde soa baixinho no piano (espaço repete)"><input type="checkbox" id="acomp" checked> acompanhar acorde</label>
+  <label title="tirar a caneta deixa a nota soar até morrer; desligado, abafa"><input type="checkbox" id="sust" checked> deixar soar</label>
+  <label title="liga a última nota à nova com uma linha reta: o desenho vira a geometria da melodia"><input type="checkbox" id="teia" checked> teia</label>
+  <label>rastro <select id="rastro"><option value="4">4 s</option><option value="12" selected>12 s</option><option value="0">fica</option></select></label>
+  <label title="mostra a imagem da câmera bem apagada atrás do desenho"><input type="checkbox" id="verCam"> ver câmera</label>
+  <button id="cam">📷 ligar câmera</button><span id="cam-on" aria-live="polite">● câmera ligada</span>
+  <button id="limpa" title="apaga o desenho (Delete)">limpar</button>
+</header>
+<div id="palco">
+  <canvas id="tela" aria-label="área de desenho: desenhe para tocar"></canvas>
+  <div id="aviso"><div>
+    <b>Desenhe para tocar.</b> Em volta do centro, <b>o ângulo escolhe a nota</b> do tom (a tônica fica em cima e as notas
+    seguem no sentido do relógio). <b>A distância ao centro escolhe a altura</b>: mais longe, mais agudo. O furo do meio é silêncio.<br>
+    <b>Pela câmera:</b> junte <b>polegar e indicador</b> (pinça) para encostar a caneta. Abrir os dedos levanta a caneta.
+    Cada mão toca um instrumento.<br>
+    <b>Sem câmera:</b> arraste com o mouse ou com o dedo na tela.<br>
+    <b>1–7</b> trocam o grau (o acorde do campo harmônico) · <b>E</b> escala ⇄ acorde · <b>F</b> roda ⇄ espiral · <b>espaço</b> repete o acorde.
+    <div class="acoes"><button id="cam2">📷 ligar câmera</button><button id="fecha">começar com mouse ou toque</button></div>
+    <small style="color:var(--ink3)">A imagem da câmera é lida só neste aparelho para achar as mãos. Nada é gravado nem enviado.</small>
+  </div></div>
+  <video id="video" playsinline muted></video>
+</div>
+<footer>
+  <span id="tocando">—</span>
+  <span id="acorde"></span>
+  <span id="estado"></span>
+  <span id="lat"></span>
+</footer>
+<script src="desenho/mapa.js?v=20261224c"></script>
+<script src="desenho/som.js?v=20261224b"></script>
+<script>
+'use strict';
+const D = window.DESENHO, $ = id => document.getElementById(id);
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
+const MODELO_MAOS = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];   // id do endereço, igual ao index.html
+// os modos do mscth (mesmos nomes e intervalos do index.html)
+const MODOS = [
+  ['jônio','ionian',[0,2,4,5,7,9,11]], ['dórico','dorian',[0,2,3,5,7,9,10]], ['frígio','phrygian',[0,1,3,5,7,8,10]],
+  ['lídio','lydian',[0,2,4,6,7,9,11]], ['mixolídio','mixolydian',[0,2,4,5,7,9,10]], ['eólio','aeolian',[0,2,3,5,7,8,10]],
+  ['lócrio','locrian',[0,1,3,5,6,8,10]], ['harmônica menor','harmonic minor',[0,2,3,5,7,8,11]],
+  ['frígia dominante','phrygian dominant',[0,1,4,5,7,8,10]], ['melódica menor','melodic minor',[0,2,3,5,7,9,11]],
+  ['lídio dominante','lydian dominant',[0,2,4,6,7,9,10]], ['húngara menor','hungarian minor',[0,2,3,6,7,8,11]],
+  ['dupla harmônica','double harmonic',[0,1,4,5,7,8,11]], ['tom inteiro','whole tone',[0,2,4,6,8,10]],
+  ['diminuta H-W','half-whole dim.',[0,1,3,4,6,7,9,10]], ['pent. maior','major pentatonic',[0,2,4,7,9]],
+  ['pent. menor','minor pentatonic',[0,3,5,7,10]],
+].map(([pt, en, intervalos]) => ({pt, en, intervalos}));
+
+const S = {tonica: 0, modo: 0, grau: 0, filtro: 'escala', forma: 'roda', oitavas: 3, esq: 'ambos',
+  timbre: {esq: 'piano', dir: 'guitarra'}, acomp: true, sust: true, teia: true, rastro: 12, verCam: false};
+const canetas = new Map();   // chave → caneta (mão da câmera ou ponteiro)
+let tracos = [];             // desenho: {pts:[{x,y,t,cor,w}], notas:[{x,y,t,midi,nome,cor}], lado}
+let W = 0, H = 0, dpr = 1, geo = null;
+const tela = $('tela'), g = tela.getContext('2d'), video = $('video');
+
+// ---------- configuração musical ----------
+function cfg(){
+  const m = MODOS[S.modo];
+  return {forma: S.forma, tonica: S.tonica, intervalos: m.intervalos, base: S.forma === 'maos' ? (S.oitavas >= 3 ? 48 : 60) : S.oitavas >= 4 ? 36 : 48, oitavas: S.oitavas,
+    filtro: S.filtro, grau: Math.min(S.grau, m.intervalos.length - 1), notasAcorde: 3};
+}
+const temCampo = () => MODOS[S.modo].intervalos.length === 7;   // campo de tríades por terças: só nos modos de 7 notas
+
+// ---------- som ----------
+let ctx = null, toc = null;
+async function ligaSom(){
+  if(!ctx){ ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'interactive'}); toc = SOM.criaTocador(ctx); }
+  if(ctx.state !== 'running') await ctx.resume();
+  aquece();
+}
+function aquece(){
+  if(!toc) return;
+  const c = cfg(), ms = [];
+  // todas as notas da escala no alcance, para qualquer filtro
+  D.alturas(Object.assign({}, c, {filtro: 'escala'})).forEach(a => ms.push(a.midi));
+  // fatiado em pedaços pequenos para não travar a tela
+  const timbres = [...new Set([S.timbre.esq, S.timbre.dir, 'piano'])];
+  let i = 0;
+  const passo = () => { const fim = Math.min(ms.length * timbres.length, i + 2);
+    for(; i < fim; i++) toc.aquece(timbres[i % timbres.length], [ms[Math.floor(i / timbres.length)]]);
+    if(i < ms.length * timbres.length) setTimeout(passo, 0); };
+  passo();
+}
+function tocaAcorde(){
+  if(!toc || !S.acomp || !temCampo()) return;
+  const c = cfg(), base = c.base - 12;
+  D.acordeGraus(c.intervalos, c.grau, 3).forEach((gr, k) => {
+    let m = base + c.tonica + c.intervalos[gr];
+    if(k > 0 && m <= base + c.tonica + c.intervalos[c.grau]) m += 12;
+    setTimeout(() => toc.toca('piano', m, 0.28, 0), k * 18);
+  });
+}
+
+// ---------- interface ----------
+function montaSeletores(){
+  const sel = $('tonica'); sel.innerHTML = '';
+  D.TONICA_NOME.forEach((n, i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; sel.appendChild(o); });
+  const md = $('modo'); md.innerHTML = '';
+  MODOS.forEach((m, i) => { const o = document.createElement('option'); o.value = i; o.textContent = m.pt; md.appendChild(o); });
+}
+function montaGraus(){
+  const box = $('graus'); box.innerHTML = '';
+  const c = cfg();
+  if(!temCampo()){ S.grau = 0; box.title = 'este modo não tem campo de tríades por terças: toca a escala'; return; }
+  c.intervalos.forEach((_, gr) => {
+    const b = document.createElement('button');
+    b.innerHTML = D.romano(c.intervalos, gr) + '<small>' + D.cifra(c.tonica, c.intervalos, gr) + '</small>';
+    b.setAttribute('aria-pressed', gr === S.grau);
+    if(gr === S.grau) b.classList.add('on');
+    b.onclick = () => escolheGrau(gr);
+    box.appendChild(b);
+  });
+}
+function escolheGrau(gr){
+  if(!temCampo()) return;
+  S.grau = gr; montaGraus(); atualizaRodape(); ligaSom().then(tocaAcorde);
+}
+function atualizaRodape(){
+  const c = cfg();
+  $('acorde').textContent = temCampo() ? 'acorde: ' + D.romano(c.intervalos, c.grau) + ' · ' + D.cifra(c.tonica, c.intervalos, c.grau) +
+    ' (' + D.acordeGraus(c.intervalos, c.grau, 3).map(k => D.grafia(c.tonica, c.intervalos)[k]).join(' ') + ')' : '';
+}
+function sincroniza(){
+  $('tonica').value = S.tonica; $('modo').value = S.modo; $('filtro').value = S.filtro; $('forma').value = S.forma;
+  $('oitavas').value = S.oitavas; $('tEsq').value = S.timbre.esq; $('tDir').value = S.timbre.dir;
+  $('filtro').disabled = !temCampo(); if(!temCampo() && S.filtro === 'acorde') S.filtro = 'escala';
+  montaGraus(); atualizaRodape(); gravaEndereco();
+}
+function gravaEndereco(){
+  const p = 't=' + encodeURIComponent(NOTES[S.tonica]) + '&m=' + encodeURIComponent(MODOS[S.modo].en);
+  history.replaceState(null, '', '#' + p + (S.forma !== 'roda' ? '&forma=' + S.forma : ''));
+}
+function leEndereco(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  const t = NOTES.indexOf(h.get('t') || ''); if(t >= 0) S.tonica = t;
+  const m = MODOS.findIndex(x => x.en === h.get('m')); if(m >= 0) S.modo = m;
+  if(['espiral', 'maos'].includes(h.get('forma'))) S.forma = h.get('forma');
+}
+// duas mãos: a direita vira piano e o teclado fica com 2 oitavas (dá pra mudar depois nos seletores)
+function trocaForma(f){
+  const era = S.forma; S.forma = f; $('forma').value = f;
+  if(f === 'maos' && era !== 'maos'){ S.timbre.dir = 'piano'; S.oitavas = 2; $('tDir').value = 'piano'; $('oitavas').value = 2; aquece(); }
+  $('esqModo').style.display = f === 'maos' ? '' : 'none';
+  for(const c of canetas.values()) levanta(c);
+  gravaEndereco();
+}
+function liga(){
+  $('tonica').onchange = e => { S.tonica = +e.target.value; S.grau = 0; sincroniza(); aquece(); };
+  $('modo').onchange = e => { S.modo = +e.target.value; S.grau = 0; sincroniza(); aquece(); };
+  $('filtro').onchange = e => { S.filtro = e.target.value; };
+  $('forma').onchange = e => trocaForma(e.target.value);
+  $('esq').onchange = e => { S.esq = e.target.value; };
+  $('oitavas').onchange = e => { S.oitavas = +e.target.value; aquece(); };
+  $('tEsq').onchange = e => { S.timbre.esq = e.target.value; aquece(); };
+  $('tDir').onchange = e => { S.timbre.dir = e.target.value; aquece(); };
+  $('acomp').onchange = e => { S.acomp = e.target.checked; };
+  $('sust').onchange = e => { S.sust = e.target.checked; };
+  $('teia').onchange = e => { S.teia = e.target.checked; };
+  $('rastro').onchange = e => { S.rastro = +e.target.value; };
+  $('verCam').onchange = e => { S.verCam = e.target.checked; };
+  $('limpa').onclick = () => { tracos = []; };
+  $('cam').onclick = () => stream ? desligaCamera() : ligaCamera();
+  $('cam2').onclick = () => ligaCamera();
+  $('fecha').onclick = () => { $('aviso').style.display = 'none'; ligaSom(); tela.focus(); };
+  addEventListener('keydown', e => {
+    if(e.target.tagName === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if(k >= '1' && k <= '7'){ escolheGrau(+k - 1); e.preventDefault(); }
+    else if(k === 'e' && temCampo()){ S.filtro = S.filtro === 'escala' ? 'acorde' : 'escala'; $('filtro').value = S.filtro; }
+    else if(k === 'f'){ trocaForma({roda: 'espiral', espiral: 'maos', maos: 'roda'}[S.forma]); }
+    else if(k === ' '){ ligaSom().then(tocaAcorde); e.preventDefault(); }
+    else if(k === 'delete' || k === 'backspace'){ tracos = []; }
+  });
+}
+
+// ---------- canetas: o que encosta e o que soa ----------
+function novaCaneta(chave, lado){
+  return {chave, lado, seg: D.seguidor(0.22), pinca: D.pinca(0.28, 0.42), fx: D.umEuro(1.4, 0.015), fy: D.umEuro(1.4, 0.015),
+    p: null, ant: null, tAnt: 0, vel: 0, baixa: false, traco: null, vozes: [], nota: null, alvo: null};
+}
+// move a caneta para p (tela); baixa = encostada
+function moveCaneta(c, p, baixa, t){
+  if(c.p){ const dt = Math.max(1, t - c.tAnt); const v = Math.hypot(p.x - c.p.x, p.y - c.p.y) / dt * 1000; c.vel += 0.35 * (v - c.vel); }
+  c.ant = c.p; c.p = p; c.tAnt = t;
+  if(S.forma === 'maos'){ moveMaos(c, p, baixa, t); return; }
+  const conf = cfg();
+  c.alvo = D.le(p, geo, conf);   // o que soaria (mostra mesmo com a caneta no ar, para mirar)
+  if(baixa && !c.baixa){ c.baixa = true; c.traco = {pts: [], notas: [], lado: c.lado}; tracos.push(c.traco); }
+  if(!baixa && c.baixa){ levanta(c); return; }
+  if(!c.baixa) return;
+  const r = c.seg(p, geo, conf);
+  const cor = r.nota ? D.corPc(r.nota.midi % 12) : 'rgba(200,200,200,.5)';
+  c.traco.pts.push({x: p.x, y: p.y, t, cor, w: 2 + 7 * D.forca(c.vel)});
+  if(r.nova && r.nota){
+    const timbre = S.timbre[c.lado];
+    const forca = D.forca(c.vel);
+    // guitarra: uma corda por mão (a nova abafa a anterior); piano: deixa a anterior soando um pouco
+    c.vozes.forEach(v => v.solta(timbre === 'piano' ? 0.9 : 0.06));
+    c.vozes = [];
+    if(toc) c.vozes.push(toc.toca(timbre, r.nota.midi, forca, (p.x / W) * 1.2 - 0.6));
+    c.nota = r.nota;
+    c.traco.notas.push({x: p.x, y: p.y, t, midi: r.nota.midi, nome: nomeNota(r.nota), cor});
+    $('tocando').textContent = nomeNota(r.nota) + (Math.floor(r.nota.midi / 12) - 1) + ' · ' + timbre;
+  }
+  if(!r.nota && c.nota){ c.vozes.forEach(v => v.solta(0.15)); c.vozes = []; c.nota = null; }
+}
+// ---- duas mãos: a zona onde a pinça fecha decide o papel (escada de acordes ou teclado), até abrir de novo ----
+const BASE_ACORDE = 48, BASE_BAIXO = 36;
+function moveMaos(c, p, baixa, t){
+  const conf = cfg(), zona = D.zonaDe(p, geo);
+  // mira com a caneta no ar
+  c.alvo = null; c.alvoEsc = null;
+  if(!c.baixa){ if(zona === 'esq') c.alvoEsc = D.leEscada(p, geo, conf); else if(zona === 'dir') c.alvo = D.leTeclado(p, geo, conf); }
+  if(baixa && !c.baixa){
+    if(!zona) return;   // pinça fora das zonas: nada
+    c.baixa = true; c.zona = zona;
+    c.hist = zona === 'esq' ? D.histerese(q => D.leEscada(q, geo, cfg()), D.vizinhosEscada(geo, conf, 0.25))
+                            : D.histerese(q => D.leTeclado(q, geo, cfg()), D.vizinhosTeclado(geo, conf, 0.22));
+    c.traco = {pts: [], notas: [], lado: zona}; tracos.push(c.traco);
+  }
+  if(!baixa && c.baixa){ levanta(c); return; }
+  if(!c.baixa) return;
+  const r = c.hist(p), forca = D.forca(c.vel), timbre = S.timbre[c.zona];
+  if(c.zona === 'esq'){
+    const cor = r.nota ? D.corPc((conf.tonica + conf.intervalos[r.nota.grau]) % 12) : 'rgba(200,200,200,.5)';
+    c.traco.pts.push({x: p.x, y: p.y, t, cor, w: 3 + 6 * forca});
+    if(r.nova && r.nota){
+      c.vozes.forEach(v => v.solta(0.08)); c.vozes = [];
+      const gr = r.nota.grau, ms = [];
+      if(S.esq !== 'acorde') ms.push(D.baixo(conf, gr, BASE_BAIXO));
+      if(S.esq !== 'baixo') ms.push(...D.voicing(conf, gr, r.nota.inv, BASE_ACORDE));
+      if(toc) ms.forEach((m, k) => setTimeout(() => c.vozes.push(toc.toca(timbre, m, forca * (k ? 0.75 : 0.9), -0.4)), k * 12));
+      c.nota = r.nota;
+      if(S.grau !== gr){ S.grau = gr; montaGraus(); atualizaRodape(); }
+      const nome = temCampo() ? D.cifra(conf.tonica, conf.intervalos, gr) : nomeNota(r.nota);
+      c.traco.notas.push({x: p.x, y: p.y, t, midi: ms[0], nome: nome + (r.nota.inv ? ' /' + r.nota.inv : ''), cor});
+      $('tocando').textContent = nome + (r.nota.inv ? ' (' + r.nota.inv + 'ª inv.)' : '') + ' · ' + timbre;
+    }
+  } else {
+    const cor = r.nota ? D.corPc(r.nota.midi % 12) : 'rgba(200,200,200,.5)';
+    c.traco.pts.push({x: p.x, y: p.y, t, cor, w: 2 + 7 * forca});
+    if(r.nova && r.nota){
+      c.vozes.forEach(v => v.solta(timbre === 'piano' ? 0.9 : 0.06)); c.vozes = [];
+      if(toc) c.vozes.push(toc.toca(timbre, r.nota.midi, forca, 0.35));
+      c.nota = r.nota;
+      c.traco.notas.push({x: p.x, y: p.y, t, midi: r.nota.midi, nome: nomeNota(r.nota), cor});
+      $('tocando').textContent = nomeNota(r.nota) + (Math.floor(r.nota.midi / 12) - 1) + ' · ' + timbre;
+    }
+  }
+  if(!r.nota && c.nota){ c.vozes.forEach(v => v.solta(0.15)); c.vozes = []; c.nota = null; }
+}
+function levanta(c){
+  if(c.hist) c.hist.solta();
+  c.baixa = false; c.seg.solta(); c.nota = null; c.traco = null;
+  if(!S.sust){ c.vozes.forEach(v => v.solta(0.12)); }
+  c.vozes = [];
+}
+const nomeNota = n => D.grafia(S.tonica, MODOS[S.modo].intervalos)[n.grau];
+
+// mouse e toque: cada ponteiro é uma caneta (o primeiro usa a mão direita, os outros a esquerda)
+tela.addEventListener('pointerdown', e => {
+  $('aviso').style.display = 'none'; ligaSom();
+  try{ tela.setPointerCapture(e.pointerId); }catch(_){}
+  const lado = [...canetas.values()].some(c => c.chave.startsWith('ptr') && c.baixa) ? 'esq' : 'dir';
+  const c = novaCaneta('ptr' + e.pointerId, lado); canetas.set(c.chave, c);
+  moveCaneta(c, ponto(e), true, performance.now());
+});
+tela.addEventListener('pointermove', e => {
+  const k = 'ptr' + e.pointerId;
+  if(!canetas.has(k)){ if(e.pointerType === 'mouse'){ const c = novaCaneta(k, 'dir'); canetas.set(k, c); } else return; }
+  const c = canetas.get(k);
+  moveCaneta(c, ponto(e), c.baixa, performance.now());
+});
+const fimPtr = e => { const c = canetas.get('ptr' + e.pointerId); if(!c) return; levanta(c); if(e.pointerType !== 'mouse') canetas.delete(c.chave); };
+tela.addEventListener('pointerup', fimPtr); tela.addEventListener('pointercancel', fimPtr);
+tela.addEventListener('pointerleave', e => { if(e.pointerType === 'mouse'){ const c = canetas.get('ptr' + e.pointerId); if(c){ levanta(c); canetas.delete(c.chave); } } });
+const ponto = e => { const r = tela.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
+
+// ---------- câmera ----------
+let stream = null, hl = null, ultimoTs = 0;
+const amostras = {modelo: [], cam: []};
+const guarda = (a, v) => { a.push(v); if(a.length > 60) a.shift(); };
+const mediana = a => { if(!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+const estado = txt => { $('estado').textContent = txt || ''; };
+
+async function ligaCamera(){
+  $('aviso').style.display = 'none';
+  await ligaSom();
+  if(stream) return;
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ estado('este navegador não dá acesso à câmera: use o mouse ou o toque'); return; }
+  try{ stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: 'user', width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 60}}}); }
+  catch(e){ estado('câmera negada (' + e.name + '): use o mouse ou o toque'); stream = null; return; }
+  video.srcObject = stream; await video.play();
+  $('cam').classList.add('on'); $('cam').textContent = '📷 desligar câmera'; $('cam-on').classList.add('on');
+  if(!hl){
+    estado('carregando o modelo das mãos…');
+    try{
+      const V = await import(MP + '/vision_bundle.mjs');
+      const fs = await V.FilesetResolver.forVisionTasks(MP + '/wasm');
+      const o = d => ({baseOptions: {modelAssetPath: MODELO_MAOS, delegate: d}, runningMode: 'VIDEO', numHands: 2,
+        minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5});
+      try{ hl = await V.HandLandmarker.createFromOptions(fs, o('GPU')); } catch(e){ hl = await V.HandLandmarker.createFromOptions(fs, o('CPU')); }
+    }catch(e){ estado('não consegui carregar o modelo das mãos: ' + e.message); console.error(e); return; }
+  }
+  estado('junte polegar e indicador para desenhar');
+  agendaQuadro();
+}
+function desligaCamera(){
+  stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null;
+  for(const [k, c] of canetas) if(k.startsWith('mao')){ levanta(c); canetas.delete(k); }
+  $('cam').classList.remove('on'); $('cam').textContent = '📷 ligar câmera'; $('cam-on').classList.remove('on');
+  estado();
+}
+function agendaQuadro(){
+  if(!stream) return;
+  if(video.requestVideoFrameCallback) video.requestVideoFrameCallback(quadro);
+  else requestAnimationFrame(t => quadro(t, null));
+}
+function quadro(agora, meta){
+  if(!stream || !hl) return;
+  let t0 = performance.now(); if(t0 <= ultimoTs) t0 = ultimoTs + 0.01; ultimoTs = t0;
+  const r = hl.detectForVideo(video, t0);
+  const t1 = performance.now();
+  guarda(amostras.modelo, t1 - t0);
+  if(meta && meta.captureTime && t1 - meta.captureTime > 0 && t1 - meta.captureTime < 1000) guarda(amostras.cam, t1 - meta.captureTime);
+  leMaos(r, t1);
+  agendaQuadro();
+}
+// pontos normalizados do vídeo → tela, recorte "cover" e espelho (a tela é um espelho: a mão direita fica à direita)
+function mapaVideo(){
+  const vw = video.videoWidth || 16, vh = video.videoHeight || 9, s = Math.max(W / vw, H / vh);
+  return {dw: vw * s, dh: vh * s, ox: (W - vw * s) / 2, oy: (H - vh * s) / 2};
+}
+const naTela = (M, p) => ({x: W - (M.ox + p.x * M.dw), y: M.oy + p.y * M.dh});
+function leMaos(r, t){
+  const M = mapaVideo(), vistas = new Set();
+  (r.landmarks || []).forEach((lm, i) => {
+    const h = r.handednesses && r.handednesses[i] && r.handednesses[i][0];
+    if(h && h.score < 0.6) return;
+    // o modelo supõe imagem de selfie espelhada; a câmera chega sem espelho, então "Left" é a mão direita da pessoa
+    const lado = h ? (h.categoryName === 'Left' ? 'dir' : 'esq') : 'dir';
+    let chave = 'mao-' + lado; if(vistas.has(chave)) chave += i; vistas.add(chave);
+    if(!canetas.has(chave)) canetas.set(chave, novaCaneta(chave, lado));
+    const c = canetas.get(chave);
+    const pol = naTela(M, lm[4]), ind = naTela(M, lm[8]), pulso = naTela(M, lm[0]), meio = naTela(M, lm[9]);
+    const tam = Math.hypot(meio.x - pulso.x, meio.y - pulso.y);
+    if(tam < 0.04 * Math.min(W, H)) return;   // mão minúscula ao fundo: ignora
+    const razao = Math.hypot(pol.x - ind.x, pol.y - ind.y) / tam;
+    const baixa = c.pinca(razao);
+    // ponta da caneta: o meio da pinça; filtrada contra o tremor
+    const p = {x: c.fx((pol.x + ind.x) / 2, t), y: c.fy((pol.y + ind.y) / 2, t)};
+    c.esqueleto = lm.map(q => naTela(M, q));
+    moveCaneta(c, p, baixa, t);
+  });
+  for(const [k, c] of canetas) if(k.startsWith('mao') && !vistas.has(k)){ levanta(c); canetas.delete(k); }
+  const mm = mediana(amostras.modelo), mc = mediana(amostras.cam);
+  $('lat').textContent = 'modelo ' + (mm ? mm.toFixed(0) : '–') + ' ms' + (mc ? ' · câmera→mão ' + mc.toFixed(0) + ' ms' : '') +
+    (ctx ? ' · áudio ' + Math.round(((ctx.outputLatency || 0) + (ctx.baseLatency || 0)) * 1000) + ' ms' : '');
+}
+
+// ---------- desenho ----------
+function redimensiona(){
+  const r = tela.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1);
+  W = r.width; H = r.height; tela.width = Math.round(W * dpr); tela.height = Math.round(H * dpr);
+  const m = Math.min(W, H);
+  geo = {W, H, cx: W / 2, cy: H / 2, rMin: m * 0.085, rMax: m * 0.46};
+}
+addEventListener('resize', redimensiona);
+
+function desenhaGuia(agora){
+  const c = cfg(), nomes = D.grafia(c.tonica, c.intervalos);
+  const doAcorde = new Set(temCampo() ? D.acordeGraus(c.intervalos, c.grau, 3) : []);
+  const ativos = new Set([...canetas.values()].filter(k => k.nota).map(k => k.nota.midi));
+  const mira = new Set([...canetas.values()].filter(k => !k.baixa && k.alvo).map(k => k.alvo.midi));
+  if(c.forma === 'maos'){ desenhaMaos(c, nomes, doAcorde, ativos, mira); return; }
+  g.save();
+  // furo do meio
+  g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1;
+  g.beginPath(); g.arc(geo.cx, geo.cy, geo.rMin, 0, 7); g.stroke();
+  if(c.forma === 'roda'){
+    const fs = D.fatias(c), n = fs.length, anel = (geo.rMax - geo.rMin) / c.oitavas;
+    for(let o = 0; o < c.oitavas; o++) fs.forEach((f, i) => {
+      const a0 = (f.meio - f.larg / 2) * Math.PI * 2 - Math.PI / 2, a1 = a0 + f.larg * Math.PI * 2;
+      const r0 = geo.rMin + o * anel, r1 = r0 + anel, midi = D.midiDe(c, f.grau, o);
+      const pc = midi % 12, ac = doAcorde.has(f.grau) && c.filtro === 'escala';
+      let al = 0.05 + (ac ? 0.07 : 0) + o * 0.015;
+      if(mira.has(midi)) al = 0.22;
+      if(ativos.has(midi)) al = 0.55;
+      g.fillStyle = D.corPc(pc, 55).replace('hsl', 'hsla').replace(')', ',' + al + ')');
+      g.beginPath(); g.arc(geo.cx, geo.cy, r1 - 1, a0 + 0.004, a1 - 0.004); g.arc(geo.cx, geo.cy, r0 + 1, a1 - 0.004, a0 + 0.004, true); g.closePath(); g.fill();
+    });
+    // nomes na borda de fora e graus por dentro
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    fs.forEach(f => {
+      const a = f.meio * Math.PI * 2, rr = geo.rMax + 16, ac = doAcorde.has(f.grau);
+      g.font = (ac ? '600 ' : '') + Math.round(Math.max(12, geo.rMax * 0.055)) + 'px ui-monospace,Menlo,monospace';
+      g.fillStyle = ac ? D.corPc((c.tonica + c.intervalos[f.grau]) % 12, 70) : 'rgba(233,233,228,.75)';
+      g.fillText(nomes[f.grau], geo.cx + Math.sin(a) * rr, geo.cy - Math.cos(a) * rr);
+      g.font = '10px ui-monospace,Menlo,monospace'; g.fillStyle = 'rgba(233,233,228,.35)';
+      g.fillText(String(f.grau + 1), geo.cx + Math.sin(a) * (geo.rMin + 10), geo.cy - Math.cos(a) * (geo.rMin + 10));
+    });
+  } else {
+    // espiral: a linha da altura contínua e um ponto por nota permitida
+    g.strokeStyle = 'rgba(255,255,255,.13)'; g.lineWidth = 1.2; g.beginPath();
+    for(let st = 0; st <= 12 * c.oitavas; st += 0.1){ const p = D.pontoEspiral(st, geo, c); st === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y); }
+    g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    D.alturas(c).forEach(a => {
+      const st = a.midi - c.base - c.tonica, p = D.pontoEspiral(st, geo, c), pc = a.midi % 12, ac = doAcorde.has(a.grau) && c.filtro === 'escala';
+      const on = ativos.has(a.midi), mi = mira.has(a.midi);
+      const r = (on ? 11 : mi ? 8 : ac ? 6 : 4) * Math.max(1, geo.rMax / 380);
+      g.fillStyle = D.corPc(pc, on ? 70 : 55).replace('hsl', 'hsla').replace(')', ',' + (on ? 0.95 : mi ? 0.7 : ac ? 0.6 : 0.35) + ')');
+      g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.fill();
+      if(a.grau === 0 || on || mi){ g.font = '11px ui-monospace,Menlo,monospace'; g.fillStyle = 'rgba(233,233,228,.8)'; g.fillText(nomes[a.grau] + (a.midi / 12 - 1 | 0), p.x, p.y - r - 9); }
+    });
+  }
+  // centro: o acorde do momento
+  if(temCampo()){
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '600 ' + Math.round(geo.rMin * 0.42) + 'px ui-monospace,Menlo,monospace'; g.fillStyle = 'rgba(233,233,228,.85)';
+    g.fillText(D.cifra(c.tonica, c.intervalos, c.grau), geo.cx, geo.cy - geo.rMin * 0.12);
+    g.font = Math.round(geo.rMin * 0.24) + 'px ui-monospace,Menlo,monospace'; g.fillStyle = 'rgba(233,233,228,.4)';
+    g.fillText(D.romano(c.intervalos, c.grau), geo.cx, geo.cy + geo.rMin * 0.32);
+  }
+  g.restore();
+}
+
+function desenhaTracos(agora){
+  const vida = S.rastro * 1000;
+  if(vida) tracos = tracos.filter(tr => tr.pts.length && agora - tr.pts[tr.pts.length - 1].t < vida || [...canetas.values()].some(c => c.traco === tr));
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  for(const tr of tracos){
+    const ps = tr.pts;
+    for(let i = 1; i < ps.length; i++){
+      const a = ps[i - 1], b = ps[i];
+      const al = vida ? Math.min(1, Math.max(0, 1 - (agora - b.t) / vida)) : 1;
+      if(al <= 0) continue;
+      g.globalAlpha = al; g.strokeStyle = b.cor; g.lineWidth = b.w;
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    }
+    // teia: reta da nota anterior para a nova (a geometria da melodia)
+    const ns = tr.notas;
+    for(let i = 0; i < ns.length; i++){
+      const n = ns[i], al = vida ? Math.min(1, Math.max(0, 1 - (agora - n.t) / vida)) : 1;
+      if(al <= 0) continue;
+      if(S.teia && i > 0){ const m = ns[i - 1]; g.globalAlpha = al * 0.45; g.strokeStyle = n.cor; g.lineWidth = 1; g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(n.x, n.y); g.stroke(); }
+      const novo = Math.min(1, Math.max(0, 1 - (agora - n.t) / 350));
+      g.globalAlpha = al; g.fillStyle = n.cor;
+      g.beginPath(); g.arc(n.x, n.y, 3.5 + novo * 9, 0, 7); g.fill();
+      if(novo > 0){ g.globalAlpha = novo; g.strokeStyle = n.cor; g.lineWidth = 2; g.beginPath(); g.arc(n.x, n.y, 6 + (1 - novo) * 26, 0, 7); g.stroke(); }
+      g.globalAlpha = al * 0.8; g.fillStyle = '#e9e9e4'; g.font = '11px ui-monospace,Menlo,monospace'; g.textAlign = 'left';
+      g.fillText(n.nome, n.x + 8, n.y - 8);
+    }
+  }
+  g.restore();
+}
+
+function desenhaCanetas(){
+  g.save();
+  for(const c of canetas.values()){
+    if(!c.p) continue;
+    if(c.esqueleto){   // mão: só os dedos da pinça, discretos
+      g.strokeStyle = 'rgba(233,233,228,.25)'; g.lineWidth = 1.5;
+      [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8]].forEach(cad => { g.beginPath(); cad.forEach((k, j) => { const q = c.esqueleto[k]; j ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); g.stroke(); });
+    }
+    const cor = c.alvo ? D.corPc(c.alvo.midi % 12, 65) : 'rgba(233,233,228,.6)';
+    g.strokeStyle = cor; g.fillStyle = cor; g.lineWidth = 2;
+    g.beginPath(); g.arc(c.p.x, c.p.y, c.baixa ? 7 : 12, 0, 7); c.baixa ? g.fill() : g.stroke();
+    if(!c.baixa && c.alvo){ g.font = '12px ui-monospace,Menlo,monospace'; g.fillText(nomeNota(c.alvo), c.p.x + 15, c.p.y + 4); }
+    if(!c.baixa && c.alvoEsc){ const cf = cfg(); g.font = '12px ui-monospace,Menlo,monospace'; g.fillStyle = '#e9e9e4';
+      g.fillText(temCampo() ? D.cifra(cf.tonica, cf.intervalos, c.alvoEsc.grau) : nomeNota(c.alvoEsc), c.p.x + 15, c.p.y + 4); }
+    const lado = S.forma === 'maos' ? (c.zona || D.zonaDe(c.p, geo) || c.lado) : c.lado;
+    g.font = '10px ui-monospace,Menlo,monospace'; g.fillStyle = 'rgba(233,233,228,.45)';
+    g.fillText(lado === 'esq' ? S.timbre.esq : S.timbre.dir, c.p.x + 15, c.p.y + 18);
+  }
+  g.restore();
+}
+
+// duas mãos: escada de acordes à esquerda, teclado da escala à direita
+function desenhaMaos(c, nomes, doAcorde, ativos, mira){
+  const Z = D.zonas(geo), n = c.intervalos.length;
+  const escAtiva = [...canetas.values()].find(k => k.baixa && k.zona === 'esq' && k.nota);
+  const escMira = [...canetas.values()].filter(k => k.alvoEsc).map(k => k.alvoEsc);
+  g.save(); g.textBaseline = 'middle';
+  // escada
+  const e = Z.esq, fh = (e.y1 - e.y0) / n;
+  for(let gr = 0; gr < n; gr++){
+    const y = e.y1 - (gr + 1) * fh, pc = (c.tonica + c.intervalos[gr]) % 12;
+    const tocando = escAtiva && escAtiva.nota.grau === gr, mirando = escMira.some(a => a.grau === gr), atual = gr === c.grau;
+    const al = tocando ? 0.5 : mirando ? 0.22 : atual ? 0.14 : 0.06;
+    g.fillStyle = D.corPc(pc, 55).replace('hsl', 'hsla').replace(')', ',' + al + ')');
+    g.fillRect(e.x0, y + 1, e.x1 - e.x0, fh - 2);
+    g.textAlign = 'left'; g.fillStyle = tocando || atual ? '#f1f1ea' : 'rgba(233,233,228,.7)';
+    g.font = (atual ? '600 ' : '') + Math.round(Math.min(22, fh * 0.34)) + 'px ui-monospace,Menlo,monospace';
+    g.fillText(temCampo() ? D.cifra(c.tonica, c.intervalos, gr) : nomes[gr], e.x0 + 12, y + fh / 2);
+    g.font = '11px ui-monospace,Menlo,monospace'; g.fillStyle = 'rgba(233,233,228,.45)';
+    g.fillText(temCampo() ? D.romano(c.intervalos, gr) : String(gr + 1), e.x0 + 12, y + fh / 2 + Math.min(18, fh * 0.3));
+  }
+  // colunas de inversão (bem discretas) e rótulos
+  g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
+  for(let k = 1; k < 3; k++){ const x = e.x0 + k * (e.x1 - e.x0) / 3; g.beginPath(); g.moveTo(x, e.y0); g.lineTo(x, e.y1); g.stroke(); }
+  g.textAlign = 'center'; g.font = '10px ui-monospace,Menlo,monospace'; g.fillStyle = 'rgba(233,233,228,.35)';
+  ['fund.', '1ª inv.', '2ª inv.'].forEach((t, k) => g.fillText(t, e.x0 + (k + 0.5) * (e.x1 - e.x0) / 3, e.y1 + 12));
+  g.fillText('acordes ' + ({acorde: '', baixo: '(baixo)', ambos: '+ baixo'}[S.esq]) + '  ↑ sobe no campo', (e.x0 + e.x1) / 2, e.y0 - 12);
+  // teclado
+  const d = Z.dir, ts = D.teclas(c), tw = (d.x1 - d.x0) / ts.length;
+  ts.forEach((tk, i) => {
+    const x = d.x0 + i * tw, pc = tk.midi % 12, ac = doAcorde.has(tk.grau);
+    const fora = c.filtro === 'acorde' && !ac;
+    const on = ativos.has(tk.midi), mi = mira.has(tk.midi);
+    const al = on ? 0.6 : mi ? 0.25 : fora ? 0.02 : ac ? 0.13 : 0.06;
+    g.fillStyle = D.corPc(pc, 55).replace('hsl', 'hsla').replace(')', ',' + al + ')');
+    g.fillRect(x + 1, d.y0, tw - 2, d.y1 - d.y0);
+    if(tk.grau === 0){ g.strokeStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.moveTo(x, d.y0); g.lineTo(x, d.y1); g.stroke(); }
+    g.textAlign = 'center'; g.font = (ac ? '600 ' : '') + Math.round(Math.min(14, tw * 0.42)) + 'px ui-monospace,Menlo,monospace';
+    g.fillStyle = fora ? 'rgba(233,233,228,.25)' : ac ? D.corPc(pc, 72) : 'rgba(233,233,228,.7)';
+    g.fillText(nomes[tk.grau], x + tw / 2, d.y1 - 22);
+    g.font = '10px ui-monospace,Menlo,monospace'; g.fillStyle = 'rgba(233,233,228,.35)';
+    g.fillText(String(Math.floor(tk.midi / 12) - 1), x + tw / 2, d.y1 - 8);
+  });
+  g.font = '10px ui-monospace,Menlo,monospace'; g.fillStyle = 'rgba(233,233,228,.35)';
+  g.fillText('solo: grave ← → agudo · subir e descer a mão não muda a nota', (d.x0 + d.x1) / 2, d.y0 - 12);
+  g.restore();
+}
+
+function quadroTela(agora){
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#0b0b0d'; g.fillRect(0, 0, W, H);
+  if(S.verCam && stream && video.videoWidth){
+    const M = mapaVideo();
+    g.save(); g.globalAlpha = 0.16; g.translate(W, 0); g.scale(-1, 1); g.drawImage(video, M.ox, M.oy, M.dw, M.dh); g.restore();
+  }
+  desenhaGuia(agora);
+  desenhaTracos(agora);
+  desenhaCanetas();
+  requestAnimationFrame(quadroTela);
+}
+
+// ---------- início ----------
+montaSeletores(); leEndereco(); sincroniza(); liga(); redimensiona();
+if(S.forma === 'maos'){ const f = S.forma; S.forma = 'roda'; trocaForma(f); }
+tela.tabIndex = 0;
+requestAnimationFrame(quadroTela);
+</script>
+</body>
+</html>

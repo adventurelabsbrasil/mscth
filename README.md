@@ -37,6 +37,10 @@ Cada seção tem botão `?` que abre modal explicativo com profundidade teórica
 
 **Drawer lateral** (`≡ menu`) reúne progresso, desafio do dia, voicing, inversão, tema, cores e o link de compartilhar.
 
+**Desenho sonoro** (`desenho.html`, protótipo): improvisar dentro do tom desenhando no ar pela câmera (pinça polegar + indicador) ou com mouse/toque. O ângulo em volta do centro escolhe a nota do modo e a distância escolhe a altura (*roda*: anel = oitava; *espiral*: uma volta = uma oitava). Forma *duas mãos*: a esquerda sobe e desce numa escada de acordes (ou baixo) e a direita sola num teclado horizontal da escala. Cada mão um instrumento (piano, guitarra, guitarra distorcida), graus I–VII do campo harmônico com filtro *só notas do acorde*, rastro na cor da nota e teia ligando os ataques. A câmera é lida só no aparelho.
+
+**Piano na mesa** (`mesa.html`, protótipo): finja tocar piano numa mesa e a câmera lê cada dedo, com teclas pretas (dedo pra frente), pedal de sustain pela cabeça, o piano do mscth e piano roll de Jingle Bells ou Für Elise para tocar junto. **Coreografia** (`coreografia.html`, simulação): a música vira gesto, com a cabeça num leque da harmonia (tônica no centro, subdominante à esquerda, dominante à direita) e as duas mãos na melodia, mais um painel que mede se os gestos são viáveis.
+
 ---
 
 ## piano interativo (sticky)

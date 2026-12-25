@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mscth · bateria no ar (protótipo)</title>
+<link rel="icon" href="favicon.svg">
+<style>
+  :root{--accent:#e8451e;--ink:#e9e9e4;--ink2:#b9b9b2;--ink3:#8a8a82;--ink4:#5f5f58;--edge:rgba(255,255,255,.09)}
+  html,body{margin:0;height:100%;background:#050506;color:var(--ink);font-family:ui-monospace,Menlo,monospace;overflow:hidden}
+  body{display:flex;flex-direction:column}
+  header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--edge);font-size:13px;background:#0b0b0d}
+  header a{color:var(--ink3);text-decoration:none}
+  button{background:#1a1a1e;color:#f1f1ea;border:1px solid #3a3a40;border-radius:4px;padding:6px 11px;font:inherit;cursor:pointer}
+  button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 24%,#1a1a1e)}
+  label{color:var(--ink2);display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+  input{accent-color:var(--accent)}
+  #palco{position:relative;flex:1;min-height:0}
+  canvas{display:block;width:100%;height:100%}
+  #aviso{position:absolute;left:50%;top:18px;transform:translateX(-50%);max-width:640px;background:#141418f2;border:1px solid #2e2e34;border-radius:8px;padding:14px 18px;font-size:14px;line-height:1.7;color:#c9c9c2}
+  #aviso b{color:var(--ink)}
+  footer{flex:none;padding:7px 14px;border-top:1px solid var(--edge);font-size:12px;color:var(--ink3);display:flex;gap:18px;flex-wrap:wrap;background:#0b0b0d}
+  video{display:none}
+  #aula{position:absolute;left:50%;bottom:42px;transform:translateX(-50%);width:54%;min-width:420px;background:#0d0d10d9;border:2px solid #2e2e34;border-radius:12px;padding:10px 20px;text-align:center;display:none}
+  #aula h2{margin:0 0 4px;font-size:26px;color:#fff}
+  #aula p{margin:3px 0;font-size:21px;color:#d9d9d2;line-height:1.3}
+  #aula .prog{font-size:30px;letter-spacing:6px;color:#ffd65a;margin-top:6px}
+  #aula .fb{font-size:32px;font-weight:bold;min-height:38px}
+  #aula .bts{margin-top:8px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  #aula .bts button{font-size:18px;padding:10px 18px}
+  #recado{position:absolute;left:50%;top:14px;transform:translateX(-50%);max-width:80%;background:#ffd65a;color:#111;font-size:30px;font-weight:bold;border-radius:10px;padding:12px 22px;display:none;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <a href="desenho.html">← desenho sonoro</a>
+  <b>bateria no ar</b><span style="color:var(--ink4)">protótipo</span>
+  <button id="cam">📷 ligar câmera</button>
+  <label title="longe: Mac a uns 2 m, corpo inteiro na imagem, com pedais nos pés">distância <select id="dist" style="background:#1a1a1e;color:#eee;border:1px solid #3a3a40;border-radius:4px;padding:5px"><option value="longe">longe (corpo inteiro, pedais)</option><option value="perto">perto (só mãos)</option></select></label>
+  <label title="aceno de cabeça para baixo toca o bumbo"><input type="checkbox" id="cabeca" checked> bumbo na cabeça</label>
+  <label title="boca aberta: o chimbal toca aberto"><input type="checkbox" id="boca" checked> boca abre o chimbal</label>
+  <label title="clique de metrônomo para acompanhar"><input type="checkbox" id="metro"> metrônomo <input type="number" id="bpm" value="90" min="50" max="180" style="width:52px;background:#1a1a1e;color:#eee;border:1px solid #3a3a40;border-radius:4px;padding:3px"></label>
+  <label title="imagem da câmera atrás (espelhada)"><input type="checkbox" id="verCam"> vídeo</label>
+  <button id="aulas" style="font-size:15px">🎮 aulas</button>
+  <button id="mira" style="font-size:15px" title="refazer só a mira: mão no alvo e boca aberta">🎯 mira</button>
+</header>
+<div id="palco">
+  <canvas id="tela" aria-label="peças de bateria tocadas com batidas das mãos no ar"></canvas>
+  <div id="aviso">
+    <b>Bateria no ar.</b> Mãos na frente do peito, como se segurasse as baquetas. <b>Bata para baixo</b> sobre uma peça, com uma parada seca, como se acertasse a pele: a peça mais perto da mão toca. Quanto mais forte a batida, mais alto.<br>
+    <b>Longe</b> (Mac a uns 2 m, na altura do quadril, corpo inteiro com os pés na imagem, sentado numa cadeira sem mesa na frente): <b>pé direito</b> pisando = bumbo; <b>pé esquerdo</b> = pedal do chimbal (ponta levantada abre, apoiada fecha).<br>
+    <b>Perto</b> (só mãos): bumbo no aceno curto de cabeça para baixo; boca aberta abre o chimbal. Nos dois, a barra de <b>espaço</b> também é bumbo.<br>
+    <small style="color:var(--ink3)">A imagem é lida só neste aparelho para achar as mãos e o rosto. Nada é gravado nem enviado.</small>
+    <div style="margin-top:10px;display:flex;gap:10px"><button id="cam2">📷 ligar câmera</button><button id="fecha">fechar</button></div>
+  </div>
+  <div id="aula"><h2 id="aulaT"></h2><p id="aulaP"></p><div class="prog" id="aulaProg"></div><div class="fb" id="aulaFb"></div><div class="bts"><button id="aulaRep">↺ repetir</button><button id="aulaPula">pular ›</button><button id="aulaSai">sair</button></div></div>
+  <div id="recado"></div>
+  <video id="video" playsinline muted></video>
+</div>
+<footer><span id="placar"></span><span id="estado"></span><span id="lat"></span><span id="credito"></span></footer>
+<script src="desenho/bateria.js?v=20261225f"></script>
+<script>
+'use strict';
+const B = window.BATERIA, $ = id => document.getElementById(id);
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
+const MODELO_MAOS = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const MODELO_CORPO = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+const MODELO_ROSTO = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const tela = $('tela'), g = tela.getContext('2d'), video = $('video');
+let W = 0, H = 0, dpr = 1, KIT = [];
+const estado = t => { $('estado').textContent = t || ''; };
+
+// ---------- som: bateria sintetizada (sem amostras para licenciar) ----------
+let ctx = null, mestre = null, ruido = null, chimbalAberto = null;
+async function ligaSom(){
+  if(!ctx){
+    ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'interactive'});
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(ctx.destination);
+    mestre = ctx.createGain(); mestre.gain.value = 0.8; mestre.connect(comp);
+    ruido = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = ruido.getChannelData(0); for(let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    $('credito').textContent = 'carregando o kit gravado…'; carregaKit();
+  }
+  if(ctx.state !== 'running') await ctx.resume();
+}
+function env(no, t, pico, dur){ no.gain.setValueAtTime(0.0001, t); no.gain.exponentialRampToValueAtTime(Math.max(0.0002, pico), t + 0.002); no.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
+function fonteRuido(t, dur){ const s = ctx.createBufferSource(); s.buffer = ruido; s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05); return s; }
+function tom(t, f0, f1, dur, v){ const o = ctx.createOscillator(), a = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.6);
+  env(a, t, v, dur); o.connect(a).connect(mestre); o.start(t); o.stop(t + dur + 0.05);
+  const n = fonteRuido(t, 0.03), f = ctx.createBiquadFilter(), b = ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 3000; env(b, t, v * 0.3, 0.03); n.connect(f).connect(b).connect(mestre); }
+function metal(t, dur, v, corte, alvo){   // prato: 6 quadradas desafinadas (como as baterias eletrônicas clássicas) + ruído
+  const f = ctx.createBiquadFilter(), a = ctx.createGain(); f.type = 'highpass'; f.frequency.value = corte; env(a, t, v, dur); f.connect(a).connect(alvo || mestre);
+  [205.3, 304.4, 369.6, 522.7, 540, 800].forEach(fr => { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = fr * 1.7; const gg = ctx.createGain(); gg.gain.value = 0.12; o.connect(gg).connect(f); o.start(t); o.stop(t + dur + 0.05); });
+  const n = fonteRuido(t, dur), gn = ctx.createGain(); gn.gain.value = 0.5; n.connect(gn).connect(f); return a;
+}
+const SONS = {
+  bumbo: (t, v) => { const o = ctx.createOscillator(), a = ctx.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12); env(a, t, v * 1.3, 0.42); o.connect(a).connect(mestre); o.start(t); o.stop(t + 0.5);
+    const c = ctx.createOscillator(), b = ctx.createGain(); c.frequency.value = 1500; env(b, t, v * 0.25, 0.012); c.connect(b).connect(mestre); c.start(t); c.stop(t + 0.03); },
+  caixa: (t, v) => { const n = fonteRuido(t, 0.2), f = ctx.createBiquadFilter(), a = ctx.createGain(); f.type = 'highpass'; f.frequency.value = 900; env(a, t, v * 0.9, 0.19); n.connect(f).connect(a).connect(mestre);
+    const o = ctx.createOscillator(), b = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(160, t + 0.08); env(b, t, v * 0.7, 0.11); o.connect(b).connect(mestre); o.start(t); o.stop(t + 0.15); },
+  chimbal: (t, v) => { if(chimbalAberto){ chimbalAberto.gain.cancelScheduledValues(t); chimbalAberto.gain.setTargetAtTime(0.0001, t, 0.01); chimbalAberto = null; } metal(t, 0.06, v * 0.6, 7000); },
+  chimbalAberto: (t, v) => { if(chimbalAberto){ chimbalAberto.gain.cancelScheduledValues(t); chimbalAberto.gain.setTargetAtTime(0.0001, t, 0.01); } chimbalAberto = metal(t, 0.45, v * 0.55, 6500); },
+  prato: (t, v) => metal(t, 1.4, v * 0.7, 4500),
+  conducao: (t, v) => { metal(t, 0.7, v * 0.35, 5500); const o = ctx.createOscillator(), a = ctx.createGain(); o.frequency.value = 2400; env(a, t, v * 0.12, 0.5); o.connect(a).connect(mestre); o.start(t); o.stop(t + 0.6); },
+  tom1: (t, v) => tom(t, 260, 170, 0.35, v),
+  tom2: (t, v) => tom(t, 200, 130, 0.4, v),
+  surdo: (t, v) => tom(t, 130, 80, 0.55, v * 1.1),
+  pedal: (t, v) => metal(t, 0.04, v * 0.35, 8000),
+  clique: (t, v) => { const o = ctx.createOscillator(), a = ctx.createGain(); o.frequency.value = v > 0.6 ? 1800 : 1200; env(a, t, 0.25, 0.03); o.connect(a).connect(mestre); o.start(t); o.stop(t + 0.05); }
+};
+// ---------- som gravado: o kit "estúdio" do túnel (SM Drums, domínio público), com 3 camadas de força e gravações alternadas ----------
+const DIR_KIT = 'tunel/bateria/estudio/';
+const KIT_SOM = {kick: [['kick_1a', 'kick_1b'], ['kick_2a', 'kick_2b'], ['kick_3a', 'kick_3b']], snare: [['snare_1a', 'snare_1b'], ['snare_2a', 'snare_2b'], ['snare_3a', 'snare_3b']],
+  hhc: [['hhc_1a', 'hhc_1b'], ['hhc_2a', 'hhc_2b'], ['hhc_3a', 'hhc_3b']], hho: [['hho_1a'], ['hho_2a']], hhp: [['hhp_1a']],
+  tom1: [['tom1_1a'], ['tom1_2a']], floor: [['floor_1a'], ['floor_2a']], crash: [['crash_1a'], ['crash_2a']], ride: [['ride_1a'], ['ride_2a']]};
+// peça da tela → [amostra, velocidade de leitura] (o tom 2 é o tom 1 reafinado, como no túnel)
+const PECA_SOM = {bumbo: ['kick', 1], caixa: ['snare', 1], chimbal: ['hhc', 1], chimbalAberto: ['hho', 1], pedal: ['hhp', 1],
+  prato: ['crash', 1], conducao: ['ride', 1], tom1: ['tom1', 1], tom2: ['tom1', 0.84], surdo: ['floor', 1]};
+const AMOSTRA = {buf: {}, ok: false, rr: {}}; let chimbalSoando = null;
+async function carregaKit(){
+  const nomes = [].concat(...Object.values(KIT_SOM).map(l => [].concat(...l)));
+  try{ await Promise.all(nomes.map(n => fetch(DIR_KIT + n + '.mp3').then(r => { if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).then(b => { AMOSTRA.buf[n] = b; })));
+    AMOSTRA.ok = true; $('credito').textContent = 'som: SM Drums (Scott McLean, Tod Stillwell, Suleiman Ali), domínio público'; }
+  catch(e){ $('credito').textContent = 'sem as amostras: bateria sintetizada'; }
+}
+function tocaAmostra(id, t, vel){
+  const m = PECA_SOM[id]; if(!m || !AMOSTRA.ok) return false;
+  const [peca, rate] = m, camadas = KIT_SOM[peca], li = Math.min(camadas.length - 1, Math.floor(vel * camadas.length * 0.999)), alts = camadas[li], k = peca + li;
+  AMOSTRA.rr[k] = ((AMOSTRA.rr[k] || 0) + 1) % alts.length;
+  const src = ctx.createBufferSource(), gg = ctx.createGain(); src.buffer = AMOSTRA.buf[alts[AMOSTRA.rr[k]]]; src.playbackRate.value = rate;
+  gg.gain.value = 1.1 * (0.6 + 0.4 * vel); src.connect(gg).connect(mestre); src.start(t);
+  if(peca === 'hhc' || peca === 'hhp'){ if(chimbalSoando){ chimbalSoando.gain.cancelScheduledValues(t); chimbalSoando.gain.setTargetAtTime(0, t, 0.03); chimbalSoando = null; } }
+  if(peca === 'hho') chimbalSoando = gg;
+  return true;
+}
+const FLASH = {};   // id → {t, vel}
+function toca(id, vel){ if(!ctx) return; if(!tocaAmostra(id, ctx.currentTime, vel)) SONS[id](ctx.currentTime, vel); FLASH[id === 'chimbalAberto' ? 'chimbal' : id] = {t: performance.now(), vel}; contagem[id] = (contagem[id] || 0) + 1; placar(); }
+const contagem = {};
+function placar(){ const tot = Object.values(contagem).reduce((a, b) => a + b, 0); $('placar').textContent = tot ? tot + ' batidas' : ''; }
+
+// metrônomo pelo relógio do áudio (agendado à frente, não depende do quadro)
+let proxBatida = 0, nBatida = 0;
+setInterval(() => { if(!ctx || !$('metro').checked) return; const dur = 60 / Math.max(50, Math.min(180, +$('bpm').value || 90));
+  if(proxBatida < ctx.currentTime) proxBatida = ctx.currentTime + 0.05;
+  while(proxBatida < ctx.currentTime + 0.12){ SONS.clique(proxBatida, nBatida % 4 === 0 ? 1 : 0.4); nBatida++; proxBatida += dur; } }, 25);
+
+// ---------- mãos e rosto ----------
+const maos = new Map();   // 'esq'|'dir' → {det, pts, ponta, tam, vy, ultimaPeca, rastro}
+let stream = null, hl = null, fl = null, pl = null, V = null, fs = null, ultimoTs = 0, nQ = 0; const amostras = [];
+const modo = () => $('dist').value;
+// longe: corpo inteiro
+// mira: a mão vista pela câmera → o ponto da tela onde a pessoa quer estar (calibrada nas aulas, confirmando com a boca).
+// Longe: a entrada é a mão em relação ao corpo (ombros/troncos), então se ajeitar na cadeira não estraga a mira.
+// O alvo é guardado em fração da tela (vale para qualquer tamanho de janela).
+const MIRA = {A: null, pares: []};
+const chaveMira = () => 'mscth-bateria-mira-' + modo();
+function carregaMira(){ MIRA.A = null; MIRA.pares = []; try{ const o = JSON.parse(localStorage.getItem(chaveMira()) || 'null'); if(o && o.pares){ MIRA.pares = o.pares; MIRA.A = B.ajustaAfim(o.pares); } }catch(e){} }
+function entradaMira(p){ return modo() === 'longe' && corpo.R ? {x: (p.x - corpo.R.om.x) / corpo.R.ombros, y: (p.y - corpo.R.om.y) / corpo.R.tronco} : {x: p.x / W, y: p.y / H}; }
+// longe sem calibrar: o kit em volta do corpo (PECAS_CORPO) cai no kit da tela (PECAS)
+let MIRA_PADRAO = null;
+const miraPadrao = () => modo() !== 'longe' ? null : MIRA_PADRAO || (MIRA_PADRAO = B.ajustaAfim(B.PECAS_CORPO.map(q => { const k = B.PECAS.find(z => z.id === q.id); return {de: {x: q.dx, y: q.dy}, para: {x: k.x, y: k.y}}; })));
+function naMira(p){ const A = MIRA.A || miraPadrao(); if(!A) return p; const r = B.aplicaAfim(A, entradaMira(p)); return {x: r.x * W, y: r.y * H}; }
+const corpo = {pts: null, R: null, pe: {dir: B.pisada(), esq: B.pisada()}, pedal: B.pedalChimbal(), chimbalPe: false, flashPedal: 0, pes: {}};
+const rosto = {det: B.aceno(), boca: B.boca(), aberta: false, nariz: null, vy: 0, visto: false, flash: 0};
+// perto: preenche a tela (corta as bordas); longe: a imagem inteira (o corpo todo aparece, com faixas dos lados)
+function cover(){ const vw = video.videoWidth || 16, vh = video.videoHeight || 9, s = (modo() === 'longe' ? Math.min : Math.max)(W / vw, H / vh); return {s, vw, vh, ox: (W - vw * s) / 2, oy: (H - vh * s) / 2}; }
+const naTela = (p, M) => ({x: W - (M.ox + p.x * M.vw * M.s), y: M.oy + p.y * M.vh * M.s});   // espelhado
+
+async function ligaCamera(){
+  $('aviso').style.display = 'none'; await ligaSom(); if(stream) return;
+  try{ stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: 'user', width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 60}}}); }
+  catch(e){ estado('câmera negada (' + e.name + ')'); stream = null; return; }
+  video.srcObject = stream; await video.play(); $('cam').classList.add('on'); $('cam').textContent = '📷 desligar câmera';
+  await carregaModelos();
+  agenda();
+}
+async function cria(Classe, modelo, extra){ const o = d => Object.assign({baseOptions: {modelAssetPath: modelo, delegate: d}, runningMode: 'VIDEO'}, extra);
+  try{ return await Classe.createFromOptions(fs, o('GPU')); } catch(e){ return await Classe.createFromOptions(fs, o('CPU')); } }
+async function carregaModelos(){
+  try{
+    if(!V){ V = await import(MP + '/vision_bundle.mjs'); fs = await V.FilesetResolver.forVisionTasks(MP + '/wasm'); }
+    if(modo() === 'longe' && !pl){ estado('carregando o modelo do corpo…'); pl = await cria(V.PoseLandmarker, MODELO_CORPO, {numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5}); }
+    if(!fl) fl = await cria(V.FaceLandmarker, MODELO_ROSTO, {numFaces: 1}).catch(() => null);   // a boca confirma a mira
+    if(modo() === 'perto' && !hl){ estado('carregando os modelos (mãos e rosto)…');
+      hl = await cria(V.HandLandmarker, MODELO_MAOS, {numHands: 2, minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5});
+      if(!fl) fl = await cria(V.FaceLandmarker, MODELO_ROSTO, {numFaces: 1}).catch(() => null); }
+    estado(modo() === 'longe' ? 'longe: corpo inteiro na imagem, pés incluídos' : (fl ? '' : 'sem modelo de rosto: bumbo só na barra de espaço'));
+  }catch(e){ estado('não consegui carregar o modelo: ' + e.message); }
+}
+function desligaCamera(){ stream.getTracks().forEach(t => t.stop()); stream = null; maos.clear(); $('cam').classList.remove('on'); $('cam').textContent = '📷 ligar câmera'; }
+function agenda(){ if(stream) video.requestVideoFrameCallback ? video.requestVideoFrameCallback(quadroCam) : requestAnimationFrame(quadroCam); }
+function quadroCam(){
+  if(!stream) return;
+  let t0 = performance.now(); if(t0 <= ultimoTs) t0 = ultimoTs + 0.01; ultimoTs = t0;
+  if(modo() === 'longe'){
+    if(pl){ const rc = pl.detectForVideo(video, t0); const t1 = performance.now(); amostras.push(t1 - t0); if(amostras.length > 60) amostras.shift(); leCorpo(rc, t1);
+      if(fl && (nQ++ % 3) === 0){ const rf = fl.detectForVideo(video, t0 + 0.005); leRosto(rf, performance.now()); }
+      $('lat').textContent = 'modelo ' + Math.round([...amostras].sort((a, b) => a - b)[amostras.length >> 1]) + ' ms'; }
+    agenda(); return;
+  }
+  if(!hl){ agenda(); return; }
+  const r = hl.detectForVideo(video, t0); const t1 = performance.now(); amostras.push(t1 - t0); if(amostras.length > 60) amostras.shift();
+  leMaos(r, t1);
+  // rosto a cada 3 quadros (o aceno é mais lento que a batida da mão)
+  if(fl && ($('cabeca').checked || $('boca').checked) && (nQ++ % 3) === 0){ const rf = fl.detectForVideo(video, t0 + 0.005); leRosto(rf, performance.now()); }
+  $('lat').textContent = 'modelo ' + Math.round([...amostras].sort((a, b) => a - b)[amostras.length >> 1]) + ' ms';
+  agenda();
+}
+function leMaos(r, t){
+  const M = cover(), vistas = new Set();
+  const todas = (r.landmarks || []).map(lm => lm.map(p => naTela(p, M)));
+  const chaves = todas.length === 2 ? (todas[0][0].x <= todas[1][0].x ? ['esq', 'dir'] : ['dir', 'esq'])
+    : todas.map(pts => { let melhor = null, dm = W * 0.3; for(const [c, mo] of maos){ if(!mo.pts) continue; const d = Math.hypot(mo.pts[0].x - pts[0].x, mo.pts[0].y - pts[0].y); if(d < dm){ dm = d; melhor = c; } } return melhor || (pts[0].x < W / 2 ? 'esq' : 'dir'); });
+  todas.forEach((pts, i) => {
+    const c = chaves[i]; vistas.add(c);
+    if(!maos.has(c)) maos.set(c, {det: B.golpe(), rastro: []});
+    const mo = maos.get(c); mo.pts = pts;
+    mo.tam = Math.hypot(pts[9].x - pts[0].x, pts[9].y - pts[0].y);
+    // a "baqueta": o nó do dedo médio (estável); a peça é escolhida pela mão inteira (meio entre pulso e pontas)
+    const p = pts[9]; mo.bruto = {x: (pts[9].x + pts[12].x) / 2, y: (pts[9].y + pts[12].y) / 2}; mo.ponta = naMira(mo.bruto);
+    const res = mo.det(p.y, t, mo.tam, p.x); mo.vy = res.vy;
+    mo.rastro.push({x: mo.ponta.x, y: mo.ponta.y, t}); while(mo.rastro.length && t - mo.rastro[0].t > 250) mo.rastro.shift();
+    (mo.hist = mo.hist || []).push({x: mo.bruto.x, y: mo.bruto.y, t}); while(mo.hist.length && t - mo.hist[0].t > 1600) mo.hist.shift();
+    mo.alvo = B.pecaEm(mo.ponta, KIT);
+    if(TEL.on) TEL.amostras.push({c, t: Math.round(t), y: Math.round(p.y), vy: +res.vy.toFixed(2), tam: Math.round(mo.tam)});
+    if(res.bate) bate(mo, c, res);
+  });
+  for(const c of [...maos.keys()]) if(!vistas.has(c)) maos.delete(c);
+}
+// longe: mãos pelos punhos, pés pelas pontas, kit em volta dos ombros
+const visivel = p => p && (p.visibility == null || p.visibility > 0.5);
+function bate(mo, c, res){
+  let id = mo.alvo;
+  if(id === 'chimbal' && (modo() === 'longe' ? corpo.chimbalPe : ($('boca').checked && rosto.aberta))) id = 'chimbalAberto';
+  if(id){ toca(id, res.bate.vel); mo.ultimaPeca = {id, t: performance.now()}; }
+  const corpoXY = modo() === 'longe' && corpo.R && mo.bruto ? {dx: +((mo.bruto.x - corpo.R.om.x) / corpo.R.ombros).toFixed(2), dy: +((mo.bruto.y - corpo.R.om.y) / corpo.R.tronco).toFixed(2)} : {};
+  AULA.batida(c, id, corpoXY, performance.now());
+  TEL.ev(Object.assign({tipo: 'batida', c, peca: id, vel: +res.bate.vel.toFixed(2), pico: +res.bate.pico.toFixed(1), curso: +res.bate.curso.toFixed(2), x: Math.round(mo.ponta.x), y: Math.round(mo.ponta.y), modo: modo()}, corpoXY));
+}
+function leCorpo(r, t){
+  const lm = r && r.landmarks && r.landmarks[0];
+  if(!lm){ corpo.pts = null; maos.clear(); return; }
+  const M = cover(), pts = lm.map(p => Object.assign(naTela(p, M), {visibility: p.visibility}));
+  corpo.pts = pts;
+  // o kit segue os ombros devagar (inclinar pra bater não arrasta as peças)
+  const R = B.regua(pts);
+  if(!corpo.R) corpo.R = R; else { const a = 0.06; corpo.R = {om: {x: corpo.R.om.x + a * (R.om.x - corpo.R.om.x), y: corpo.R.om.y + a * (R.om.y - corpo.R.om.y)}, ombros: corpo.R.ombros + a * (R.ombros - corpo.R.ombros), tronco: corpo.R.tronco + a * (R.tronco - corpo.R.tronco)}; }
+  if(!KIT.length) KIT = B.kit(W, H);
+  const tam = 0.2 * corpo.R.tronco, vistas = new Set();
+  for(const [c, pu, ind] of [['esq', 15, 19], ['dir', 16, 20]]){
+    if(!visivel(pts[pu])) continue; vistas.add(c);
+    if(!maos.has(c)) maos.set(c, {det: B.golpe(), rastro: []});
+    const mo = maos.get(c), p = {x: (pts[pu].x + pts[ind].x) / 2, y: (pts[pu].y + pts[ind].y) / 2};
+    mo.bruto = p; mo.ponta = naMira(p); mo.tam = tam; mo.pts = null;
+    const res = mo.det(p.y, t, tam, p.x); mo.vy = res.vy;
+    mo.rastro.push({x: mo.ponta.x, y: mo.ponta.y, t}); while(mo.rastro.length && t - mo.rastro[0].t > 250) mo.rastro.shift();
+    (mo.hist = mo.hist || []).push({x: p.x, y: p.y, t}); while(mo.hist.length && t - mo.hist[0].t > 1600) mo.hist.shift();
+    mo.alvo = B.pecaEm(mo.ponta, KIT);
+    if(TEL.on) TEL.amostras.push({c, t: Math.round(t), y: Math.round(p.y), x: Math.round(p.x), vy: +res.vy.toFixed(2), tam: Math.round(tam)});
+    if(res.bate) bate(mo, c, res);
+  }
+  for(const c of [...maos.keys()]) if(!vistas.has(c)) maos.delete(c);
+  // pés: direito = bumbo; esquerdo = pedal do chimbal (abre/fecha) + "tchik" ao pisar
+  for(const [lado, ponta] of [['dir', 32], ['esq', 31]]){
+    const pe = pts[ponta]; if(!visivel(pe)){ corpo.pes[lado] = null; continue; }
+    const tp = B.reguaPe(pts, lado), res = corpo.pe[lado](pe.y, t, tp); corpo.pes[lado] = {x: pe.x, y: pe.y, vy: res.vy};
+    if(lado === 'esq'){ const pd = corpo.pedal(pe.y, t, tp); if(pd.aberto !== corpo.chimbalPe){ corpo.chimbalPe = pd.aberto; AULA.pedal(pd.aberto); TEL.ev({tipo: 'pedalChimbal', aberto: pd.aberto, sobe: +pd.sobe.toFixed(2)}); } corpo.pes.esq.sobe = pd.sobe; }
+    if(res.bate){
+      if(lado === 'dir'){ toca('bumbo', Math.min(1, res.bate.vel + 0.15)); rosto.flash = performance.now(); AULA.batida('pe', 'bumbo', {}, performance.now()); }
+      else { toca('pedal', res.bate.vel); corpo.flashPedal = performance.now(); }
+      TEL.ev({tipo: lado === 'dir' ? 'bumbo' : 'tchik', origem: 'pe', vel: +res.bate.vel.toFixed(2), pico: +res.bate.pico.toFixed(2), curso: +res.bate.curso.toFixed(2)});
+    }
+    if(TEL.on) TEL.amostras.push({c: 'pe-' + lado, t: Math.round(t), y: Math.round(pe.y), vy: +res.vy.toFixed(2), tam: Math.round(tp), vis: +(pe.visibility || 0).toFixed(2)});
+  }
+}
+function leRosto(r, t){
+  const lm = r && r.faceLandmarks && r.faceLandmarks[0];
+  if(!lm){ rosto.visto = false; return; }
+  const M = cover(), q = i => naTela(lm[i], M), pts = []; [1, 10, 152, 13, 14].forEach(i => { pts[i] = q(i); });
+  rosto.visto = true; rosto.nariz = pts[1]; rosto.alt = B.alturaRosto(pts);
+  const b = rosto.boca(pts); if(b.aberta && !rosto.aberta) rosto.abriuEm = performance.now(); rosto.aberta = b.aberta; rosto.r = b.r; rosto.vistoEm = performance.now();
+  const res = rosto.det(pts[1].y, t, rosto.alt); rosto.vy = res.vy;
+  if(res.bate && $('cabeca').checked && modo() === 'perto'){ toca('bumbo', Math.min(1, res.bate.vel + 0.15)); rosto.flash = performance.now(); AULA.batida('pe', 'bumbo', {}, performance.now()); TEL.ev({tipo: 'bumbo', origem: 'cabeca', vel: +res.bate.vel.toFixed(2), pico: +res.bate.pico.toFixed(2)}); }
+  if(TEL.on) TEL.rosto.push({t: Math.round(t), y: Math.round(pts[1].y), vy: +res.vy.toFixed(2), alt: Math.round(rosto.alt), boca: +b.r.toFixed(3)});
+}
+document.addEventListener('keydown', e => { if(e.code === 'Space' && !e.repeat){ e.preventDefault(); ligaSom().then(() => { toca('bumbo', 0.9); rosto.flash = performance.now(); AULA.batida('pe', 'bumbo', {}, performance.now()); TEL.ev({tipo: 'bumbo', origem: 'espaco'}); }); } });
+
+// ---------- desenho ----------
+function redimensiona(){ dpr = window.devicePixelRatio || 1; const r = tela.getBoundingClientRect(); W = r.width; H = r.height; tela.width = W * dpr; tela.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); KIT = B.kit(W, H); }
+const OSSOS_CORPO = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 29], [29, 31], [27, 31], [28, 30], [30, 32], [28, 32], [15, 19], [16, 20]];
+window.addEventListener('resize', redimensiona);
+const OSSOS = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
+function desenha(){
+  const agora = performance.now();
+  g.clearRect(0, 0, W, H);
+  if($('verCam').checked && stream && video.videoWidth){ const M = cover(); g.save(); g.globalAlpha = 0.35; g.translate(W, 0); g.scale(-1, 1); g.drawImage(video, M.ox, M.oy, M.vw * M.s, M.vh * M.s); g.restore(); }
+  const mirando = new Set([...maos.values()].map(m => m.alvo).filter(Boolean));
+  for(const p of KIT){
+    const f = FLASH[p.id], k = f ? Math.max(0, 1 - (agora - f.t) / 220) : 0;
+    g.beginPath(); g.ellipse(p.cx, p.cy, p.rx * (1 + 0.06 * k), p.ry * (1 + 0.06 * k), 0, 0, 7);
+    g.fillStyle = p.cor; g.globalAlpha = 0.1 + (mirando.has(p.id) ? 0.12 : 0) + k * 0.75 * (f ? f.vel : 0); g.fill(); g.globalAlpha = 1;
+    g.lineWidth = mirando.has(p.id) ? 3 : 1.5; g.strokeStyle = p.cor; g.stroke(); g.lineWidth = 1;
+    g.fillStyle = k > 0.3 ? '#0b0b0d' : p.cor; g.font = 'bold 17px ui-monospace,Menlo,monospace'; g.textAlign = 'center';
+    g.fillText(p.nome + (p.id === 'chimbal' && (modo() === 'longe' ? corpo.chimbalPe : rosto.aberta && $('boca').checked) ? ' (aberto)' : ''), p.cx, p.cy + 6);
+  }
+  // bumbo: faixa embaixo, acende no aceno
+  const kb = Math.max(0, 1 - (agora - rosto.flash) / 250);
+  g.fillStyle = 'rgba(232,69,30,' + (0.12 + 0.7 * kb) + ')'; g.fillRect(W * 0.38, H - 34, W * 0.24, 26);
+  g.fillStyle = kb > 0.3 ? '#0b0b0d' : 'rgba(233,233,228,.7)'; g.font = 'bold 14px ui-monospace,Menlo,monospace'; g.textAlign = 'center';
+  g.fillText(modo() === 'longe' ? 'bumbo · pé direito ou espaço' : 'bumbo · aceno de cabeça ou espaço', W / 2, H - 16);
+  if(modo() === 'longe' && corpo.pts){
+    g.strokeStyle = 'rgba(233,233,228,.35)'; g.lineWidth = 2; g.beginPath(); for(const [a, b] of OSSOS_CORPO){ const p = corpo.pts[a], q = corpo.pts[b]; if(visivel(p) && visivel(q)){ g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); } } g.stroke(); g.lineWidth = 1;
+    const pd = corpo.pes.dir, pe = corpo.pes.esq, kp = Math.max(0, 1 - (agora - corpo.flashPedal) / 200);
+    if(pd){ g.fillStyle = 'rgba(232,69,30,' + (0.35 + 0.6 * kb) + ')'; g.beginPath(); g.arc(pd.x, pd.y, 16 + 8 * kb, 0, 7); g.fill(); g.fillStyle = '#e9e9e4'; g.font = '12px ui-monospace,Menlo,monospace'; g.fillText('bumbo', pd.x, pd.y + 34); }
+    if(pe){ g.fillStyle = corpo.chimbalPe ? 'rgba(214,210,122,.9)' : 'rgba(214,210,122,' + (0.3 + 0.6 * kp) + ')'; g.beginPath(); g.arc(pe.x, pe.y, 16, 0, 7); g.fill(); g.fillStyle = '#e9e9e4'; g.font = '12px ui-monospace,Menlo,monospace'; g.fillText(corpo.chimbalPe ? 'chimbal aberto' : 'chimbal fechado', pe.x, pe.y + 34); }
+  } else if(modo() === 'longe' && stream){ g.fillStyle = 'rgba(233,233,228,.6)'; g.font = '16px ui-monospace,Menlo,monospace'; g.fillText('afaste-se até o corpo inteiro (com os pés) aparecer', W / 2, H / 2); }
+  if(rosto.visto && rosto.nariz){ g.fillStyle = 'rgba(233,233,228,.5)'; g.beginPath(); g.arc(rosto.nariz.x, rosto.nariz.y, 5, 0, 7); g.fill(); }
+  // mãos: esqueleto, rastro da batida e a "baqueta"
+  for(const [c, mo] of maos){
+    if(!mo.ponta) continue; const cor = c === 'dir' ? '255,138,76' : '95,179,255';
+    if(mo.pts){ g.strokeStyle = 'rgba(' + cor + ',.45)'; g.lineWidth = 1.5; g.beginPath(); for(const [a, b] of OSSOS){ g.moveTo(mo.pts[a].x, mo.pts[a].y); g.lineTo(mo.pts[b].x, mo.pts[b].y); } g.stroke(); }
+    mo.rastro.forEach((q, i) => { g.fillStyle = 'rgba(' + cor + ',' + (0.1 + 0.5 * i / mo.rastro.length) + ')'; g.beginPath(); g.arc(q.x, q.y, 3, 0, 7); g.fill(); });
+    const bateu = mo.ultimaPeca && agora - mo.ultimaPeca.t < 150;
+    if(mo.bruto && (MIRA.A || miraPadrao())){ g.fillStyle = 'rgba(' + cor + ',.3)'; g.beginPath(); g.arc(mo.bruto.x, mo.bruto.y, 6, 0, 7); g.fill(); }
+    g.fillStyle = bateu ? '#fff' : 'rgb(' + cor + ')'; g.beginPath(); g.arc(mo.ponta.x, mo.ponta.y, bateu ? 16 : 12, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.lineWidth = 1;
+  }
+  AULA.desenha(agora);
+  requestAnimationFrame(desenha);
+}
+
+// ---------- 🎮 aulas: onboarding em fases, legível a 2 m, avança sozinho ao acertar ----------
+const NOMES_PECA = {caixa: 'CAIXA', chimbal: 'CHIMBAL', tom1: 'TOM 1', tom2: 'TOM 2', surdo: 'SURDO', prato: 'PRATO', conducao: 'CONDUÇÃO', bumbo: 'BUMBO'};
+const MAO = {esq: 'mão esquerda', dir: 'mão direita'};
+const rock = (n, fn) => { const r = []; for(let i = 0; i < n; i++) r.push(...fn(i)); return r; };
+const FASES = [
+  {tipo: 'enquadrar', titulo: 'Enquadre o corpo', texto: 'Sente-se a uns 2 m, de frente. Da cabeça aos pés na imagem.'},
+  {tipo: 'mira', peca: 'caixa', mao: 'esq', texto: 'Leve a mão ESQUERDA até onde você bateria na CAIXA. Abra a boca para confirmar (ou fique parado 1,5 s).'},
+  {tipo: 'mira', peca: 'chimbal', mao: 'esq', texto: 'Mão ESQUERDA onde fica o CHIMBAL (à esquerda da caixa, um pouco mais alto). Abra a boca para confirmar (ou fique parado 1,5 s).'},
+  {tipo: 'mira', peca: 'surdo', mao: 'dir', texto: 'Mão DIREITA onde fica o SURDO (à direita, baixo). Abra a boca para confirmar (ou fique parado 1,5 s).'},
+  {tipo: 'mira', peca: 'tom1', mao: 'esq', texto: 'Mão ESQUERDA no TOM 1 (na frente, mais alto que a caixa). Abra a boca para confirmar (ou fique parado 1,5 s).'},
+  {tipo: 'mira', peca: 'tom2', mao: 'dir', texto: 'Mão DIREITA no TOM 2 (ao lado do tom 1). Abra a boca para confirmar (ou fique parado 1,5 s).'},
+  {tipo: 'mira', peca: 'prato', mao: 'esq', texto: 'Mão ESQUERDA no PRATO (alto, à esquerda). Abra a boca para confirmar (ou fique parado 1,5 s).'},
+  {tipo: 'mira', peca: 'conducao', mao: 'dir', texto: 'Mão DIREITA na CONDUÇÃO (alta, à direita). Abra a boca para confirmar (ou fique parado 1,5 s).'},
+  {tipo: 'conta', peca: 'bumbo', n: 4, titulo: 'Bumbo', texto: 'Pise 4 vezes com a ponta do pé direito (ou aperte espaço).'},
+  {tipo: 'pedal', n: 3, titulo: 'Pedal do chimbal', texto: 'Levante a ponta do pé esquerdo (abre) e pise de novo (fecha). 3 vezes.'},
+  {tipo: 'ritmo', titulo: 'No tempo', bpm: 70, mede: true, texto: 'Bata na CAIXA junto com cada clique. Para trocar de peça, leve a mão de lado ou por cima: só a descida reta toca.',
+    notas: rock(8, i => [{b: i, peca: 'caixa'}])},
+  {tipo: 'ritmo', titulo: 'Bumbo e caixa', bpm: 70, texto: 'Bumbo (pé direito) no 1 e no 3, caixa no 2 e no 4.',
+    notas: rock(8, i => [{b: i, peca: i % 2 ? 'caixa' : 'bumbo'}])},
+  {tipo: 'ritmo', titulo: 'Levada de rock', bpm: 70, texto: 'Chimbal (esquerda) em todo tempo + bumbo no 1 e 3 + caixa (direita) no 2 e 4.',
+    notas: rock(8, i => [{b: i, peca: 'chimbal'}, {b: i, peca: i % 2 ? 'caixa' : 'bumbo'}])},
+  {tipo: 'ritmo', titulo: 'Virada', bpm: 70, texto: 'Desça pelos tambores: tom 1, tom 2, surdo, surdo… e termine no prato com bumbo.',
+    notas: [{b: 0, peca: 'tom1'}, {b: 1, peca: 'tom2'}, {b: 2, peca: 'surdo'}, {b: 3, peca: 'surdo'}, {b: 4, peca: 'prato'}, {b: 4, peca: 'bumbo'}]},
+  {tipo: 'livre', titulo: 'Livre!', texto: 'Kit no seu corpo. Toque o que quiser. (🎮 aulas recomeça)'}
+];
+const AULA = {on: false, i: 0, f: null, n: 0, cal: {}, fb: '', fbT: 0, fbCor: '#fff', atraso: 90, ritmo: null, enq: 0, pedalAb: false,
+  liga(i){ this.on = true; this.i = i == null ? 0 : i; this.entra(); $('aula').style.display = 'block'; $('aulas').classList.add('on'); },
+  sai(){ this.on = false; this.ritmo = null; $('aula').style.display = 'none'; $('aulas').classList.remove('on'); },
+  entra(){ const f = this.f = FASES[this.i]; this.n = 0; this.ritmo = null; this.enq = 0; this.pedalAb = false; this.fb = '';
+    this.t0 = performance.now(); if(f.tipo === 'mira' && FASES.findIndex(q => q.tipo === 'mira') === this.i) this.miraNovos = [];
+    if(f.tipo === 'ritmo') this.comecaRitmo(f);
+    this.mostra(); TEL.ev({tipo: 'aula', fase: this.i, nome: f.titulo || f.peca}); },
+  titulo(){ const f = this.f, k = this.i + 1 + '/' + FASES.length + ' · '; return k + (f.tipo === 'mira' ? 'Mira: ' + NOMES_PECA[f.peca] : f.titulo); },
+  mostra(){ const f = this.f; $('aulaT').textContent = this.titulo(); $('aulaP').textContent = f.texto;
+    const tot = f.n || 0; $('aulaProg').textContent = tot ? '●'.repeat(Math.min(tot, this.n)) + '○'.repeat(Math.max(0, tot - this.n)) : '';
+    $('aulaFb').textContent = this.fb; $('aulaFb').style.color = this.fbCor; },
+  diz(t, cor){ this.fb = t; this.fbCor = cor || '#fff'; this.fbT = performance.now(); this.mostra(); },
+  passa(msg){ this.diz(msg || '✓ boa!', '#7bd88f'); const i = this.i; setTimeout(() => { if(this.on && this.i === i && i < FASES.length - 1){ this.i++; this.entra(); } }, 1400); this.f = Object.assign({}, this.f, {tipo: 'feito'}); },
+  // mira: confirma o ponto (boca abrindo ou mão parada 1,5 s) e refaz a correção a partir do 3º alvo
+  confirmaMira(f, mo, como){
+    const h = mo.hist.filter(q => q.t > performance.now() - 250), m = {x: h.reduce((a, q) => a + q.x, 0) / h.length, y: h.reduce((a, q) => a + q.y, 0) / h.length};
+    const k = B.PECAS.find(z => z.id === f.peca), par = {de: entradaMira(m), para: {x: k.x, y: k.y}};
+    this.miraNovos = (this.miraNovos || []).filter(q => q.peca !== f.peca); this.miraNovos.push(Object.assign(par, {peca: f.peca}));
+    const A = B.ajustaAfim(this.miraNovos);
+    if(A){ MIRA.A = A; MIRA.pares = this.miraNovos; localStorage.setItem(chaveMira(), JSON.stringify({pares: this.miraNovos})); }
+    const erro = A ? Math.round(B.erroAfim(A, this.miraNovos) * 1000) / 10 : null;   // % da tela
+    TEL.ev({tipo: 'mira', peca: f.peca, como, de: {x: +par.de.x.toFixed(3), y: +par.de.y.toFixed(3)}, n: this.miraNovos.length, erro});
+    this.passa(NOMES_PECA[f.peca] + ' ✓' + (this.miraNovos.length >= 3 ? ' · mira corrigida' : ''));
+  },
+  batida(c, id, xy, t){
+    if(!this.on || !this.f) return; const f = this.f;
+    if(f.tipo === 'conta'){ if(id === f.peca){ this.n++; this.mostra(); if(this.n >= f.n) this.passa(); } return; }
+    if(f.tipo === 'ritmo' && this.ritmo){
+      const peca = id === 'chimbalAberto' ? 'chimbal' : id, r = B.julga(t - this.atraso, peca, this.ritmo.esperadas, 130, f.mede ? 420 : 230);
+      if(r.nota === 'certo'){ this.ritmo.ok++; this.diz('certo!', '#7bd88f'); } else if(r.nota === 'quase'){ this.ritmo.quase++; this.diz(r.erro > 0 ? 'quase (atrasado)' : 'quase (adiantado)', '#ffd65a'); }
+      else if(peca) { this.ritmo.fora++; this.diz(peca === 'bumbo' || !id ? 'fora' : 'fora (' + (NOMES_PECA[peca] || peca) + ')', '#ff7a6a'); }
+      if(r.erro != null) this.ritmo.erros.push(r.erro);
+    }
+  },
+  pedal(aberto){ if(!this.on || !this.f || this.f.tipo !== 'pedal') return;
+    if(aberto){ this.pedalAb = true; this.diz('aberto… agora pise', '#ffd65a'); } else if(this.pedalAb){ this.pedalAb = false; this.n++; this.diz('fechou ✓', '#7bd88f'); if(this.n >= this.f.n) this.passa(); } },
+  comecaRitmo(f){
+    ligaSom(); const beat = 60 / f.bpm, agora = performance.now(), t0 = agora + 4 * beat * 1000 + 600;   // 4 cliques de contagem
+    const esperadas = f.notas.map(n => ({t: t0 + n.b * beat * 1000, peca: n.peca}));
+    const ultimo = Math.max(...f.notas.map(n => n.b));
+    // cliques pelo relógio do áudio: contagem + o trecho
+    const ctxDe = tp => ctx.currentTime + (tp - performance.now()) / 1000;
+    for(let k = -4; k <= ultimo; k++){ const tp = t0 + k * beat * 1000; SONS.clique(Math.max(ctx.currentTime, ctxDe(tp)), (k % 4 + 4) % 4 === 0 ? 1 : 0.45); }
+    this.ritmo = {f, t0, beat, esperadas, fim: t0 + (ultimo + 1.2) * beat * 1000, ok: 0, quase: 0, fora: 0, erros: []};
+    this.diz('prepare… 4 cliques e começa', '#e9e9e4');
+  },
+  tick(agora){
+    if(!this.on || !this.f) return; const f = this.f;
+    if(f.tipo === 'enquadrar'){
+      const p = corpo.pts, dentro = q => q && visivel(q) && q.x > 0 && q.x < W && q.y > 0 && q.y < H;
+      // aceita qualquer distância e ângulo: basta ver cabeça, ombros e as duas mãos (a mira corrige o resto); pés são opcionais
+      const ok = modo() === 'perto' ? maos.size === 2 : p && [0, 11, 12, 15, 16].every(i => dentro(p[i]));
+      const pes = p && [31, 32].every(i => dentro(p[i]));
+      if(ok){ if(!this.enq) this.enq = agora; this.diz(modo() === 'perto' || pes ? 'ótimo, segure…' : 'ok (sem os pés: bumbo no espaço)', '#7bd88f'); if(agora - this.enq > 1500) this.passa('enquadrado ✓'); }
+      else { this.enq = 0; const falta = modo() === 'perto' ? 'mostre as duas mãos' : !p ? 'não vejo você ainda' : !dentro(p[0]) ? 'falta a cabeça' : 'faltam as mãos: afaste um pouco'; if(agora - this.fbT > 700) this.diz(falta, '#ffd65a'); }
+    }
+    if(f.tipo === 'mira'){
+      const mo = maos.get(f.mao);
+      if(!mo || !mo.hist || !mo.hist.length){ if(agora - this.fbT > 700) this.diz('não vejo a ' + MAO[f.mao], '#ffd65a'); }
+      else if(agora - this.t0 > 1000){
+        const boca = rosto.abriuEm && rosto.abriuEm > this.t0 + 600 && agora - rosto.abriuEm < 400;
+        const h = mo.hist.filter(q => q.t > agora - 1500), xs = h.map(q => q.x), ys = h.map(q => q.y);
+        const parado = h.length > 8 && h[0].t < agora - 1400 && Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) < 0.35 * (mo.tam || 40);
+        if(boca) this.confirmaMira(f, mo, 'boca'); else if(parado && agora - this.t0 > 2500) this.confirmaMira(f, mo, 'parado');
+        else if(agora - this.fbT > 900) this.diz(rosto.vistoEm && agora - rosto.vistoEm < 1000 ? 'no alvo? abra a boca 😮' : 'no alvo? fique parado…', '#e9e9e4');
+      }
+    }
+    if(f.tipo === 'ritmo' && this.ritmo && agora > this.ritmo.fim){
+      const r = this.ritmo, tot = r.esperadas.length;
+      // fase que mede: o atraso da câmera vira a mediana dos erros, e a nota é refeita já descontando ele
+      if(f.mede && r.erros.length >= 3){ const e = r.erros.slice().sort((a, b) => a - b), med = e[e.length >> 1];
+        this.atraso = Math.max(0, Math.min(400, this.atraso + med));
+        r.ok = r.erros.filter(x => Math.abs(x - med) <= 130).length; r.quase = r.erros.filter(x => Math.abs(x - med) > 130 && Math.abs(x - med) <= 230).length; }
+      const nota = (r.ok + 0.5 * r.quase) / tot;
+      TEL.ev({tipo: 'ritmoFim', fase: this.i, ok: r.ok, quase: r.quase, fora: r.fora, tot, atraso: Math.round(this.atraso), erros: r.erros.map(Math.round)});
+      this.ritmo = null;
+      if(nota >= 0.6) this.passa('✓ ' + r.ok + ' certos, ' + r.quase + ' quase, de ' + tot);
+      else { this.diz(r.ok + ' certos, ' + r.quase + ' quase, de ' + tot + ' — de novo!', '#ffd65a'); setTimeout(() => { if(this.on && this.f === f) this.comecaRitmo(f); }, 1800); }
+    }
+  },
+  desenha(agora){
+    this.tick(agora); if(!this.on || !this.f) return; const f = this.f;
+    // fase de montar o kit: a peça-alvo pisca e as batidas já dadas aparecem
+    if(f.tipo === 'mira'){ const k = KIT.find(z => z.id === f.peca); if(k){ const pul = 0.5 + 0.5 * Math.sin(agora / 180);
+      g.strokeStyle = 'rgba(255,214,90,' + (0.5 + 0.5 * pul) + ')'; g.lineWidth = 5; g.beginPath(); g.ellipse(k.cx, k.cy, k.rx * (1.15 + 0.1 * pul), k.ry * (1.15 + 0.1 * pul), 0, 0, 7); g.stroke(); g.lineWidth = 1;
+      g.fillStyle = '#ffd65a'; g.font = 'bold 22px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText('🎯 ' + NOMES_PECA[f.peca], k.cx, k.cy - k.ry - 18); } }
+    // ritmo: trilha com as notas vindo da direita até a linha
+    if(this.ritmo){ const r = this.ritmo, y0 = H * 0.42, x0 = W * 0.18, pxB = W * 0.14;
+      g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, y0 - 40, W, 80); g.fillStyle = '#ffd65a'; g.fillRect(x0 - 2, y0 - 46, 4, 92);
+      const cores = {caixa: '#e9e9e4', chimbal: '#d6d27a', bumbo: '#e8451e', tom1: '#6fa8ff', tom2: '#8f7dff', surdo: '#ff8a5c', prato: '#e8c35a'};
+      const dy = {chimbal: -22, prato: -22, tom1: -22, tom2: -22, caixa: 0, surdo: 0, bumbo: 22};
+      for(const e of r.esperadas){ const x = x0 + (e.t - agora) / (r.beat * 1000) * pxB; if(x < -40 || x > W + 40) continue;
+        g.globalAlpha = e.feita ? 0.25 : 1; g.fillStyle = cores[e.peca] || '#fff'; g.beginPath(); g.arc(x, y0 + (dy[e.peca] || 0), 17, 0, 7); g.fill(); g.globalAlpha = 1;
+        g.fillStyle = '#0b0b0d'; g.font = 'bold 11px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText((NOMES_PECA[e.peca] || '').slice(0, 5), x, y0 + (dy[e.peca] || 0) + 4); }
+    }
+  }
+};
+$('aulas').onclick = async () => { if(AULA.on) return AULA.sai(); if(!stream) await ligaCamera(); AULA.liga(0); };
+$('mira').onclick = async () => { if(!stream) await ligaCamera(); AULA.liga(FASES.findIndex(q => q.tipo === 'mira')); };
+$('aulaRep').onclick = () => AULA.entra();
+$('aulaPula').onclick = () => { if(AULA.i < FASES.length - 1){ AULA.i++; AULA.entra(); } };
+$('aulaSai').onclick = () => AULA.sai();
+// recado do Claude na tela (servidor local de teste): letra grande pra ler de longe
+if(new URLSearchParams(location.search).has('guia')) setInterval(() => fetch('/guia-msg', {cache: 'no-store'}).then(r => r.ok ? r.text() : '').then(t => { t = (t || '').trim(); $('recado').textContent = t; $('recado').style.display = t ? 'block' : 'none'; }).catch(() => {}), 1500);
+
+// ---------- telemetria (só com ?guia, pro servidor local de teste) ----------
+const TEL = {on: new URLSearchParams(location.search).has('guia'), eventos: [], amostras: [], rosto: [], ev(e){ if(this.on){ e.t = Math.round(performance.now()); this.eventos.push(e); } }};
+if(TEL.on){ setInterval(() => {
+  const pacote = {t: Math.round(performance.now()), pagina: 'bateria', modo: modo(), cam: !!stream, tela: [Math.round(W), Math.round(H)], eventos: TEL.eventos.splice(0), amostras: TEL.amostras.splice(0), rosto: TEL.rosto.splice(0)};
+  fetch('/telemetria', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(pacote), keepalive: true}).catch(() => {});
+}, 300); document.title = '● guia · ' + document.title; }
+
+// ---------- controles ----------
+$('cam').onclick = () => stream ? desligaCamera() : ligaCamera();
+$('cam2').onclick = ligaCamera;
+$('fecha').onclick = () => { $('aviso').style.display = 'none'; ligaSom(); };
+$('metro').onchange = () => ligaSom();
+$('dist').value = localStorage.getItem('mscth-bateria-dist') || 'longe';
+$('dist').onchange = async () => { localStorage.setItem('mscth-bateria-dist', modo()); maos.clear(); corpo.R = null; corpo.pts = null; carregaMira(); redimensiona(); if(stream) await carregaModelos(); };
+carregaMira(); redimensiona(); requestAnimationFrame(desenha);
+</script>
+</body>
+</html>

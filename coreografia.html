@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mscth · coreografia: a música vira gesto (simulação)</title>
+<link rel="icon" href="favicon.svg">
+<style>
+  :root{--accent:#e8451e;--ink:#e9e9e4;--ink2:#b9b9b2;--ink3:#8a8a82;--ink4:#5f5f58;--edge:rgba(255,255,255,.09);--E:#5fb3ff;--D:#ff8a4c}
+  html,body{margin:0;height:100%;background:#0b0b0d;color:var(--ink);font-family:ui-monospace,Menlo,monospace;overflow:hidden}
+  body{display:flex;flex-direction:column}
+  header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--edge);font-size:13px}
+  header a{color:var(--ink3);text-decoration:none}
+  header b{font-weight:600}
+  button,select{background:#1a1a1e;color:#f1f1ea;border:1px solid #3a3a40;border-radius:4px;padding:6px 11px;font:inherit;cursor:pointer}
+  button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 24%,#1a1a1e)}
+  label{color:var(--ink2);display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+  input{accent-color:var(--accent)}
+  #corpo{flex:1;min-height:0;display:flex}
+  #palco{position:relative;flex:1;min-width:0}
+  canvas{display:block;width:100%;height:100%}
+  aside{width:330px;flex:none;border-left:1px solid var(--edge);padding:12px 14px;overflow:auto;font-size:12px;line-height:1.55;color:var(--ink2)}
+  aside h3{font-size:12px;font-weight:600;color:var(--ink);margin:14px 0 6px;letter-spacing:.03em}
+  aside h3:first-child{margin-top:0}
+  table{border-collapse:collapse;width:100%}
+  td,th{padding:3px 4px;border-bottom:1px solid var(--edge);text-align:right}
+  th{color:var(--ink3);font-weight:400}
+  td:first-child,th:first-child{text-align:left}
+  .E{color:var(--E)} .D{color:var(--D)}
+  .ok{color:#7bd88f} .atencao{color:#f0b84a} .ruim{color:#ff6b5a}
+  .nota{color:var(--ink3);font-size:11px}
+  ul{margin:4px 0;padding-left:16px}
+  li{margin:3px 0}
+  #carga{color:var(--ink3)}
+</style>
+</head>
+<body>
+<header>
+  <a href="desenho.html">← desenho sonoro</a>
+  <b>coreografia</b><span style="color:var(--ink4)">a música vira gesto · simulação</span>
+  <label>música <select id="musica"><option value="jb">Jingle Bells</option><option value="fe">Für Elise (1ª parte)</option></select></label>
+  <button id="toca">▶ tocar</button>
+  <label>andamento <select id="andamento"><option value="0.5">50%</option><option value="0.75">75%</option><option value="1" selected>100%</option></select></label>
+  <label title="compara com uma mão só tocando toda a melodia"><input type="checkbox" id="umaMao"> uma mão só</label>
+  <label><input type="checkbox" id="levada" checked> levada da cabeça (baixo + acorde)</label>
+  <span id="carga"></span>
+</header>
+<div id="corpo">
+  <div id="palco"><canvas id="tela" aria-label="simulação: cabeça no leque harmônico e duas mãos tocando o teclado"></canvas></div>
+  <aside id="painel"></aside>
+</div>
+<script src="tunel/midi-parse.js?v=20261209"></script>
+<script src="tunel/tensao.js?v=20261224"></script>
+<script src="tunel/jingle-bells.js"></script>
+<script src="tunel/fur-elise.js"></script>
+<script src="desenho/mapa.js?v=20261224c"></script>
+<script src="desenho/som.js?v=20261224b"></script>
+<script src="desenho/salamander.js?v=20261224"></script>
+<script src="desenho/coreografia.js?v=20261224"></script>
+<script>
+'use strict';
+const C = window.COREO, D = window.DESENHO, $ = id => document.getElementById(id);
+const MUSICAS = {
+  jb: {dados: () => window.JINGLE_BELLS, key: {tonic: 0, mode: 'maior'}, mel: n => n.tr === 0, har: n => n.tr >= 1, fim: 1e9, nomeTom: 'Dó maior'},
+  fe: {dados: () => window.FUR_ELISE, key: {tonic: 9, mode: 'menor'}, mel: n => n.tr === 1, har: n => n.tr === 2, fim: 34, nomeTom: 'Lá menor'},
+};
+let P = null;   // a peça preparada: notas, mãos, roteiro da cabeça, métricas
+const tela = $('tela'), g = tela.getContext('2d');
+let W = 0, H = 0, dpr = 1;
+
+// ---------- preparar: da música para os gestos ----------
+function prepara(){
+  const mu = MUSICAS[$('musica').value], M = parseMidi(Uint8Array.from(atob(mu.dados().b64), c => c.charCodeAt(0)));
+  const vel = +$('andamento').value, seg = s => s * 60 / M.bpm / vel;
+  const mel = M.notes.filter(mu.mel).filter(n => n.s < mu.fim), har = M.notes.filter(mu.har).filter(n => n.s < mu.fim);
+  // a melodia que as mãos tocam: a nota mais aguda de cada ataque (o resto da mão direita fica pra levada)
+  const porS = new Map(); mel.forEach(n => { const k = n.s.toFixed(3); if(!porS.has(k) || porS.get(k).m < n.m) porS.set(k, n); });
+  const linha = [...porS.values()].sort((a, b) => a.s - b.s);
+  const fim = Math.min(mu.fim, M.length);
+  const lin = C.acordes(har, mel, mu.key, fim);
+  const rot = C.roteiroCabeca(lin, mu.key, tensaoAcorde, seg);
+  const lo = Math.min(...linha.map(n => n.m)), hi = Math.max(...linha.map(n => n.m)), tk = C.teclado(lo - 1, hi + 1);
+  const notas = linha.map(n => { const p = tk.pos(n.m); return {t: seg(n.s), d: seg(n.d), x: p.x, y: p.y, m: n.m, v: n.v}; });
+  const maos = $('umaMao').checked ? notas.map(() => 'D') : C.distribuiMaos(notas);
+  const met = C.metricas(notas, maos), metC = C.metricasCabeca(rot);
+  const seqs = {E: [], D: []}; notas.forEach((n, i) => seqs[maos[i]].push(n));
+  const esc = new Set(C.escalaDoTom(mu.key));
+  // levada gerada pela região da cabeça: baixo no tempo forte + arpejo do acorde em colcheias
+  const levada = [], passo = 0.5, bpb = M.beatsPerBar || 4;
+  lin.forEach(a => {
+    const raiz = a.root, pcs = a.pcs;
+    for(let s = Math.ceil(a.s0 / passo) * passo, k = 0; s < a.s1 - 1e-6; s += passo, k++){
+      const forte = Math.abs((s / bpb) - Math.round(s / bpb)) < 1e-6;
+      if(k === 0 || forte) levada.push({t: seg(s), m: 36 + ((raiz - 36) % 12 + 12) % 12 + (raiz < 4 ? 12 : 0), v: 0.55});
+      else { const pc = pcs[(k % (pcs.length)) ]; levada.push({t: seg(s), m: 48 + ((pc - 48) % 12 + 12) % 12, v: 0.32}); }
+    }
+  });
+  P = {mu, M, seg, notas, maos, seqs, rot, lin, tk, met, metC, levada, dur: notas.length ? notas[notas.length - 1].t + 1.5 : 1,
+    fora: linha.filter(n => !esc.has(n.m % 12)).length, rastros: {E: [], D: []}};
+  painel();
+}
+
+// ---------- painel de viabilidade ----------
+const fx = (v, d) => v.toFixed(d === undefined ? 1 : d).replace('.', ',');
+function cls(v, bom, ruim){ return v <= bom ? 'ok' : v <= ruim ? 'atencao' : 'ruim'; }
+function painel(){
+  const m = P.met, c = P.metC, umaMao = $('umaMao').checked;
+  const linhaMao = k => `<tr><td class="${k}">${k === 'E' ? 'esquerda' : 'direita'}</td><td>${m[k].notas}</td><td class="${cls(m[k].golpesMax, 4, 6)}">${m[k].golpesMax}</td><td>${fx(m[k].viagem)}</td><td class="${cls(m[k].vMax, 1, 1.6)}">${fx(m[k].vMax, 2)}</td></tr>`;
+  const conclusoes = [];
+  const gm = Math.max(m.E.golpesMax, m.D.golpesMax), vm = Math.max(m.E.vMax, m.D.vMax);
+  conclusoes.push(gm <= 4 ? `<span class="ok">golpes</span>: no máximo ${gm} por segundo numa mão, confortável.` : gm <= 6 ? `<span class="atencao">golpes</span>: picos de ${gm}/s numa mão, dá, mas cansa.` : `<span class="ruim">golpes</span>: ${gm}/s numa mão, rápido demais pra golpe no ar.`);
+  conclusoes.push(vm <= 1 ? `<span class="ok">braço</span>: pico de ${fx(vm, 2)} tela/s, tranquilo.` : `<span class="atencao">braço</span>: pico de ${fx(vm, 2)} tela/s, salto rápido (o programa já escolheu a mão mais perto).`);
+  conclusoes.push(c.vMax <= 90 ? `<span class="ok">cabeça</span>: pico de ${fx(c.vMax, 0)}°/s, como acompanhar a música com o corpo.` : `<span class="atencao">cabeça</span>: pico de ${fx(c.vMax, 0)}°/s, swing marcado.`);
+  if(P.fora) conclusoes.push(`<span class="atencao">teclas pretas</span>: ${P.fora} notas fora da escala (o trilo do Ré♯): o teclado precisa das pretas, a mão sobe pra tocar.`);
+  if(m.cruzamentos) conclusoes.push(`<span class="atencao">mãos cruzadas</span>: ${m.cruzamentos} vezes.`);
+  $('painel').innerHTML = `
+    <h3>${P.mu.nomeTom} · ${fx(P.M.bpm * +$('andamento').value, 0)} bpm · ${P.notas.length} notas</h3>
+    <table><tr><th>mão</th><th>notas</th><th>golpes/s</th><th>viagem</th><th>pico</th></tr>${umaMao ? linhaMao('D') : linhaMao('E') + linhaMao('D')}</table>
+    <div class="nota">golpes/s: o máximo numa janela de 1 s · viagem e pico em larguras de tela (por s)</div>
+    <h3>cabeça (leque da harmonia)</h3>
+    <table><tr><th></th><th>trocas</th><th>maior ângulo</th><th>pico</th></tr><tr><td>cabeça</td><td>${c.trocas}</td><td>${fx(c.angMax, 0)}°</td><td class="${cls(c.vMax, 90, 140)}">${fx(c.vMax, 0)}°/s</td></tr></table>
+    <div class="nota">regiões: ${[...new Map(P.rot.map(r => [r.nome, r.ang])).entries()].map(([n, a]) => n + ' ' + (a > 0 ? '→' : a < 0 ? '←' : '·') + fx(Math.abs(a), 0) + '°').join(' · ')}</div>
+    <h3>o que a simulação diz</h3><ul>${conclusoes.map(x => '<li>' + x + '</li>').join('')}</ul>
+    <h3>como ler</h3>
+    <div class="nota">A cabeça inclina no leque: <b>centro = tônica</b> (casa), <b>esquerda = subdominante</b>, <b>direita = dominante</b>; quanto mais tensão, mais longe. Ela chega antes da batida e a levada (baixo + arpejo) sai da região. As mãos <span class="E">esquerda</span> e <span class="D">direita</span> tocam a melodia por golpe; quem toca cada nota foi escolhido pelo caminho mais confortável. O rastro é o desenho que a música faz.</div>`;
+}
+
+// ---------- som e tempo ----------
+let ctx = null, sal = null, synth = null, t0Ctx = 0, tocando = false, pos = 0, agendados = 0, agL = 0;
+async function ligaSom(){
+  if(!ctx){ ctx = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'interactive'}); synth = SOM.criaTocador(ctx);
+    sal = criaSalamander(ctx, synth.mestre);
+    $('carga').textContent = 'carregando o piano do mscth…';
+    sal.carrega((a, b) => { $('carga').textContent = 'piano ' + a + '/' + b; }).then(() => { $('carga').textContent = 'piano de cauda (Salamander, CC-BY 3.0)'; })
+      .catch(() => { $('carga').textContent = 'sem rede para o piano gravado: tocando o sintetizado'; });
+  }
+  if(ctx.state !== 'running') await ctx.resume();
+}
+function nota(m, v, t){ if(sal && sal.pronto()){ const h = sal.toca(m, v, t); if(h) setTimeout(() => h.solta(), Math.max(0, (t - ctx.currentTime) * 1000) + 700); } else synth.toca('piano', m, v, 0); }
+function agenda(){
+  if(!tocando) return;
+  const agora = ctx.currentTime - t0Ctx, ate = agora + 0.15;
+  while(agendados < P.notas.length && P.notas[agendados].t < ate){ const n = P.notas[agendados++]; if(n.t >= agora - 0.05) nota(n.m, 0.35 + 0.5 * (n.v || 0.6), t0Ctx + Math.max(n.t, agora)); }
+  if($('levada').checked) while(agL < P.levada.length && P.levada[agL].t < ate){ const n = P.levada[agL++]; if(n.t >= agora - 0.05) nota(n.m, n.v, t0Ctx + Math.max(n.t, agora)); }
+  else while(agL < P.levada.length && P.levada[agL].t < ate) agL++;
+  if(agora > P.dur){ para(); pos = 0; return; }
+  setTimeout(agenda, 25);
+}
+async function toca(){
+  await ligaSom();
+  if(tocando){ para(); return; }
+  tocando = true; $('toca').textContent = '⏸ pausar'; $('toca').classList.add('on');
+  t0Ctx = ctx.currentTime - pos + 0.05;
+  agendados = P.notas.findIndex(n => n.t >= pos); if(agendados < 0) agendados = P.notas.length;
+  agL = P.levada.findIndex(n => n.t >= pos); if(agL < 0) agL = P.levada.length;
+  agenda();
+}
+function para(){ if(ctx) pos = ctx.currentTime - t0Ctx; tocando = false; $('toca').textContent = '▶ tocar'; $('toca').classList.remove('on'); }
+const tempo = () => tocando ? ctx.currentTime - t0Ctx : pos;
+
+// ---------- desenho ----------
+function redimensiona(){ const r = tela.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; tela.width = W * dpr; tela.height = H * dpr; }
+addEventListener('resize', redimensiona);
+const KB = () => ({x0: W * 0.04, x1: W * 0.96, y0: H * 0.6, y1: H * 0.93});   // retângulo do teclado na tela
+const naTela = (n, kb) => ({x: kb.x0 + n.x * (kb.x1 - kb.x0), y: kb.y0 + n.y * (kb.y1 - kb.y0)});
+const COR = {E: '#5fb3ff', D: '#ff8a4c'};
+
+function desenhaLeque(t){
+  const cx = W / 2, cy = H * 0.36, R = Math.min(W * 0.32, H * 0.3), MAX = 24 * 1.25, esc = 70 / MAX;   // 30° de cabeça ≈ 70° no desenho
+  const ang = C.cabecaEm(P.rot, t);
+  g.save();
+  // setores: subdominante (esq), tônica, dominante (dir)
+  const setor = (a0, a1, cor) => { g.fillStyle = cor; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, (-90 + a0 * esc) * Math.PI / 180, (-90 + a1 * esc) * Math.PI / 180); g.closePath(); g.fill(); };
+  setor(-MAX, -4, 'rgba(95,179,255,.07)'); setor(-4, 4, 'rgba(233,233,228,.09)'); setor(4, MAX, 'rgba(255,138,76,.08)');
+  g.strokeStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(cx, cy, R, (-90 - MAX * esc) * Math.PI / 180, (-90 + MAX * esc) * Math.PI / 180); g.stroke();
+  g.font = '11px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillStyle = 'rgba(233,233,228,.45)';
+  const rot = a => ({x: cx + Math.sin(a * esc * Math.PI / 180) * (R + 18), y: cy - Math.cos(a * esc * Math.PI / 180) * (R + 18)});
+  let p = rot(-MAX * 0.85); g.fillText('subdominante', p.x - 10, p.y);
+  p = rot(0); g.fillText('tônica · casa', p.x, p.y - 4);
+  p = rot(MAX * 0.85); g.fillText('dominante', p.x + 10, p.y);
+  // marcas dos acordes da música nos ângulos deles
+  const vistos = new Map(); P.rot.forEach(r => { if(!vistos.has(r.nome)) vistos.set(r.nome, r.ang); });
+  const atual = P.rot.filter(r => r.t <= t + 0.01).pop();
+  for(const [nome, a] of vistos){
+    const q = {x: cx + Math.sin(a * esc * Math.PI / 180) * R, y: cy - Math.cos(a * esc * Math.PI / 180) * R};
+    const on = atual && atual.nome === nome;
+    g.fillStyle = on ? '#f1f1ea' : 'rgba(233,233,228,.4)'; g.beginPath(); g.arc(q.x, q.y, on ? 6 : 3.5, 0, 7); g.fill();
+    g.font = (on ? '600 ' : '') + '13px ui-monospace,Menlo,monospace';
+    g.fillText(nome, cx + Math.sin(a * esc * Math.PI / 180) * (R - 22), cy - Math.cos(a * esc * Math.PI / 180) * (R - 22) + 4);
+  }
+  // cabeça inclinada: pescoço no centro do leque
+  g.translate(cx, cy); g.rotate(ang * Math.PI / 180);
+  g.strokeStyle = 'rgba(233,233,228,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -R * 0.55); g.stroke();
+  g.fillStyle = '#2a2a30'; g.strokeStyle = '#b9b9b2'; g.lineWidth = 2;
+  g.beginPath(); g.ellipse(0, -R * 0.55 - 26, 22, 27, 0, 0, 7); g.fill(); g.stroke();
+  g.fillStyle = '#b9b9b2'; g.beginPath(); g.arc(-8, -R * 0.55 - 30, 2.5, 0, 7); g.arc(8, -R * 0.55 - 30, 2.5, 0, 7); g.fill();
+  g.restore();
+  // ombros (fixos) e rótulo do ângulo
+  g.strokeStyle = 'rgba(233,233,228,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx - 70, cy + 6); g.quadraticCurveTo(cx, cy - 10, cx + 70, cy + 6); g.stroke();
+  g.fillStyle = 'rgba(233,233,228,.6)'; g.font = '11px ui-monospace,Menlo,monospace'; g.textAlign = 'center';
+  g.fillText('cabeça ' + (ang >= 0 ? '→ ' : '← ') + Math.abs(ang).toFixed(0) + '°' + (atual ? ' · ' + atual.nome : ''), cx, cy + 26);
+}
+
+function desenhaTeclado(t, kb){
+  const tk = P.tk, ws = tk.teclas.filter(k => !k.preta), bs = tk.teclas.filter(k => k.preta), larg = kb.x1 - kb.x0, alt = kb.y1 - kb.y0;
+  const soando = new Map();
+  P.notas.forEach((n, i) => { if(t >= n.t && t < n.t + Math.max(0.18, n.d)) soando.set(n.m, P.maos[i]); });
+  ws.forEach(k => { const x = kb.x0 + (k.x - k.w / 2) * larg, on = soando.get(k.m);
+    g.fillStyle = on ? COR[on] : '#e4e4de'; g.fillRect(x + 1, kb.y0, k.w * larg - 2, alt);
+    if(k.m % 12 === 0){ g.fillStyle = '#55554f'; g.font = '10px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText('C' + (k.m / 12 - 1), x + k.w * larg / 2, kb.y1 - 6); } });
+  bs.forEach(k => { const x = kb.x0 + (k.x - k.w / 2) * larg, on = soando.get(k.m);
+    g.fillStyle = on ? COR[on] : '#16161a'; g.fillRect(x, kb.y0, k.w * larg, alt * 0.58); });
+}
+
+// notas que vêm: caem do meio da tela até a tecla, na cor da mão
+function desenhaQueda(t, kb){
+  const look = 2.2, topo = H * 0.47;
+  P.notas.forEach((n, i) => {
+    const dt = n.t - t; if(dt < -0.05 || dt > look) return;
+    const p = naTela(n, kb), y = kb.y0 - (dt / look) * (kb.y0 - topo);
+    g.globalAlpha = 0.35 + 0.65 * (1 - dt / look); g.fillStyle = COR[P.maos[i]];
+    g.fillRect(p.x - 5, y - Math.max(4, n.d / look * (kb.y0 - topo)), 10, Math.max(4, n.d / look * (kb.y0 - topo)));
+  });
+  g.globalAlpha = 1;
+}
+
+function desenhaMao(k, t, kb){
+  const ini = {x: k === 'E' ? 0.3 : 0.7, y: 0.72};
+  const m = C.maoEm(P.seqs[k], t, ini); if(!m) return;
+  const p = naTela(m, kb), y = p.y - 34 + m.mergulho * 22;
+  // rastro: o desenho que a música faz
+  const r = P.rastros[k]; r.push({x: p.x, y, t}); while(r.length && t - r[0].t > 2.5) r.shift();
+  g.save(); g.lineCap = 'round';
+  for(let i = 1; i < r.length; i++){ const a = r[i - 1], b = r[i]; if(b.t < a.t) continue; g.globalAlpha = Math.max(0, 1 - (t - b.t) / 2.5) * 0.7; g.strokeStyle = COR[k]; g.lineWidth = 3; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+  g.globalAlpha = 1;
+  // contorno escuro primeiro: a mão aparece até em cima da tecla acesa da própria cor
+  for(const [cor, lw, er] of [['#0b0b0d', 10, 2.5], [COR[k], 6, 0]]){
+    g.fillStyle = cor; g.strokeStyle = cor; g.lineWidth = lw;
+    g.beginPath(); g.ellipse(p.x, y - 14, 17 + er, 12 + er, 0, 0, 7); g.fill();
+    for(const dx of [-11, -4, 4, 11]){ g.beginPath(); g.moveTo(p.x + dx, y - 6); g.lineTo(p.x + dx * 1.05, y + 8); g.stroke(); }
+  }
+  if(m.mergulho > 0.6){ g.strokeStyle = '#fff'; g.lineWidth = 2; g.globalAlpha = m.mergulho - 0.6; g.beginPath(); g.arc(p.x, y + 12, 16, 0, 7); g.stroke(); g.globalAlpha = 1; }
+  g.fillStyle = '#0b0b0d'; g.font = '600 11px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText(k, p.x, y - 10);
+  g.restore();
+}
+
+function quadro(){
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#0b0b0d'; g.fillRect(0, 0, W, H);
+  if(P){
+    const t = tempo(), kb = KB();
+    // limpa rastros quando o tempo volta
+    for(const k of ['E', 'D']){ const r = P.rastros[k]; if(r.length && r[r.length - 1].t > t + 0.1) r.length = 0; }
+    desenhaLeque(t); desenhaQueda(t, kb); desenhaTeclado(t, kb);
+    if(!$('umaMao').checked) desenhaMao('E', t, kb);
+    desenhaMao('D', t, kb);
+    // barra de progresso
+    g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, H - 3, W, 3); g.fillStyle = '#e8451e'; g.fillRect(0, H - 3, W * Math.min(1, t / P.dur), 3);
+  }
+  requestAnimationFrame(quadro);
+}
+
+$('toca').onclick = toca;
+for(const id of ['musica', 'andamento', 'umaMao']) $(id).onchange = () => { const era = tocando; para(); pos = 0; prepara(); if(era) toca(); };
+addEventListener('keydown', e => { if(e.key === ' ' && e.target.tagName !== 'SELECT'){ e.preventDefault(); toca(); } });
+redimensiona(); prepara(); requestAnimationFrame(quadro);
+</script>
+</body>
+</html>
