@@ -69,6 +69,46 @@ function boca(opcoes){
 // aceno de cabeça para baixo = bumbo: o mesmo detector de batida no nariz, com a altura do rosto como régua
 const aceno = opcoes => golpe(Object.assign({arma: 0.9, curso: 0.06, solta: 0.45, refrat: 140, salto: 8, vMax: 4, alfa: 0.6}, opcoes));
 
-const BATERIA = {golpe, kit, pecaEm, boca, aceno, alturaRosto, PECAS};
+// ---------- longe: corpo inteiro (pontos do PoseLandmarker, já na tela e espelhados) ----------
+// 11/12 ombros, 23/24 quadris, 15/16 punhos, 19/20 indicadores, 25/26 joelhos, 27/28 tornozelos, 29/30 calcanhares,
+// 31/32 pontas dos pés. Espelhado: o lado esquerdo da pessoa aparece à esquerda da tela.
+const meio = (a, b) => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2});
+// réguas do corpo: largura dos ombros e tronco (meio dos ombros → meio dos quadris)
+function regua(lm){
+  const om = meio(lm[11], lm[12]), qu = meio(lm[23], lm[24]);
+  return {om, ombros: Math.abs(lm[11].x - lm[12].x) || 1, tronco: dist(om, qu) || 1};
+}
+// kit em volta do corpo: x em larguras de ombro a partir do meio dos ombros, y em troncos a partir da linha dos ombros
+const PECAS_CORPO = [
+  {id: 'prato', nome: 'prato', dx: -1.05, dy: 0.0, r: 0.36, cor: '#e8c35a'},
+  {id: 'chimbal', nome: 'chimbal', dx: -0.95, dy: 0.55, r: 0.34, cor: '#d6d27a'},
+  {id: 'tom1', nome: 'tom 1', dx: -0.33, dy: 0.32, r: 0.3, cor: '#6fa8ff'},
+  {id: 'tom2', nome: 'tom 2', dx: 0.33, dy: 0.32, r: 0.3, cor: '#8f7dff'},
+  {id: 'caixa', nome: 'caixa', dx: -0.4, dy: 0.85, r: 0.36, cor: '#e9e9e4'},
+  {id: 'surdo', nome: 'surdo', dx: 0.8, dy: 0.85, r: 0.36, cor: '#ff8a5c'},
+  {id: 'conducao', nome: 'condução', dx: 1.05, dy: 0.1, r: 0.36, cor: '#e8a54a'}
+];
+function kitCorpo(R){
+  return PECAS_CORPO.map(p => Object.assign({}, p, {cx: R.om.x + p.dx * R.ombros, cy: R.om.y + p.dy * R.tronco, rx: p.r * R.ombros, ry: p.r * R.ombros * 0.62}));
+}
+// pedal do chimbal: a ponta do pé esquerdo em relação ao repouso (pé apoiado = ponta mais baixa na tela, y maior).
+// O repouso acompanha na hora quando a ponta desce e esquece devagar quando sobe (pra levantar o pé não virar repouso).
+// Aberto quando levantou mais que `abre` réguas (régua = meia canela); fecha abaixo de `fecha`.
+function pedalChimbal(opcoes){
+  const o = Object.assign({abre: 0.22, fecha: 0.12, esquece: 0.04}, opcoes); let rep = null, tAnt = 0, aberto = false;
+  return function(y, t, tam){
+    if(rep === null || t - tAnt > 1000){ rep = y; tAnt = t; aberto = false; return {aberto, sobe: 0}; }
+    const dt = Math.min(0.2, (t - tAnt) / 1000); tAnt = t;
+    if(y > rep) rep = y; else rep -= o.esquece * tam * dt;
+    const sobe = (rep - y) / tam;
+    aberto = aberto ? sobe > o.fecha : sobe > o.abre;
+    return {aberto, sobe};
+  };
+}
+// pé batendo (bumbo, ou o "tchik" do pedal do chimbal): o detector de batida na ponta do pé, régua = meia canela
+const pisada = opcoes => golpe(Object.assign({arma: 1.6, curso: 0.1, solta: 0.5, refrat: 110, salto: 12, vMax: 7, alfa: 0.8}, opcoes));
+const reguaPe = (lm, lado) => 0.5 * (dist(lm[lado === 'esq' ? 25 : 26], lm[lado === 'esq' ? 27 : 28]) || 1);
+
+const BATERIA = {golpe, kit, pecaEm, boca, aceno, alturaRosto, PECAS, regua, kitCorpo, PECAS_CORPO, pedalChimbal, pisada, reguaPe};
 if(typeof module !== 'undefined' && module.exports) module.exports = BATERIA;
 if(typeof window !== 'undefined') window.BATERIA = BATERIA;

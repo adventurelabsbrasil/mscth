@@ -74,3 +74,35 @@ test('batida a 15 quadros por segundo (câmera lenta): batida forte em 2 quadros
   ys.forEach((y, i) => { if(det(y, i * 66, 100, 500).bate) n++; });
   assert.strictEqual(n, 1);
 });
+
+// corpo de frente, espelhado: ombros em x 400 e 600 (y 300), quadris em 420/580 (y 600)
+function corpo(){ const lm = Array.from({length: 33}, () => ({x: 500, y: 500}));
+  lm[11] = {x: 400, y: 300}; lm[12] = {x: 600, y: 300}; lm[23] = {x: 420, y: 600}; lm[24] = {x: 580, y: 600};
+  lm[25] = {x: 420, y: 750}; lm[26] = {x: 580, y: 750}; lm[27] = {x: 420, y: 950}; lm[28] = {x: 580, y: 950}; return lm; }
+
+test('longe: kit em volta do corpo acompanha os ombros', () => {
+  const R = B.regua(corpo()); assert.strictEqual(R.ombros, 200); assert.strictEqual(R.tronco, 300);
+  const K = B.kitCorpo(R), cx = K.find(p => p.id === 'caixa'), ch = K.find(p => p.id === 'chimbal');
+  assert.ok(cx.cx < 500 && cx.cy > 300 + 0.5 * 300, 'caixa à esquerda do meio, abaixo do peito');
+  assert.ok(ch.cx < cx.cx, 'chimbal mais pra fora que a caixa');
+  const lm2 = corpo().map(p => ({x: p.x + 100, y: p.y}));
+  assert.strictEqual(B.kitCorpo(B.regua(lm2)).find(p => p.id === 'caixa').cx, cx.cx + 100);
+  assert.strictEqual(B.reguaPe(corpo(), 'dir'), 100);
+});
+
+test('pedal do chimbal: ponta levantada abre, apoiada fecha; o repouso não sobe junto com o pé', () => {
+  const ped = B.pedalChimbal(); let r;
+  for(let i = 0; i < 10; i++) r = ped(950, i * 33, 100);
+  assert.strictEqual(r.aberto, false);
+  for(let i = 10; i < 40; i++) r = ped(920, i * 33, 100);   // levantou 0,3 régua e segurou 1 s
+  assert.strictEqual(r.aberto, true);
+  r = ped(948, 40 * 33, 100); assert.strictEqual(r.aberto, false);
+});
+
+test('pisada: ponta do pé descendo rápido e parando toca o bumbo; pé parado não', () => {
+  const det = B.pisada(); let n = 0;
+  [950, 950, 950, 925, 925, 925, 925, 940, 960, 975, 976, 976, 976].forEach((y, i) => { if(det(y, i * 40, 100).bate) n++; });
+  assert.strictEqual(n, 1);
+  const p2 = B.pisada(); let m = 0; for(let i = 0; i < 30; i++) if(p2(950 + (i % 2), i * 40, 100).bate) m++;
+  assert.strictEqual(m, 0);
+});

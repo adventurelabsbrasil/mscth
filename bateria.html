@@ -28,6 +28,7 @@
   <a href="desenho.html">← desenho sonoro</a>
   <b>bateria no ar</b><span style="color:var(--ink4)">protótipo</span>
   <button id="cam">📷 ligar câmera</button>
+  <label title="longe: Mac a uns 2 m, corpo inteiro na imagem, com pedais nos pés">distância <select id="dist" style="background:#1a1a1e;color:#eee;border:1px solid #3a3a40;border-radius:4px;padding:5px"><option value="longe">longe (corpo inteiro, pedais)</option><option value="perto">perto (só mãos)</option></select></label>
   <label title="aceno de cabeça para baixo toca o bumbo"><input type="checkbox" id="cabeca" checked> bumbo na cabeça</label>
   <label title="boca aberta: o chimbal toca aberto"><input type="checkbox" id="boca" checked> boca abre o chimbal</label>
   <label title="clique de metrônomo para acompanhar"><input type="checkbox" id="metro"> metrônomo <input type="number" id="bpm" value="90" min="50" max="180" style="width:52px;background:#1a1a1e;color:#eee;border:1px solid #3a3a40;border-radius:4px;padding:3px"></label>
@@ -37,19 +38,21 @@
   <canvas id="tela" aria-label="peças de bateria tocadas com batidas das mãos no ar"></canvas>
   <div id="aviso">
     <b>Bateria no ar.</b> Mãos na frente do peito, como se segurasse as baquetas. <b>Bata para baixo</b> sobre uma peça, com uma parada seca, como se acertasse a pele: a peça mais perto da mão toca. Quanto mais forte a batida, mais alto.<br>
-    <b>Bumbo:</b> aceno curto de cabeça para baixo (ou a barra de <b>espaço</b>). <b>Chimbal aberto:</b> boca aberta enquanto bate no chimbal.<br>
+    <b>Longe</b> (Mac a uns 2 m, na altura do quadril, corpo inteiro com os pés na imagem, sentado numa cadeira sem mesa na frente): <b>pé direito</b> pisando = bumbo; <b>pé esquerdo</b> = pedal do chimbal (ponta levantada abre, apoiada fecha).<br>
+    <b>Perto</b> (só mãos): bumbo no aceno curto de cabeça para baixo; boca aberta abre o chimbal. Nos dois, a barra de <b>espaço</b> também é bumbo.<br>
     <small style="color:var(--ink3)">A imagem é lida só neste aparelho para achar as mãos e o rosto. Nada é gravado nem enviado.</small>
     <div style="margin-top:10px;display:flex;gap:10px"><button id="cam2">📷 ligar câmera</button><button id="fecha">fechar</button></div>
   </div>
   <video id="video" playsinline muted></video>
 </div>
-<footer><span id="placar"></span><span id="estado"></span><span id="lat"></span></footer>
-<script src="desenho/bateria.js?v=20261225c"></script>
+<footer><span id="placar"></span><span id="estado"></span><span id="lat"></span><span id="credito"></span></footer>
+<script src="desenho/bateria.js?v=20261225d"></script>
 <script>
 'use strict';
 const B = window.BATERIA, $ = id => document.getElementById(id);
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
 const MODELO_MAOS = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const MODELO_CORPO = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
 const MODELO_ROSTO = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const tela = $('tela'), g = tela.getContext('2d'), video = $('video');
 let W = 0, H = 0, dpr = 1, KIT = [];
@@ -63,6 +66,7 @@ async function ligaSom(){
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(ctx.destination);
     mestre = ctx.createGain(); mestre.gain.value = 0.8; mestre.connect(comp);
     ruido = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = ruido.getChannelData(0); for(let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    $('credito').textContent = 'carregando o kit gravado…'; carregaKit();
   }
   if(ctx.state !== 'running') await ctx.resume();
 }
@@ -88,10 +92,36 @@ const SONS = {
   tom1: (t, v) => tom(t, 260, 170, 0.35, v),
   tom2: (t, v) => tom(t, 200, 130, 0.4, v),
   surdo: (t, v) => tom(t, 130, 80, 0.55, v * 1.1),
+  pedal: (t, v) => metal(t, 0.04, v * 0.35, 8000),
   clique: (t, v) => { const o = ctx.createOscillator(), a = ctx.createGain(); o.frequency.value = v > 0.6 ? 1800 : 1200; env(a, t, 0.25, 0.03); o.connect(a).connect(mestre); o.start(t); o.stop(t + 0.05); }
 };
+// ---------- som gravado: o kit "estúdio" do túnel (SM Drums, domínio público), com 3 camadas de força e gravações alternadas ----------
+const DIR_KIT = 'tunel/bateria/estudio/';
+const KIT_SOM = {kick: [['kick_1a', 'kick_1b'], ['kick_2a', 'kick_2b'], ['kick_3a', 'kick_3b']], snare: [['snare_1a', 'snare_1b'], ['snare_2a', 'snare_2b'], ['snare_3a', 'snare_3b']],
+  hhc: [['hhc_1a', 'hhc_1b'], ['hhc_2a', 'hhc_2b'], ['hhc_3a', 'hhc_3b']], hho: [['hho_1a'], ['hho_2a']], hhp: [['hhp_1a']],
+  tom1: [['tom1_1a'], ['tom1_2a']], floor: [['floor_1a'], ['floor_2a']], crash: [['crash_1a'], ['crash_2a']], ride: [['ride_1a'], ['ride_2a']]};
+// peça da tela → [amostra, velocidade de leitura] (o tom 2 é o tom 1 reafinado, como no túnel)
+const PECA_SOM = {bumbo: ['kick', 1], caixa: ['snare', 1], chimbal: ['hhc', 1], chimbalAberto: ['hho', 1], pedal: ['hhp', 1],
+  prato: ['crash', 1], conducao: ['ride', 1], tom1: ['tom1', 1], tom2: ['tom1', 0.84], surdo: ['floor', 1]};
+const AMOSTRA = {buf: {}, ok: false, rr: {}}; let chimbalSoando = null;
+async function carregaKit(){
+  const nomes = [].concat(...Object.values(KIT_SOM).map(l => [].concat(...l)));
+  try{ await Promise.all(nomes.map(n => fetch(DIR_KIT + n + '.mp3').then(r => { if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).then(b => { AMOSTRA.buf[n] = b; })));
+    AMOSTRA.ok = true; $('credito').textContent = 'som: SM Drums (Scott McLean, Tod Stillwell, Suleiman Ali), domínio público'; }
+  catch(e){ $('credito').textContent = 'sem as amostras: bateria sintetizada'; }
+}
+function tocaAmostra(id, t, vel){
+  const m = PECA_SOM[id]; if(!m || !AMOSTRA.ok) return false;
+  const [peca, rate] = m, camadas = KIT_SOM[peca], li = Math.min(camadas.length - 1, Math.floor(vel * camadas.length * 0.999)), alts = camadas[li], k = peca + li;
+  AMOSTRA.rr[k] = ((AMOSTRA.rr[k] || 0) + 1) % alts.length;
+  const src = ctx.createBufferSource(), gg = ctx.createGain(); src.buffer = AMOSTRA.buf[alts[AMOSTRA.rr[k]]]; src.playbackRate.value = rate;
+  gg.gain.value = 1.1 * (0.6 + 0.4 * vel); src.connect(gg).connect(mestre); src.start(t);
+  if(peca === 'hhc' || peca === 'hhp'){ if(chimbalSoando){ chimbalSoando.gain.cancelScheduledValues(t); chimbalSoando.gain.setTargetAtTime(0, t, 0.03); chimbalSoando = null; } }
+  if(peca === 'hho') chimbalSoando = gg;
+  return true;
+}
 const FLASH = {};   // id → {t, vel}
-function toca(id, vel){ if(!ctx) return; SONS[id](ctx.currentTime, vel); FLASH[id === 'chimbalAberto' ? 'chimbal' : id] = {t: performance.now(), vel}; contagem[id] = (contagem[id] || 0) + 1; placar(); }
+function toca(id, vel){ if(!ctx) return; if(!tocaAmostra(id, ctx.currentTime, vel)) SONS[id](ctx.currentTime, vel); FLASH[id === 'chimbalAberto' ? 'chimbal' : id] = {t: performance.now(), vel}; contagem[id] = (contagem[id] || 0) + 1; placar(); }
 const contagem = {};
 function placar(){ const tot = Object.values(contagem).reduce((a, b) => a + b, 0); $('placar').textContent = tot ? tot + ' batidas' : ''; }
 
@@ -103,7 +133,10 @@ setInterval(() => { if(!ctx || !$('metro').checked) return; const dur = 60 / Mat
 
 // ---------- mãos e rosto ----------
 const maos = new Map();   // 'esq'|'dir' → {det, pts, ponta, tam, vy, ultimaPeca, rastro}
-let stream = null, hl = null, fl = null, ultimoTs = 0, nQ = 0; const amostras = [];
+let stream = null, hl = null, fl = null, pl = null, V = null, fs = null, ultimoTs = 0, nQ = 0; const amostras = [];
+const modo = () => $('dist').value;
+// longe: corpo inteiro
+const corpo = {pts: null, R: null, pe: {dir: B.pisada(), esq: B.pisada()}, pedal: B.pedalChimbal(), chimbalPe: false, flashPedal: 0, pes: {}};
 const rosto = {det: B.aceno(), boca: B.boca(), aberta: false, nariz: null, vy: 0, visto: false, flash: 0};
 function cover(){ const vw = video.videoWidth || 16, vh = video.videoHeight || 9, s = Math.max(W / vw, H / vh); return {s, vw, vh, ox: (W - vw * s) / 2, oy: (H - vh * s) / 2}; }
 const naTela = (p, M) => ({x: W - (M.ox + p.x * M.vw * M.s), y: M.oy + p.y * M.vh * M.s});   // espelhado
@@ -113,20 +146,32 @@ async function ligaCamera(){
   try{ stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: 'user', width: {ideal: 1280}, height: {ideal: 720}, frameRate: {ideal: 60}}}); }
   catch(e){ estado('câmera negada (' + e.name + ')'); stream = null; return; }
   video.srcObject = stream; await video.play(); $('cam').classList.add('on'); $('cam').textContent = '📷 desligar câmera';
-  if(!hl){ estado('carregando os modelos (mãos e rosto)…');
-    try{ const V = await import(MP + '/vision_bundle.mjs'), fs = await V.FilesetResolver.forVisionTasks(MP + '/wasm');
-      const cria = async (Classe, modelo, extra) => { const o = d => Object.assign({baseOptions: {modelAssetPath: modelo, delegate: d}, runningMode: 'VIDEO'}, extra);
-        try{ return await Classe.createFromOptions(fs, o('GPU')); } catch(e){ return await Classe.createFromOptions(fs, o('CPU')); } };
+  await carregaModelos();
+  agenda();
+}
+async function cria(Classe, modelo, extra){ const o = d => Object.assign({baseOptions: {modelAssetPath: modelo, delegate: d}, runningMode: 'VIDEO'}, extra);
+  try{ return await Classe.createFromOptions(fs, o('GPU')); } catch(e){ return await Classe.createFromOptions(fs, o('CPU')); } }
+async function carregaModelos(){
+  try{
+    if(!V){ V = await import(MP + '/vision_bundle.mjs'); fs = await V.FilesetResolver.forVisionTasks(MP + '/wasm'); }
+    if(modo() === 'longe' && !pl){ estado('carregando o modelo do corpo…'); pl = await cria(V.PoseLandmarker, MODELO_CORPO, {numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5}); }
+    if(modo() === 'perto' && !hl){ estado('carregando os modelos (mãos e rosto)…');
       hl = await cria(V.HandLandmarker, MODELO_MAOS, {numHands: 2, minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5});
-      fl = await cria(V.FaceLandmarker, MODELO_ROSTO, {numFaces: 1}).catch(() => null);
-    }catch(e){ estado('não consegui carregar os modelos: ' + e.message); return; } }
-  estado(fl ? '' : 'sem modelo de rosto: bumbo só na barra de espaço'); agenda();
+      fl = await cria(V.FaceLandmarker, MODELO_ROSTO, {numFaces: 1}).catch(() => null); }
+    estado(modo() === 'longe' ? 'longe: corpo inteiro na imagem, pés incluídos' : (fl ? '' : 'sem modelo de rosto: bumbo só na barra de espaço'));
+  }catch(e){ estado('não consegui carregar o modelo: ' + e.message); }
 }
 function desligaCamera(){ stream.getTracks().forEach(t => t.stop()); stream = null; maos.clear(); $('cam').classList.remove('on'); $('cam').textContent = '📷 ligar câmera'; }
 function agenda(){ if(stream) video.requestVideoFrameCallback ? video.requestVideoFrameCallback(quadroCam) : requestAnimationFrame(quadroCam); }
 function quadroCam(){
-  if(!stream || !hl) return;
+  if(!stream) return;
   let t0 = performance.now(); if(t0 <= ultimoTs) t0 = ultimoTs + 0.01; ultimoTs = t0;
+  if(modo() === 'longe'){
+    if(pl){ const rc = pl.detectForVideo(video, t0); const t1 = performance.now(); amostras.push(t1 - t0); if(amostras.length > 60) amostras.shift(); leCorpo(rc, t1);
+      $('lat').textContent = 'modelo ' + Math.round([...amostras].sort((a, b) => a - b)[amostras.length >> 1]) + ' ms'; }
+    agenda(); return;
+  }
+  if(!hl){ agenda(); return; }
   const r = hl.detectForVideo(video, t0); const t1 = performance.now(); amostras.push(t1 - t0); if(amostras.length > 60) amostras.shift();
   leMaos(r, t1);
   // rosto a cada 3 quadros (o aceno é mais lento que a batida da mão)
@@ -150,14 +195,53 @@ function leMaos(r, t){
     mo.rastro.push({x: mo.ponta.x, y: mo.ponta.y, t}); while(mo.rastro.length && t - mo.rastro[0].t > 250) mo.rastro.shift();
     mo.alvo = B.pecaEm(mo.ponta, KIT);
     if(TEL.on) TEL.amostras.push({c, t: Math.round(t), y: Math.round(p.y), vy: +res.vy.toFixed(2), tam: Math.round(mo.tam)});
-    if(res.bate){
-      let id = mo.alvo;
-      if(id === 'chimbal' && $('boca').checked && rosto.aberta) id = 'chimbalAberto';
-      if(id){ toca(id, res.bate.vel); mo.ultimaPeca = {id, t: performance.now()}; }
-      TEL.ev({tipo: 'batida', c, peca: id, vel: +res.bate.vel.toFixed(2), pico: +res.bate.pico.toFixed(1), curso: +res.bate.curso.toFixed(2), x: Math.round(mo.ponta.x), y: Math.round(mo.ponta.y)});
-    }
+    if(res.bate) bate(mo, c, res);
   });
   for(const c of [...maos.keys()]) if(!vistas.has(c)) maos.delete(c);
+}
+// longe: mãos pelos punhos, pés pelas pontas, kit em volta dos ombros
+const visivel = p => p && (p.visibility == null || p.visibility > 0.5);
+function bate(mo, c, res){
+  let id = mo.alvo;
+  if(id === 'chimbal' && (modo() === 'longe' ? corpo.chimbalPe : ($('boca').checked && rosto.aberta))) id = 'chimbalAberto';
+  if(id){ toca(id, res.bate.vel); mo.ultimaPeca = {id, t: performance.now()}; }
+  const corpoXY = modo() === 'longe' && corpo.R ? {dx: +((mo.ponta.x - corpo.R.om.x) / corpo.R.ombros).toFixed(2), dy: +((mo.ponta.y - corpo.R.om.y) / corpo.R.tronco).toFixed(2)} : {};
+  TEL.ev(Object.assign({tipo: 'batida', c, peca: id, vel: +res.bate.vel.toFixed(2), pico: +res.bate.pico.toFixed(1), curso: +res.bate.curso.toFixed(2), x: Math.round(mo.ponta.x), y: Math.round(mo.ponta.y), modo: modo()}, corpoXY));
+}
+function leCorpo(r, t){
+  const lm = r && r.landmarks && r.landmarks[0];
+  if(!lm){ corpo.pts = null; maos.clear(); return; }
+  const M = cover(), pts = lm.map(p => Object.assign(naTela(p, M), {visibility: p.visibility}));
+  corpo.pts = pts;
+  // o kit segue os ombros devagar (inclinar pra bater não arrasta as peças)
+  const R = B.regua(pts);
+  if(!corpo.R) corpo.R = R; else { const a = 0.06; corpo.R = {om: {x: corpo.R.om.x + a * (R.om.x - corpo.R.om.x), y: corpo.R.om.y + a * (R.om.y - corpo.R.om.y)}, ombros: corpo.R.ombros + a * (R.ombros - corpo.R.ombros), tronco: corpo.R.tronco + a * (R.tronco - corpo.R.tronco)}; }
+  KIT = B.kitCorpo(corpo.R);
+  const tam = 0.2 * corpo.R.tronco, vistas = new Set();
+  for(const [c, pu, ind] of [['esq', 15, 19], ['dir', 16, 20]]){
+    if(!visivel(pts[pu])) continue; vistas.add(c);
+    if(!maos.has(c)) maos.set(c, {det: B.golpe(), rastro: []});
+    const mo = maos.get(c), p = {x: (pts[pu].x + pts[ind].x) / 2, y: (pts[pu].y + pts[ind].y) / 2};
+    mo.ponta = p; mo.tam = tam; mo.pts = null;
+    const res = mo.det(p.y, t, tam, p.x); mo.vy = res.vy;
+    mo.rastro.push({x: p.x, y: p.y, t}); while(mo.rastro.length && t - mo.rastro[0].t > 250) mo.rastro.shift();
+    mo.alvo = B.pecaEm(p, KIT);
+    if(TEL.on) TEL.amostras.push({c, t: Math.round(t), y: Math.round(p.y), x: Math.round(p.x), vy: +res.vy.toFixed(2), tam: Math.round(tam)});
+    if(res.bate) bate(mo, c, res);
+  }
+  for(const c of [...maos.keys()]) if(!vistas.has(c)) maos.delete(c);
+  // pés: direito = bumbo; esquerdo = pedal do chimbal (abre/fecha) + "tchik" ao pisar
+  for(const [lado, ponta] of [['dir', 32], ['esq', 31]]){
+    const pe = pts[ponta]; if(!visivel(pe)){ corpo.pes[lado] = null; continue; }
+    const tp = B.reguaPe(pts, lado), res = corpo.pe[lado](pe.y, t, tp); corpo.pes[lado] = {x: pe.x, y: pe.y, vy: res.vy};
+    if(lado === 'esq'){ const pd = corpo.pedal(pe.y, t, tp); if(pd.aberto !== corpo.chimbalPe){ corpo.chimbalPe = pd.aberto; TEL.ev({tipo: 'pedalChimbal', aberto: pd.aberto, sobe: +pd.sobe.toFixed(2)}); } corpo.pes.esq.sobe = pd.sobe; }
+    if(res.bate){
+      if(lado === 'dir'){ toca('bumbo', Math.min(1, res.bate.vel + 0.15)); rosto.flash = performance.now(); }
+      else { toca('pedal', res.bate.vel); corpo.flashPedal = performance.now(); }
+      TEL.ev({tipo: lado === 'dir' ? 'bumbo' : 'tchik', origem: 'pe', vel: +res.bate.vel.toFixed(2), pico: +res.bate.pico.toFixed(2), curso: +res.bate.curso.toFixed(2)});
+    }
+    if(TEL.on) TEL.amostras.push({c: 'pe-' + lado, t: Math.round(t), y: Math.round(pe.y), vy: +res.vy.toFixed(2), tam: Math.round(tp), vis: +(pe.visibility || 0).toFixed(2)});
+  }
 }
 function leRosto(r, t){
   const lm = r && r.faceLandmarks && r.faceLandmarks[0];
@@ -172,7 +256,8 @@ function leRosto(r, t){
 document.addEventListener('keydown', e => { if(e.code === 'Space' && !e.repeat){ e.preventDefault(); ligaSom().then(() => { toca('bumbo', 0.9); rosto.flash = performance.now(); TEL.ev({tipo: 'bumbo', origem: 'espaco'}); }); } });
 
 // ---------- desenho ----------
-function redimensiona(){ dpr = window.devicePixelRatio || 1; const r = tela.getBoundingClientRect(); W = r.width; H = r.height; tela.width = W * dpr; tela.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); KIT = B.kit(W, H); }
+function redimensiona(){ dpr = window.devicePixelRatio || 1; const r = tela.getBoundingClientRect(); W = r.width; H = r.height; tela.width = W * dpr; tela.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); KIT = modo() === 'longe' && corpo.R ? B.kitCorpo(corpo.R) : B.kit(W, H); }
+const OSSOS_CORPO = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 29], [29, 31], [27, 31], [28, 30], [30, 32], [28, 32], [15, 19], [16, 20]];
 window.addEventListener('resize', redimensiona);
 const OSSOS = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
 function desenha(){
@@ -186,18 +271,24 @@ function desenha(){
     g.fillStyle = p.cor; g.globalAlpha = 0.1 + (mirando.has(p.id) ? 0.12 : 0) + k * 0.75 * (f ? f.vel : 0); g.fill(); g.globalAlpha = 1;
     g.lineWidth = mirando.has(p.id) ? 3 : 1.5; g.strokeStyle = p.cor; g.stroke(); g.lineWidth = 1;
     g.fillStyle = k > 0.3 ? '#0b0b0d' : p.cor; g.font = 'bold 17px ui-monospace,Menlo,monospace'; g.textAlign = 'center';
-    g.fillText(p.nome + (p.id === 'chimbal' && rosto.aberta && $('boca').checked ? ' (aberto)' : ''), p.cx, p.cy + 6);
+    g.fillText(p.nome + (p.id === 'chimbal' && (modo() === 'longe' ? corpo.chimbalPe : rosto.aberta && $('boca').checked) ? ' (aberto)' : ''), p.cx, p.cy + 6);
   }
   // bumbo: faixa embaixo, acende no aceno
   const kb = Math.max(0, 1 - (agora - rosto.flash) / 250);
   g.fillStyle = 'rgba(232,69,30,' + (0.12 + 0.7 * kb) + ')'; g.fillRect(W * 0.38, H - 34, W * 0.24, 26);
   g.fillStyle = kb > 0.3 ? '#0b0b0d' : 'rgba(233,233,228,.7)'; g.font = 'bold 14px ui-monospace,Menlo,monospace'; g.textAlign = 'center';
-  g.fillText('bumbo · aceno de cabeça ou espaço', W / 2, H - 16);
+  g.fillText(modo() === 'longe' ? 'bumbo · pé direito ou espaço' : 'bumbo · aceno de cabeça ou espaço', W / 2, H - 16);
+  if(modo() === 'longe' && corpo.pts){
+    g.strokeStyle = 'rgba(233,233,228,.35)'; g.lineWidth = 2; g.beginPath(); for(const [a, b] of OSSOS_CORPO){ const p = corpo.pts[a], q = corpo.pts[b]; if(visivel(p) && visivel(q)){ g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); } } g.stroke(); g.lineWidth = 1;
+    const pd = corpo.pes.dir, pe = corpo.pes.esq, kp = Math.max(0, 1 - (agora - corpo.flashPedal) / 200);
+    if(pd){ g.fillStyle = 'rgba(232,69,30,' + (0.35 + 0.6 * kb) + ')'; g.beginPath(); g.arc(pd.x, pd.y, 16 + 8 * kb, 0, 7); g.fill(); g.fillStyle = '#e9e9e4'; g.font = '12px ui-monospace,Menlo,monospace'; g.fillText('bumbo', pd.x, pd.y + 34); }
+    if(pe){ g.fillStyle = corpo.chimbalPe ? 'rgba(214,210,122,.9)' : 'rgba(214,210,122,' + (0.3 + 0.6 * kp) + ')'; g.beginPath(); g.arc(pe.x, pe.y, 16, 0, 7); g.fill(); g.fillStyle = '#e9e9e4'; g.font = '12px ui-monospace,Menlo,monospace'; g.fillText(corpo.chimbalPe ? 'chimbal aberto' : 'chimbal fechado', pe.x, pe.y + 34); }
+  } else if(modo() === 'longe' && stream){ g.fillStyle = 'rgba(233,233,228,.6)'; g.font = '16px ui-monospace,Menlo,monospace'; g.fillText('afaste-se até o corpo inteiro (com os pés) aparecer', W / 2, H / 2); }
   if(rosto.visto && rosto.nariz){ g.fillStyle = 'rgba(233,233,228,.5)'; g.beginPath(); g.arc(rosto.nariz.x, rosto.nariz.y, 5, 0, 7); g.fill(); }
   // mãos: esqueleto, rastro da batida e a "baqueta"
   for(const [c, mo] of maos){
-    if(!mo.pts) continue; const cor = c === 'dir' ? '255,138,76' : '95,179,255';
-    g.strokeStyle = 'rgba(' + cor + ',.45)'; g.lineWidth = 1.5; g.beginPath(); for(const [a, b] of OSSOS){ g.moveTo(mo.pts[a].x, mo.pts[a].y); g.lineTo(mo.pts[b].x, mo.pts[b].y); } g.stroke();
+    if(!mo.ponta) continue; const cor = c === 'dir' ? '255,138,76' : '95,179,255';
+    if(mo.pts){ g.strokeStyle = 'rgba(' + cor + ',.45)'; g.lineWidth = 1.5; g.beginPath(); for(const [a, b] of OSSOS){ g.moveTo(mo.pts[a].x, mo.pts[a].y); g.lineTo(mo.pts[b].x, mo.pts[b].y); } g.stroke(); }
     mo.rastro.forEach((q, i) => { g.fillStyle = 'rgba(' + cor + ',' + (0.1 + 0.5 * i / mo.rastro.length) + ')'; g.beginPath(); g.arc(q.x, q.y, 3, 0, 7); g.fill(); });
     const bateu = mo.ultimaPeca && agora - mo.ultimaPeca.t < 150;
     g.fillStyle = bateu ? '#fff' : 'rgb(' + cor + ')'; g.beginPath(); g.arc(mo.ponta.x, mo.ponta.y, bateu ? 14 : 9, 0, 7); g.fill();
@@ -208,7 +299,7 @@ function desenha(){
 // ---------- telemetria (só com ?guia, pro servidor local de teste) ----------
 const TEL = {on: new URLSearchParams(location.search).has('guia'), eventos: [], amostras: [], rosto: [], ev(e){ if(this.on){ e.t = Math.round(performance.now()); this.eventos.push(e); } }};
 if(TEL.on){ setInterval(() => {
-  const pacote = {t: Math.round(performance.now()), pagina: 'bateria', cam: !!stream, tela: [Math.round(W), Math.round(H)], eventos: TEL.eventos.splice(0), amostras: TEL.amostras.splice(0), rosto: TEL.rosto.splice(0)};
+  const pacote = {t: Math.round(performance.now()), pagina: 'bateria', modo: modo(), cam: !!stream, tela: [Math.round(W), Math.round(H)], eventos: TEL.eventos.splice(0), amostras: TEL.amostras.splice(0), rosto: TEL.rosto.splice(0)};
   fetch('/telemetria', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(pacote), keepalive: true}).catch(() => {});
 }, 300); document.title = '● guia · ' + document.title; }
 
@@ -217,6 +308,8 @@ $('cam').onclick = () => stream ? desligaCamera() : ligaCamera();
 $('cam2').onclick = ligaCamera;
 $('fecha').onclick = () => { $('aviso').style.display = 'none'; ligaSom(); };
 $('metro').onchange = () => ligaSom();
+$('dist').value = localStorage.getItem('mscth-bateria-dist') || 'longe';
+$('dist').onchange = async () => { localStorage.setItem('mscth-bateria-dist', modo()); maos.clear(); corpo.R = null; corpo.pts = null; redimensiona(); if(stream) await carregaModelos(); };
 redimensiona(); requestAnimationFrame(desenha);
 </script>
 </body>
