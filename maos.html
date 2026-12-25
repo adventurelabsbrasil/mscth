@@ -30,7 +30,7 @@
   <button id="cam">📷 ligar câmera</button>
   <label>tom <select id="tom"><option value="60">Dó</option><option value="67">Sol</option><option value="62">Ré</option><option value="65">Fá</option></select></label>
   <label>música <select id="musica"><option value="">livre</option><option value="ode" selected>Ode à Alegria</option><option value="brilha">Brilha, brilha, estrelinha</option></select></label>
-  <label>forma <select id="forma"><option value="leque" selected>leque (cotovelo apoiado)</option><option value="faixas">faixas</option></select></label>
+  <label>forma <select id="forma"><option value="leque" selected>leque (cotovelo apoiado)</option><option value="faixas">faixas</option><option value="gravar">🎥 gravar movimento</option></select></label>
   <button id="calLeque" title="cotovelos na mesa, antebraços em pé, mãos no meio do leque: 2 segundos parado">🎯 calibrar leque</button>
   <button id="roll">▶ tocar junto</button>
   <label title="a nota continua soando depois de abrir a pinça"><input type="checkbox" id="soar"> deixar soar</label>
@@ -142,6 +142,13 @@ function leMaos(r, t){
     if(calL) guardaCal(chave, pts, mo.cur);
     mo.fechada = fecha;
     mo.chave = chave;
+    if(forma === 'gravar'){
+      // só observa: nenhuma nota, rastro na tela e as posições quadro a quadro pro servidor local de teste
+      if(mo.vozes.length){ solta(mo.vozes); mo.vozes = []; }
+      (mo.rastro = mo.rastro || []).push({x: mo.cur.x, y: mo.cur.y, t, f: fecha}); while(mo.rastro.length && t - mo.rastro[0].t > 4000) mo.rastro.shift();
+      if(TEL.on) TEL.amostras.push({c: chave, t: Math.round(t), cur: [Math.round(mo.cur.x), Math.round(mo.cur.y)], pulso: [Math.round(pts[0].x), Math.round(pts[0].y)], meio: [Math.round(pts[9].x), Math.round(pts[9].y)], r: +mo.razao.toFixed(2), f: fecha});
+      return;
+    }
     if(!fecha){ if(mo.vozes.length){ solta(mo.vozes); mo.vozes = []; } mo.faixa = null; mo.alvo = alvoDe(mo); return; }
     const f = alvoDe(mo, mo.zona, mo.faixa);
     if(f !== null && f !== mo.faixa){ solta(mo.vozes); mo.faixa = f; mo.vozes = mo.zona === 'mel' ? toca([mel[f]], 0.75) : toca(acordesAtuais()[f].notas, 0.55); acerto(mo.zona, f); TEL.ev({tipo: 'pinca', zona: mo.zona, faixa: f, razao: +mo.razao.toFixed(2)}); }
@@ -217,6 +224,7 @@ function desenha(agora){
   if($('verCam').checked && stream && video.videoWidth){ const M = cover(); g.save(); g.globalAlpha = 0.25; g.translate(W, 0); g.scale(-1, 1); g.drawImage(video, M.ox, M.oy, M.vw * M.s, M.vh * M.s); g.restore(); }
   avancaRoll();
   if(forma === 'leque'){ desenhaLeques(agora); maosDesenho(); requestAnimationFrame(desenha); return; }
+  if(forma === 'gravar'){ desenhaGravacao(); maosDesenho(); requestAnimationFrame(desenha); return; }
   const zm = ZM(), za = ZA(), cw = (zm.x1 - zm.x0) / 8, ah = (za.y1 - za.y0) / 4;
   const ativa = (zona, i) => [...maos.values()].some(m => m.fechada && m.zona === zona && m.faixa === i);
   const mira = (zona, i) => [...maos.values()].some(m => !m.fechada && alvoDe(m) === i && ((m.cur && m.cur.x > za.x1 + W * 0.02) ? 'mel' : 'ac') === zona);
@@ -265,6 +273,15 @@ function maosDesenho(){
     g.fillStyle = mo.fechada ? '#ffffff' : 'rgba(255,255,255,.3)'; g.beginPath(); g.arc(c.x, c.y, mo.fechada ? 12 : 6, 0, 7); g.fill(); g.lineWidth = 1;
   }
 }
+// gravar movimento: só os rastros (pontos maiores onde a pinça fechou)
+function desenhaGravacao(){
+  g.fillStyle = 'rgba(233,233,228,.75)'; g.font = '16px ui-monospace,Menlo,monospace'; g.textAlign = 'center';
+  g.fillText('gravando movimento · cotovelos apoiados · mexa como for confortável', W / 2, 34);
+  g.font = '13px ui-monospace,Menlo,monospace'; g.fillStyle = 'rgba(233,233,228,.5)';
+  g.fillText('direita: como se tocasse as notas, de uma ponta à outra · esquerda: como se trocasse os acordes · feche a pinça de vez em quando', W / 2, 56);
+  for(const [c, mo] of maos){ if(!mo.rastro) continue; const cor = c === 'dir' ? '255,138,76' : '95,179,255';
+    mo.rastro.forEach((p, i) => { const a = (i + 1) / mo.rastro.length; g.fillStyle = 'rgba(' + cor + ',' + (0.15 + 0.6 * a) + ')'; g.beginPath(); g.arc(p.x, p.y, p.f ? 6 : 2.5, 0, 7); g.fill(); }); }
+}
 // leque: fatias em anel em volta do cotovelo; a melodia na direita, os acordes na esquerda
 const rad = th => (th - 90) * Math.PI / 180;   // ângulo do leque (0 = cima) → ângulo do canvas
 const noLeque = (L, th, r) => ({x: L.pivo.x + r * Math.cos(rad(th)), y: L.pivo.y + r * Math.sin(rad(th))});
@@ -304,11 +321,11 @@ function desenhaLeques(agora){
 }
 
 // ---------- telemetria (só com ?guia, pro servidor local de teste) ----------
-const TEL = {on: new URLSearchParams(location.search).has('guia'), eventos: [], ev(e){ if(this.on){ e.t = Math.round(performance.now()); this.eventos.push(e); } }};
+const TEL = {on: new URLSearchParams(location.search).has('guia'), eventos: [], amostras: [], ev(e){ if(this.on){ e.t = Math.round(performance.now()); this.eventos.push(e); } }};
 if(TEL.on){ setInterval(() => {
   const pacote = {t: Math.round(performance.now()), pagina: 'maos', cam: !!stream, tela: [Math.round(W), Math.round(H)],
     maos: [...maos.entries()].map(([c, m]) => ({c, razao: m.razao ? +m.razao.toFixed(2) : null, lim: m.pinca.limiares(), fechada: m.fechada, zona: m.zona, faixa: m.faixa, cur: m.cur ? [Math.round(m.cur.x), Math.round(m.cur.y)] : null})),
-    roll: roll ? {i: roll.i, erros: roll.erros, esperando: !roll.rodando} : null, eventos: TEL.eventos.splice(0)};
+    roll: roll ? {i: roll.i, erros: roll.erros, esperando: !roll.rodando} : null, eventos: TEL.eventos.splice(0), amostras: TEL.amostras.splice(0), forma};
   fetch('/telemetria', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(pacote), keepalive: true}).catch(() => {});
 }, 300); document.title = '● guia · ' + document.title; }
 
@@ -322,6 +339,7 @@ $('tom').onchange = e => { tonica = +e.target.value; mel = P.melodia(tonica); ac
   const d = tonica - 60; MUSICAS._ode = MUSICAS._ode || MUSICAS.ode; MUSICAS._brilha = MUSICAS._brilha || MUSICAS.brilha;
   MUSICAS.ode = MUSICAS._ode.map(m => m + d); MUSICAS.brilha = MUSICAS._brilha.map(m => m + d); preparaRoll(); };
 $('musica').onchange = () => { preparaRoll(); $('roll').textContent = '▶ tocar junto'; $('roll').classList.remove('on'); };
+if(location.hash === '#gravar'){ $('forma').value = 'gravar'; forma = 'gravar'; }
 redimensiona(); preparaRoll(); requestAnimationFrame(desenha);
 </script>
 </body>
