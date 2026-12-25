@@ -55,6 +55,27 @@ function pincaAdapt(opts){
   return f;
 }
 
-const PADS = {pincaAdapt, faixa, melodia, acordes, razaoPinca, rollDeNotas, MAIOR};
+// ---- leque: o antebraço gira em volta do cotovelo apoiado na mesa ----
+// ângulo do ponto p visto do pivô (cotovelo), em graus: 0 = pra cima na tela, + = pra direita
+function angulo(p, pivo){ return Math.atan2(p.x - pivo.x, pivo.y - p.y) * 180 / Math.PI; }
+// o cotovelo fica fora da imagem: estima pela direção da mão (dedos → pulso continua pelo antebraço) e pelo tamanho
+// dela (antebraço ≈ k × pulso→nó do médio)
+function pivoDaMao(pulso, meio, k){
+  const dx = pulso.x - meio.x, dy = pulso.y - meio.y, l = Math.hypot(dx, dy) || 1, f = (k || 3.3);
+  return {x: pulso.x + dx / l * f * l, y: pulso.y + dy / l * f * l};
+}
+// fatia sob o ângulo theta num leque de `abertura` graus centrado em `centro`, com n fatias e folga na borda
+function setor(theta, centro, abertura, n, atual, folga){
+  return faixa((theta - (centro - abertura / 2)) / abertura, n, atual, folga);
+}
+// acordes do leque pela gravitação tonal: centro = I (casa); esquerda = IV e ii (afasta); direita = V e vi (puxa de volta)
+function acordesLeque(tonica){
+  const a = acordes(tonica), nomes = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+  const r = tonica + 2, b = 48 + ((r - 48) % 12 + 12) % 12;
+  const ii = {nome: nomes[r % 12] + 'm', grau: 'ii', notas: [b - 12, b, b + 3, b + 7]};
+  return [ii, a[1], a[0], a[2], a[3]];
+}
+
+const PADS = {angulo, pivoDaMao, setor, acordesLeque, pincaAdapt, faixa, melodia, acordes, razaoPinca, rollDeNotas, MAIOR};
 if(typeof module !== 'undefined') module.exports = PADS;
 if(typeof window !== 'undefined') window.PADS = PADS;

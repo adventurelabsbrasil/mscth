@@ -47,3 +47,18 @@ test('pinça adaptável: mão relaxada em 0,35–0,5 conta como aberta', () => {
   assert.strictEqual(f(0.25), true);    // no meio do caminho: continua fechada (folga)
   assert.strictEqual(f(0.38), false);   // relaxou: abriu
 });
+
+test('leque: ângulo, pivô do cotovelo, fatias e acordes por gravitação', () => {
+  const piv = {x: 500, y: 1000};
+  assert.ok(Math.abs(P.angulo({x: 500, y: 600}, piv)) < 1e-9);
+  assert.ok(Math.abs(P.angulo({x: 900, y: 600}, piv) - 45) < 1e-9);
+  assert.ok(Math.abs(P.angulo({x: 100, y: 600}, piv) + 45) < 1e-9);
+  // mão em pé: pulso em (500, 700), nó do médio em (500, 600) → cotovelo 3,3 mãos abaixo do pulso
+  const pv = P.pivoDaMao({x: 500, y: 700}, {x: 500, y: 600});
+  assert.ok(Math.abs(pv.x - 500) < 1e-9 && Math.abs(pv.y - 1030) < 1e-9);
+  // 8 fatias em 96°: -48..48
+  assert.strictEqual(P.setor(-47, 0, 96, 8), 0);
+  assert.strictEqual(P.setor(1, 0, 96, 8), 4);
+  assert.strictEqual(P.setor(60, 0, 96, 8), null);
+  assert.deepStrictEqual(P.acordesLeque(60).map(a => a.grau + ':' + a.nome), ['ii:Dm', 'IV:F', 'I:C', 'V:G', 'vi:Am']);
+});

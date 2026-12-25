@@ -30,6 +30,8 @@
   <button id="cam">📷 ligar câmera</button>
   <label>tom <select id="tom"><option value="60">Dó</option><option value="67">Sol</option><option value="62">Ré</option><option value="65">Fá</option></select></label>
   <label>música <select id="musica"><option value="">livre</option><option value="ode" selected>Ode à Alegria</option><option value="brilha">Brilha, brilha, estrelinha</option></select></label>
+  <label>forma <select id="forma"><option value="leque" selected>leque (cotovelo apoiado)</option><option value="faixas">faixas</option></select></label>
+  <button id="calLeque" title="cotovelos na mesa, antebraços em pé, mãos no meio do leque: 2 segundos parado">🎯 calibrar leque</button>
   <button id="roll">▶ tocar junto</button>
   <label title="a nota continua soando depois de abrir a pinça"><input type="checkbox" id="soar"> deixar soar</label>
   <label title="imagem da câmera atrás (espelhada)"><input type="checkbox" id="verCam"> vídeo</label>
@@ -37,7 +39,8 @@
 <div id="palco">
   <canvas id="tela" aria-label="faixas de notas e acordes tocadas com a pinça das mãos"></canvas>
   <div id="aviso">
-    <b>Mãos no ar, na altura do peito.</b> Aponte uma faixa e <b>feche a pinça</b> (polegar encostando no indicador) para tocar.
+    <b>Leque:</b> apoie os <b>cotovelos na mesa</b>, antebraços em pé, e gire o antebraço como um limpador de para-brisa. Cada fatia do leque é uma nota; <b>🎯 calibrar leque</b> acerta o ponto de giro.<br>
+    <b>Faixas:</b> mãos no ar, na altura do peito. Aponte uma faixa e <b>feche a pinça</b> (polegar encostando no indicador) para tocar.
     Segure para a nota soar; arraste com a pinça fechada para mudar de nota.<br>
     <b>Direita:</b> melodia (as notas da escala, nenhuma soa errada). <b>Esquerda:</b> acordes.<br>
     Em <b>▶ tocar junto</b>, as notas caem nas faixas e a música espera você.<br>
@@ -50,7 +53,7 @@
 <script src="desenho/mapa.js?v=20261224c"></script>
 <script src="desenho/som.js?v=20261224b"></script>
 <script src="desenho/salamander.js?v=20261224"></script>
-<script src="desenho/pads.js?v=20261224b"></script>
+<script src="desenho/pads.js?v=20261224c"></script>
 <script>
 'use strict';
 const P = window.PADS, D = window.DESENHO, $ = id => document.getElementById(id);
@@ -66,6 +69,17 @@ const MUSICAS = {
 };
 
 // ---------- zonas ----------
+// ---- leque: um por mão, girando em volta do cotovelo (fora da imagem) ----
+let forma = 'leque';
+const ABERTURA = {mel: 96, ac: 75};
+const LEQ_PADRAO = () => ({dir: {pivo: {x: W * 0.68, y: H * 1.3}, centro: 0, raio: H * 0.7}, esq: {pivo: {x: W * 0.24, y: H * 1.3}, centro: 0, raio: H * 0.7}});
+let LEQ = null;
+function carregaLeque(){ LEQ = LEQ_PADRAO();
+  try{ const o = JSON.parse(localStorage.getItem('mscth-maos-leque') || 'null'); if(o && Math.abs(o.W - W) < 2 && Math.abs(o.H - H) < 2){ if(o.dir) LEQ.dir = o.dir; if(o.esq) LEQ.esq = o.esq; } }catch(e){} }
+const ladoZona = z => z === 'mel' ? 'dir' : 'esq';
+const nFatias = z => z === 'mel' ? 8 : 5;
+const acordesAtuais = () => forma === 'leque' ? acsL : acs;
+let acsL = P.acordesLeque(tonica);
 const ZM = () => ({x0: W * 0.36, x1: W * 0.98, y0: H * 0.05, y1: H * 0.95, linha: H * 0.78});   // melodia: 8 colunas
 const ZA = () => ({x0: W * 0.02, x1: W * 0.31, y0: H * 0.12, y1: H * 0.95});                    // acordes: 4 faixas
 const corFaixa = i => 'hsl(' + ((mel[i] % 12) * 7 % 12) * 30 + ',75%,62%)';
@@ -124,22 +138,47 @@ function leMaos(r, t){
     // cursor: o meio da pinça, filtrado contra o tremor
     mo.cur = {x: mo.fx((pts[4].x + pts[8].x) / 2, t), y: mo.fy((pts[4].y + pts[8].y) / 2, t)};
     const fecha = mo.pinca(mo.razao);
-    if(fecha && !mo.fechada){ mo.zona = mo.cur.x > ZA().x1 + W * 0.02 ? 'mel' : 'ac'; mo.faixa = null; }
+    if(fecha && !mo.fechada){ mo.zona = forma === 'leque' ? (chave === 'dir' ? 'mel' : 'ac') : (mo.cur.x > ZA().x1 + W * 0.02 ? 'mel' : 'ac'); mo.faixa = null; }
+    if(calL) guardaCal(chave, pts, mo.cur);
     mo.fechada = fecha;
+    mo.chave = chave;
     if(!fecha){ if(mo.vozes.length){ solta(mo.vozes); mo.vozes = []; } mo.faixa = null; mo.alvo = alvoDe(mo); return; }
     const f = alvoDe(mo, mo.zona, mo.faixa);
-    if(f !== null && f !== mo.faixa){ solta(mo.vozes); mo.faixa = f; mo.vozes = mo.zona === 'mel' ? toca([mel[f]], 0.75) : toca(acs[f].notas, 0.55); acerto(mo.zona, f); TEL.ev({tipo: 'pinca', zona: mo.zona, faixa: f, razao: +mo.razao.toFixed(2)}); }
+    if(f !== null && f !== mo.faixa){ solta(mo.vozes); mo.faixa = f; mo.vozes = mo.zona === 'mel' ? toca([mel[f]], 0.75) : toca(acordesAtuais()[f].notas, 0.55); acerto(mo.zona, f); TEL.ev({tipo: 'pinca', zona: mo.zona, faixa: f, razao: +mo.razao.toFixed(2)}); }
   });
   for(const [c, mo] of maos) if(!vistas.has(c)){ solta(mo.vozes); maos.delete(c); }
 }
 // faixa sob o cursor na zona (com folga contra tremor na borda)
+function zonaDe(mo){ return forma === 'leque' ? (mo.chave === 'dir' ? 'mel' : 'ac') : (mo.cur && mo.cur.x > ZA().x1 + W * 0.02 ? 'mel' : 'ac'); }
 function alvoDe(mo, zona, atual){
   const c = mo.cur; if(!c) return null;
+  if(forma === 'leque'){
+    zona = zona || zonaDe(mo); const L = LEQ[ladoZona(zona)], d = Math.hypot(c.x - L.pivo.x, c.y - L.pivo.y);
+    if(d < L.raio * 0.4 || d > L.raio * 1.7) return null;
+    return P.setor(P.angulo(c, L.pivo), L.centro, ABERTURA[zona], nFatias(zona), atual, 0.25);
+  }
   zona = zona || (c.x > ZA().x1 + W * 0.02 ? 'mel' : 'ac');
   if(zona === 'mel'){ const z = ZM(); return P.faixa((c.x - z.x0) / (z.x1 - z.x0), 8, atual, 0.25); }
   const z = ZA(), u = 1 - (c.y - z.y0) / (z.y1 - z.y0);   // de baixo pra cima: I, IV, V, vi
   return (c.x < z.x0 - W * 0.02 || c.x > z.x1 + W * 0.05) ? null : P.faixa(u, 4, atual, 0.25);
 }
+
+// ---------- calibrar o leque: 2 s parado com as mãos no meio ----------
+let calL = null;
+function guardaCal(chave, pts, cur){
+  calL.am[chave] = calL.am[chave] || []; calL.am[chave].push({pivo: P.pivoDaMao(pts[0], pts[9]), cur: {x: cur.x, y: cur.y}});
+  if(performance.now() - calL.ini > 2200) fechaCal();
+}
+function fechaCal(){
+  const med = a => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; }, o = {W, H}; let n = 0;
+  for(const lado of ['dir', 'esq']){ const a = calL.am[lado]; if(!a || a.length < 20) continue;
+    const pivo = {x: med(a.map(q => q.pivo.x)), y: med(a.map(q => q.pivo.y))};
+    LEQ[lado] = o[lado] = {pivo, centro: med(a.map(q => P.angulo(q.cur, pivo))), raio: med(a.map(q => Math.hypot(q.cur.x - pivo.x, q.cur.y - pivo.y)))}; n++; }
+  calL = null; $('calLeque').classList.remove('on');
+  if(n){ const v = JSON.parse(localStorage.getItem('mscth-maos-leque') || '{}'); localStorage.setItem('mscth-maos-leque', JSON.stringify(Object.assign(v, o))); estado('leque calibrado (' + (n === 2 ? 'as duas mãos' : 'uma mão') + ')'); TEL.ev({tipo: 'calLeque', leq: LEQ}); }
+  else estado('não vi as mãos paradas: tente de novo');
+}
+$('calLeque').onclick = async () => { if(!stream) await ligaCamera(); if(!stream) return; $('forma').value = 'leque'; forma = 'leque'; calL = {am: {}, ini: performance.now()}; $('calLeque').classList.add('on'); estado('cotovelos na mesa, antebraços em pé, mãos no meio… parado'); };
 
 // ---------- tocar junto (modo espera) ----------
 let roll = null;   // {notas, i, t0, pos, esperando, erros}
@@ -168,7 +207,7 @@ $('roll').onclick = async () => {
 };
 
 // ---------- desenho ----------
-function redimensiona(){ const r = tela.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; tela.width = W * dpr; tela.height = H * dpr; }
+function redimensiona(){ const r = tela.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; tela.width = W * dpr; tela.height = H * dpr; carregaLeque(); }
 addEventListener('resize', redimensiona);
 const OSSOS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
 function arred(x, y, w, h, r){ g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
@@ -177,6 +216,7 @@ function desenha(agora){
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#050506'; g.fillRect(0, 0, W, H);
   if($('verCam').checked && stream && video.videoWidth){ const M = cover(); g.save(); g.globalAlpha = 0.25; g.translate(W, 0); g.scale(-1, 1); g.drawImage(video, M.ox, M.oy, M.vw * M.s, M.vh * M.s); g.restore(); }
   avancaRoll();
+  if(forma === 'leque'){ desenhaLeques(agora); maosDesenho(); requestAnimationFrame(desenha); return; }
   const zm = ZM(), za = ZA(), cw = (zm.x1 - zm.x0) / 8, ah = (za.y1 - za.y0) / 4;
   const ativa = (zona, i) => [...maos.values()].some(m => m.fechada && m.zona === zona && m.faixa === i);
   const mira = (zona, i) => [...maos.values()].some(m => !m.fechada && alvoDe(m) === i && ((m.cur && m.cur.x > za.x1 + W * 0.02) ? 'mel' : 'ac') === zona);
@@ -210,7 +250,10 @@ function desenha(agora){
     g.fillStyle = on ? '#0b0b0d' : 'rgba(233,233,228,.45)'; g.font = '13px ui-monospace,Menlo,monospace'; g.fillText(acs[i].grau, za.x0 + 16, y + ah / 2 + 28);
   }
   g.fillStyle = 'rgba(233,233,228,.5)'; g.font = '12px ui-monospace,Menlo,monospace'; g.textAlign = 'left'; g.fillText('acordes (mão esquerda)', za.x0, za.y0 - 10); g.textAlign = 'right'; g.fillText('melodia (mão direita)', zm.x1, zm.y0 - 6 + (zm.y0 < 20 ? 14 : 0));
-  // mãos: esqueleto fraco + cursor da pinça
+  maosDesenho();
+  requestAnimationFrame(desenha);
+}
+function maosDesenho(){
   for(const [, mo] of maos){
     if(!mo.pts) continue;
     g.strokeStyle = 'rgba(123,182,255,.35)'; g.lineWidth = 2;
@@ -221,7 +264,43 @@ function desenha(agora){
     g.beginPath(); g.arc(c.x, c.y, 12 + 22 * u, 0, 7); g.stroke();
     g.fillStyle = mo.fechada ? '#ffffff' : 'rgba(255,255,255,.3)'; g.beginPath(); g.arc(c.x, c.y, mo.fechada ? 12 : 6, 0, 7); g.fill(); g.lineWidth = 1;
   }
-  requestAnimationFrame(desenha);
+}
+// leque: fatias em anel em volta do cotovelo; a melodia na direita, os acordes na esquerda
+const rad = th => (th - 90) * Math.PI / 180;   // ângulo do leque (0 = cima) → ângulo do canvas
+const noLeque = (L, th, r) => ({x: L.pivo.x + r * Math.cos(rad(th)), y: L.pivo.y + r * Math.sin(rad(th))});
+function desenhaLeques(agora){
+  const esperando = roll && !roll.rodando && !roll.pausa && roll.i < roll.notas.length ? roll.notas[roll.i].faixa : null;
+  const lista = acordesAtuais();
+  for(const zona of ['ac', 'mel']){
+    const L = LEQ[ladoZona(zona)], n = nFatias(zona), ab = ABERTURA[zona], r1 = L.raio * 0.62, r2 = L.raio * 1.28;
+    const ativa = i => [...maos.values()].some(m => m.fechada && m.zona === zona && m.faixa === i);
+    const mira = i => [...maos.values()].some(m => !m.fechada && zonaDe(m) === zona && alvoDe(m) === i);
+    for(let i = 0; i < n; i++){
+      const a0 = L.centro - ab / 2 + i * ab / n, a1 = a0 + ab / n, on = ativa(i);
+      const cor = zona === 'mel' ? corFaixa(i) : (i === 2 ? '#e8c35a' : i < 2 ? '#6fa8ff' : '#ff8a5c');   // ac: azul afasta, ouro casa, laranja puxa
+      g.beginPath(); g.arc(L.pivo.x, L.pivo.y, r2, rad(a0) + 0.01, rad(a1) - 0.01); g.arc(L.pivo.x, L.pivo.y, r1, rad(a1) - 0.01, rad(a0) + 0.01, true); g.closePath();
+      g.globalAlpha = on ? 0.85 : mira(i) ? 0.3 : 0.12; g.fillStyle = cor; g.fill(); g.globalAlpha = 1;
+      if(zona === 'mel' && esperando === i){ g.strokeStyle = 'rgba(255,214,90,' + (0.6 + 0.4 * Math.sin(agora / 150)) + ')'; g.lineWidth = 4; g.stroke(); g.lineWidth = 1; }
+      if(zona === 'mel' && roll && roll.flash && roll.flash.f === i && agora - roll.flash.t < 350){ g.fillStyle = 'rgba(255,90,70,.4)'; g.fill(); }
+      const pl = noLeque(L, (a0 + a1) / 2, r2 - 24);
+      g.fillStyle = on ? '#0b0b0d' : cor; g.textAlign = 'center';
+      g.font = 'bold ' + (zona === 'mel' ? 20 : 22) + 'px ui-monospace,Menlo,monospace';
+      g.fillText(zona === 'mel' ? NOMES[mel[i] % 12] : lista[i].nome, pl.x, pl.y + 7);
+      if(zona === 'ac'){ g.font = '12px ui-monospace,Menlo,monospace'; g.fillStyle = on ? '#0b0b0d' : 'rgba(233,233,228,.55)'; g.fillText(lista[i].grau, pl.x, pl.y + 24); }
+    }
+    // arco do toque (onde a mão fica) 
+    g.strokeStyle = 'rgba(255,255,255,.18)'; g.setLineDash([4, 6]); g.beginPath(); g.arc(L.pivo.x, L.pivo.y, L.raio, rad(L.centro - ab / 2), rad(L.centro + ab / 2)); g.stroke(); g.setLineDash([]);
+  }
+  // tocar junto: as notas descem pela fatia até o arco do toque
+  if(roll){
+    const L = LEQ.dir, t = tempo(), ab = ABERTURA.mel;
+    roll.notas.forEach((n, j) => { const dt = n.t - t; if(dt > 3 || (n.ok && dt < -0.4) || j < roll.i - 1) return;
+      const th = L.centro - ab / 2 + (n.faixa + 0.5) * ab / 8, p = noLeque(L, th, L.raio * (1 + Math.max(0, dt) * 0.22));
+      g.fillStyle = n.ok ? 'rgba(123,216,143,.95)' : corFaixa(n.faixa); g.shadowColor = g.fillStyle; g.shadowBlur = 14;
+      g.beginPath(); g.arc(p.x, p.y, 17, 0, 7); g.fill(); g.shadowBlur = 0;
+      g.fillStyle = '#0b0b0d'; g.font = 'bold 11px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText(NOMES[mel[n.faixa] % 12], p.x, p.y + 4); });
+  }
+  if(calL){ g.fillStyle = 'rgba(232,69,30,.9)'; g.font = 'bold 18px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText('parado… ' + Math.max(0, Math.ceil((2200 - (performance.now() - calL.ini)) / 1000)), W / 2, 40); }
 }
 
 // ---------- telemetria (só com ?guia, pro servidor local de teste) ----------
@@ -237,7 +316,8 @@ if(TEL.on){ setInterval(() => {
 $('cam').onclick = () => stream ? desligaCamera() : ligaCamera();
 $('cam2').onclick = ligaCamera;
 $('fecha').onclick = () => { $('aviso').style.display = 'none'; ligaSom(); };
-$('tom').onchange = e => { tonica = +e.target.value; mel = P.melodia(tonica); acs = P.acordes(tonica);
+$('forma').onchange = e => { forma = e.target.value; for(const [, m] of maos){ solta(m.vozes); m.vozes = []; m.faixa = null; } };
+$('tom').onchange = e => { tonica = +e.target.value; mel = P.melodia(tonica); acs = P.acordes(tonica); acsL = P.acordesLeque(tonica);
   // a música transpõe junto
   const d = tonica - 60; MUSICAS._ode = MUSICAS._ode || MUSICAS.ode; MUSICAS._brilha = MUSICAS._brilha || MUSICAS.brilha;
   MUSICAS.ode = MUSICAS._ode.map(m => m + d); MUSICAS.brilha = MUSICAS._brilha.map(m => m + d); preparaRoll(); };
