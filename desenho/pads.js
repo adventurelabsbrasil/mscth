@@ -76,6 +76,57 @@ function acordesLeque(tonica){
   return [ii, a[1], a[0], a[2], a[3]];
 }
 
-const PADS = {angulo, pivoDaMao, setor, acordesLeque, pincaAdapt, faixa, melodia, acordes, razaoPinca, rollDeNotas, MAIOR};
+// ---- arco ajustado ao movimento de quem toca ----
+// círculo que melhor passa pelos pontos (mínimos quadrados de Kåsa)
+function circulo(P){
+  const n = P.length, mx = P.reduce((a, p) => a + p.x, 0) / n, my = P.reduce((a, p) => a + p.y, 0) / n;
+  let Suu = 0, Svv = 0, Suv = 0, Suuu = 0, Svvv = 0, Suvv = 0, Svuu = 0;
+  for(const p of P){ const u = p.x - mx, v = p.y - my; Suu += u * u; Svv += v * v; Suv += u * v; Suuu += u * u * u; Svvv += v * v * v; Suvv += u * v * v; Svuu += v * u * u; }
+  const det = Suu * Svv - Suv * Suv; if(Math.abs(det) < 1e-9) return null;
+  const uc = ((Suuu + Suvv) / 2 * Svv - (Svvv + Svuu) / 2 * Suv) / det, vc = ((Svvv + Svuu) / 2 * Suu - (Suuu + Suvv) / 2 * Suv) / det;
+  return {x: uc + mx, y: vc + my, r: Math.sqrt(uc * uc + vc * vc + (Suu + Svv) / n)};
+}
+const pct = (a, u) => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(u * (s.length - 1))]; };
+// arco de uma mão a partir da varredura: centro, raio típico, raio máximo natural (p97) e as duas pontas (p5 e p95 do
+// ângulo). `ini` é a ponta mais perto de `meio` (o centro da tela): ali ficam o grave / o primeiro acorde
+function ajustaArco(P, meio){
+  if(!P || P.length < 30) return null;
+  const c = circulo(P); if(!c || c.r > 5000) return null;
+  const ang = P.map(p => angulo(p, c)), m = ang.reduce((a, b) => a + b, 0) / ang.length;
+  const un = ang.map(a => { let d = a - m; while(d > 180) d -= 360; while(d < -180) d += 360; return m + d; });
+  const a0 = pct(un, 0.05), a1 = pct(un, 0.95), rs = P.map(p => Math.hypot(p.x - c.x, p.y - c.y));
+  const ponta = a => ({x: c.x + c.r * Math.sin(a * Math.PI / 180), y: c.y - c.r * Math.cos(a * Math.PI / 180)});
+  const d0 = Math.hypot(ponta(a0).x - meio.x, ponta(a0).y - meio.y), d1 = Math.hypot(ponta(a1).x - meio.x, ponta(a1).y - meio.y);
+  return {pivo: {x: c.x, y: c.y}, raio: pct(rs, 0.5), rMax: pct(rs, 0.97), ini: d0 <= d1 ? a0 : a1, fim: d0 <= d1 ? a1 : a0};
+}
+// posição ao longo do arco (u: 0 na ponta ini, 1 na ponta fim) e distância ao centro
+function noArco(p, arco){
+  let a = angulo(p, arco.pivo); const meio = (arco.ini + arco.fim) / 2;
+  while(a - meio > 180) a -= 360; while(a - meio < -180) a += 360;
+  return {u: (a - arco.ini) / (arco.fim - arco.ini), r: Math.hypot(p.x - arco.pivo.x, p.y - arco.pivo.y)};
+}
+// preta na faixa de fora: a divisa entre as brancas b-1 e b mais perto de u, se for perto (folga em frações de fatia) e
+// se ali houver meio tom de cada lado (não há preta entre Mi–Fá nem Si–Dó). Devolve o índice b ou null
+function pretaEm(u, notas, folga){
+  const n = notas.length, b = Math.round(u * n), f = folga == null ? 0.38 : folga;
+  if(b < 1 || b > n - 1 || Math.abs(u * n - b) > f) return null;
+  return notas[b] - notas[b - 1] === 2 ? b : null;
+}
+// mão espalmada: os quatro dedos esticados (ponta bem mais longe do pulso que o nó da base)
+function espalmada(lm, lim){
+  const L = lim || 1.75, d = (i) => Math.hypot(lm[i].x - lm[0].x, lm[i].y - lm[0].y);
+  return [[8, 5], [12, 9], [16, 13], [20, 17]].every(([pt, nb]) => d(pt) / (d(nb) || 1) > L);
+}
+// os 7 acordes do campo, na ordem da gravitação: subdominante (ii, IV), tônica (vi, I, iii), dominante (V, vii°)
+function acordesCampo(tonica){
+  const nomes = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+  const graus = [[2, 'm', 'ii', 'S'], [5, '', 'IV', 'S'], [9, 'm', 'vi', 'T'], [0, '', 'I', 'T'], [4, 'm', 'iii', 'T'], [7, '', 'V', 'D'], [11, '°', 'vii°', 'D']];
+  return graus.map(([i, q, grau, fn]) => {
+    const r = tonica + i, b = 48 + ((r - 48) % 12 + 12) % 12, t = q === '' ? 4 : 3, qn = q === '°' ? 6 : 7;
+    return {nome: nomes[r % 12] + (q === 'm' ? 'm' : q), grau, funcao: fn, notas: [b - 12, b, b + t, b + qn]};
+  });
+}
+
+const PADS = {circulo, ajustaArco, noArco, pretaEm, espalmada, acordesCampo, angulo, pivoDaMao, setor, acordesLeque, pincaAdapt, faixa, melodia, acordes, razaoPinca, rollDeNotas, MAIOR};
 if(typeof module !== 'undefined') module.exports = PADS;
 if(typeof window !== 'undefined') window.PADS = PADS;

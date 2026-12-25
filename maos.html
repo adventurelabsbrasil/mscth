@@ -30,8 +30,8 @@
   <button id="cam">📷 ligar câmera</button>
   <label>tom <select id="tom"><option value="60">Dó</option><option value="67">Sol</option><option value="62">Ré</option><option value="65">Fá</option></select></label>
   <label>música <select id="musica"><option value="">livre</option><option value="ode" selected>Ode à Alegria</option><option value="brilha">Brilha, brilha, estrelinha</option></select></label>
-  <label>forma <select id="forma"><option value="leque" selected>leque (cotovelo apoiado)</option><option value="faixas">faixas</option><option value="gravar">🎥 gravar movimento</option></select></label>
-  <button id="calLeque" title="cotovelos na mesa, antebraços em pé, mãos no meio do leque: 2 segundos parado">🎯 calibrar leque</button>
+  <label>forma <select id="forma"><option value="leque" selected>arco (cotovelo apoiado)</option><option value="faixas">faixas</option><option value="gravar">🎥 gravar movimento</option></select></label>
+  <button id="calLeque" title="10 segundos varrendo cada mão de uma ponta à outra, do jeito confortável">🎯 calibrar arco</button>
   <button id="roll">▶ tocar junto</button>
   <label title="a nota continua soando depois de abrir a pinça"><input type="checkbox" id="soar"> deixar soar</label>
   <label title="imagem da câmera atrás (espelhada)"><input type="checkbox" id="verCam"> vídeo</label>
@@ -39,7 +39,7 @@
 <div id="palco">
   <canvas id="tela" aria-label="faixas de notas e acordes tocadas com a pinça das mãos"></canvas>
   <div id="aviso">
-    <b>Leque:</b> apoie os <b>cotovelos na mesa</b>, antebraços em pé, e gire o antebraço como um limpador de para-brisa. Cada fatia do leque é uma nota; <b>🎯 calibrar leque</b> acerta o ponto de giro.<br>
+    <b>Arco:</b> <b>cotovelos na mesa</b>, mão no arco que o braço faz naturalmente. Cada fatia é uma nota; as <b>pretas</b> ficam na faixa de fora (estique um pouco). Esquerda: os 7 acordes do campo. <b>Mão espalmada</b> deslizando no arco gira o disco (troca a oitava). <b>🎯 calibrar arco</b>: 10 s varrendo as mãos.<br>
     <b>Faixas:</b> mãos no ar, na altura do peito. Aponte uma faixa e <b>feche a pinça</b> (polegar encostando no indicador) para tocar.
     Segure para a nota soar; arraste com a pinça fechada para mudar de nota.<br>
     <b>Direita:</b> melodia (as notas da escala, nenhuma soa errada). <b>Esquerda:</b> acordes.<br>
@@ -53,7 +53,7 @@
 <script src="desenho/mapa.js?v=20261224c"></script>
 <script src="desenho/som.js?v=20261224b"></script>
 <script src="desenho/salamander.js?v=20261224"></script>
-<script src="desenho/pads.js?v=20261224c"></script>
+<script src="desenho/pads.js?v=20261225"></script>
 <script>
 'use strict';
 const P = window.PADS, D = window.DESENHO, $ = id => document.getElementById(id);
@@ -69,17 +69,25 @@ const MUSICAS = {
 };
 
 // ---------- zonas ----------
-// ---- leque: um por mão, girando em volta do cotovelo (fora da imagem) ----
+// ---- arco: um por mão, do jeito que o braço anda com o cotovelo apoiado (ajustado pela varredura) ----
 let forma = 'leque';
-const ABERTURA = {mel: 96, ac: 75};
-const LEQ_PADRAO = () => ({dir: {pivo: {x: W * 0.68, y: H * 1.3}, centro: 0, raio: H * 0.7}, esq: {pivo: {x: W * 0.24, y: H * 1.3}, centro: 0, raio: H * 0.7}});
+// padrão: o arco medido na primeira gravação (proporções da tela), até a calibração do próprio usuário
+const LEQ_PADRAO = () => ({
+  dir: {pivo: {x: W * 0.724, y: H * 0.682}, raio: H * 0.324, rMax: H * 0.415, ini: -111, fim: 34},
+  esq: {pivo: {x: W * 0.285, y: H * 0.646}, raio: H * 0.304, rMax: H * 0.405, ini: 118, fim: -39}});
 let LEQ = null;
 function carregaLeque(){ LEQ = LEQ_PADRAO();
-  try{ const o = JSON.parse(localStorage.getItem('mscth-maos-leque') || 'null'); if(o && Math.abs(o.W - W) < 2 && Math.abs(o.H - H) < 2){ if(o.dir) LEQ.dir = o.dir; if(o.esq) LEQ.esq = o.esq; } }catch(e){} }
+  try{ const o = JSON.parse(localStorage.getItem('mscth-maos-arco') || 'null'); if(o && Math.abs(o.W - W) < 2 && Math.abs(o.H - H) < 2){ if(o.dir) LEQ.dir = o.dir; if(o.esq) LEQ.esq = o.esq; } }catch(e){} }
 const ladoZona = z => z === 'mel' ? 'dir' : 'esq';
-const nFatias = z => z === 'mel' ? 8 : 5;
+const nFatias = z => z === 'mel' ? 8 : 7;
+const bordaPretas = A => A.rMax + H * 0.03, faixaPretas = () => H * 0.11;
+const OCT = {mel: 0, ac: 0}, OCT_LIM = {mel: [-2, 1], ac: [-1, 1]};
+let avisoOct = null;
 const acordesAtuais = () => forma === 'leque' ? acsL : acs;
-let acsL = P.acordesLeque(tonica);
+let acsL = P.acordesCampo(tonica);
+const notaMel = f => (f >= 10 ? mel[f - 11] + 1 : mel[f]) + 12 * OCT.mel;
+const SUST = ['Dó', 'Dó♯', 'Ré', 'Ré♯', 'Mi', 'Fá', 'Fá♯', 'Sol', 'Sol♯', 'Lá', 'Lá♯', 'Si'];
+const nomeMel = f => f >= 10 ? SUST[(mel[f - 11] + 1) % 12] : NOMES[mel[f] % 12];
 const ZM = () => ({x0: W * 0.36, x1: W * 0.98, y0: H * 0.05, y1: H * 0.95, linha: H * 0.78});   // melodia: 8 colunas
 const ZA = () => ({x0: W * 0.02, x1: W * 0.31, y0: H * 0.12, y1: H * 0.95});                    // acordes: 4 faixas
 const corFaixa = i => 'hsl(' + ((mel[i] % 12) * 7 % 12) * 30 + ',75%,62%)';
@@ -129,9 +137,13 @@ function quadroCam(){
 }
 function leMaos(r, t){
   const M = cover(), vistas = new Set();
-  (r.landmarks || []).forEach((lm, i) => {
-    const pts = lm.map(p => naTela(p, M));
-    let chave = pts[0].x < W / 2 ? 'esq' : 'dir'; if(vistas.has(chave)) chave = chave === 'esq' ? 'dir' : 'esq'; vistas.add(chave);
+  // qual mão é qual: com duas, a da esquerda da tela é a esquerda; com uma só, continua sendo a que estava mais perto
+  // (no arco, a ponta grave da direita chega perto do meio da tela e não pode virar "esquerda")
+  const todas = (r.landmarks || []).map(lm => lm.map(p => naTela(p, M)));
+  const chaves = todas.length === 2 ? (todas[0][0].x <= todas[1][0].x ? ['esq', 'dir'] : ['dir', 'esq'])
+    : todas.map(pts => { let melhor = null, dm = W * 0.3; for(const [c, mo] of maos){ if(!mo.pts) continue; const d = Math.hypot(mo.pts[0].x - pts[0].x, mo.pts[0].y - pts[0].y); if(d < dm){ dm = d; melhor = c; } } return melhor || (pts[0].x < W / 2 ? 'esq' : 'dir'); });
+  todas.forEach((pts, i) => {
+    const chave = chaves[i]; vistas.add(chave);
     if(!maos.has(chave)) maos.set(chave, {pinca: PINCAS[chave] || (PINCAS[chave] = P.pincaAdapt()), fx: D.umEuro(1.2, 0.02), fy: D.umEuro(1.2, 0.02), fechada: false, zona: null, faixa: null, vozes: []});
     const mo = maos.get(chave); mo.pts = pts; mo.t = t;
     mo.razao = P.razaoPinca(pts);
@@ -149,9 +161,16 @@ function leMaos(r, t){
       if(TEL.on) TEL.amostras.push({c: chave, t: Math.round(t), cur: [Math.round(mo.cur.x), Math.round(mo.cur.y)], pulso: [Math.round(pts[0].x), Math.round(pts[0].y)], meio: [Math.round(pts[9].x), Math.round(pts[9].y)], r: +mo.razao.toFixed(2), f: fecha});
       return;
     }
+    // mão espalmada (dedos esticados) deslizando ao longo do arco gira o disco: troca a oitava daquela mão
+    mo.espalm = forma === 'leque' && !fecha && P.espalmada(pts);
+    if(mo.espalm){ const z = zonaDe(mo), u = P.noArco(mo.cur, LEQ[ladoZona(z)]).u;
+      if(mo.esp0 == null) mo.esp0 = u;
+      else if(Math.abs(u - mo.esp0) > 0.3){ const d = Math.sign(u - mo.esp0), lim = OCT_LIM[z], novo = Math.max(lim[0], Math.min(lim[1], OCT[z] + d));
+        if(novo !== OCT[z]){ OCT[z] = novo; avisoOct = {z, t: performance.now(), d}; TEL.ev({tipo: 'oitava', zona: z, oct: novo}); } mo.esp0 = u; } }
+    else mo.esp0 = null;
     if(!fecha){ if(mo.vozes.length){ solta(mo.vozes); mo.vozes = []; } mo.faixa = null; mo.alvo = alvoDe(mo); return; }
     const f = alvoDe(mo, mo.zona, mo.faixa);
-    if(f !== null && f !== mo.faixa){ solta(mo.vozes); mo.faixa = f; mo.vozes = mo.zona === 'mel' ? toca([mel[f]], 0.75) : toca(acordesAtuais()[f].notas, 0.55); acerto(mo.zona, f); TEL.ev({tipo: 'pinca', zona: mo.zona, faixa: f, razao: +mo.razao.toFixed(2)}); }
+    if(f !== null && f !== mo.faixa){ solta(mo.vozes); mo.faixa = f; mo.vozes = mo.zona === 'mel' ? toca([forma === 'leque' ? notaMel(f) : mel[f]], 0.75) : toca(acordesAtuais()[f].notas.map(n => n + (forma === 'leque' ? 12 * OCT.ac : 0)), 0.55); acerto(mo.zona, f); TEL.ev({tipo: 'pinca', zona: mo.zona, faixa: f, razao: +mo.razao.toFixed(2)}); }
   });
   for(const [c, mo] of maos) if(!vistas.has(c)){ solta(mo.vozes); maos.delete(c); }
 }
@@ -160,9 +179,13 @@ function zonaDe(mo){ return forma === 'leque' ? (mo.chave === 'dir' ? 'mel' : 'a
 function alvoDe(mo, zona, atual){
   const c = mo.cur; if(!c) return null;
   if(forma === 'leque'){
-    zona = zona || zonaDe(mo); const L = LEQ[ladoZona(zona)], d = Math.hypot(c.x - L.pivo.x, c.y - L.pivo.y);
-    if(d < L.raio * 0.4 || d > L.raio * 1.7) return null;
-    return P.setor(P.angulo(c, L.pivo), L.centro, ABERTURA[zona], nFatias(zona), atual, 0.25);
+    zona = zona || zonaDe(mo); const A = LEQ[ladoZona(zona)], q = P.noArco(c, A), rB = bordaPretas(A);
+    if(q.r < A.raio * 0.4 || q.r > rB + faixaPretas() + H * 0.12 || q.u < -0.15 || q.u > 1.15) return null;
+    const u = Math.max(0, Math.min(0.999, q.u));
+    if(zona === 'ac') return P.faixa(u, 7, atual, 0.25);
+    // faixa de fora = pretas (com folga pra não piscar na borda)
+    if(q.r > rB - (atual >= 10 ? H * 0.02 : 0)){ const b = P.pretaEm(u, mel); if(b !== null) return 10 + b; }
+    return P.faixa(u, 8, atual !== null && atual < 10 ? atual : null, 0.25);
   }
   zona = zona || (c.x > ZA().x1 + W * 0.02 ? 'mel' : 'ac');
   if(zona === 'mel'){ const z = ZM(); return P.faixa((c.x - z.x0) / (z.x1 - z.x0), 8, atual, 0.25); }
@@ -170,22 +193,21 @@ function alvoDe(mo, zona, atual){
   return (c.x < z.x0 - W * 0.02 || c.x > z.x1 + W * 0.05) ? null : P.faixa(u, 4, atual, 0.25);
 }
 
-// ---------- calibrar o leque: 2 s parado com as mãos no meio ----------
+// ---------- calibrar o arco: 10 s varrendo cada mão de uma ponta à outra ----------
 let calL = null;
+const DUR_CAL = 10000;
 function guardaCal(chave, pts, cur){
-  calL.am[chave] = calL.am[chave] || []; calL.am[chave].push({pivo: P.pivoDaMao(pts[0], pts[9]), cur: {x: cur.x, y: cur.y}});
-  if(performance.now() - calL.ini > 2200) fechaCal();
+  (calL.am[chave] = calL.am[chave] || []).push({x: cur.x, y: cur.y});
+  if(performance.now() - calL.ini > DUR_CAL) fechaCal();
 }
 function fechaCal(){
-  const med = a => { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; }, o = {W, H}; let n = 0;
-  for(const lado of ['dir', 'esq']){ const a = calL.am[lado]; if(!a || a.length < 20) continue;
-    const pivo = {x: med(a.map(q => q.pivo.x)), y: med(a.map(q => q.pivo.y))};
-    LEQ[lado] = o[lado] = {pivo, centro: med(a.map(q => P.angulo(q.cur, pivo))), raio: med(a.map(q => Math.hypot(q.cur.x - pivo.x, q.cur.y - pivo.y)))}; n++; }
+  const o = {W, H}; let n = 0;
+  for(const lado of ['dir', 'esq']){ const A = P.ajustaArco(calL.am[lado], {x: W / 2, y: H / 2}); if(!A) continue; LEQ[lado] = o[lado] = A; n++; }
   calL = null; $('calLeque').classList.remove('on');
-  if(n){ const v = JSON.parse(localStorage.getItem('mscth-maos-leque') || '{}'); localStorage.setItem('mscth-maos-leque', JSON.stringify(Object.assign(v, o))); estado('leque calibrado (' + (n === 2 ? 'as duas mãos' : 'uma mão') + ')'); TEL.ev({tipo: 'calLeque', leq: LEQ}); }
-  else estado('não vi as mãos paradas: tente de novo');
+  if(n){ const v = JSON.parse(localStorage.getItem('mscth-maos-arco') || '{}'); localStorage.setItem('mscth-maos-arco', JSON.stringify(Object.assign(v, o))); estado('arco ajustado ao seu movimento (' + (n === 2 ? 'as duas mãos' : 'uma mão') + ')'); TEL.ev({tipo: 'calArco', leq: LEQ}); }
+  else estado('não deu pra ajustar: varra mais de uma ponta à outra');
 }
-$('calLeque').onclick = async () => { if(!stream) await ligaCamera(); if(!stream) return; $('forma').value = 'leque'; forma = 'leque'; calL = {am: {}, ini: performance.now()}; $('calLeque').classList.add('on'); estado('cotovelos na mesa, antebraços em pé, mãos no meio… parado'); };
+$('calLeque').onclick = async () => { if(!stream) await ligaCamera(); if(!stream) return; $('forma').value = 'leque'; forma = 'leque'; calL = {am: {}, ini: performance.now()}; $('calLeque').classList.add('on'); };
 
 // ---------- tocar junto (modo espera) ----------
 let roll = null;   // {notas, i, t0, pos, esperando, erros}
@@ -223,7 +245,7 @@ function desenha(agora){
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#050506'; g.fillRect(0, 0, W, H);
   if($('verCam').checked && stream && video.videoWidth){ const M = cover(); g.save(); g.globalAlpha = 0.25; g.translate(W, 0); g.scale(-1, 1); g.drawImage(video, M.ox, M.oy, M.vw * M.s, M.vh * M.s); g.restore(); }
   avancaRoll();
-  if(forma === 'leque'){ desenhaLeques(agora); maosDesenho(); requestAnimationFrame(desenha); return; }
+  if(forma === 'leque'){ desenhaLeques(agora); maosDesenho(); marcaEspalmada(); requestAnimationFrame(desenha); return; }
   if(forma === 'gravar'){ desenhaGravacao(); maosDesenho(); requestAnimationFrame(desenha); return; }
   const zm = ZM(), za = ZA(), cw = (zm.x1 - zm.x0) / 8, ah = (za.y1 - za.y0) / 4;
   const ativa = (zona, i) => [...maos.values()].some(m => m.fechada && m.zona === zona && m.faixa === i);
@@ -282,43 +304,63 @@ function desenhaGravacao(){
   for(const [c, mo] of maos){ if(!mo.rastro) continue; const cor = c === 'dir' ? '255,138,76' : '95,179,255';
     mo.rastro.forEach((p, i) => { const a = (i + 1) / mo.rastro.length; g.fillStyle = 'rgba(' + cor + ',' + (0.15 + 0.6 * a) + ')'; g.beginPath(); g.arc(p.x, p.y, p.f ? 6 : 2.5, 0, 7); g.fill(); }); }
 }
-// leque: fatias em anel em volta do cotovelo; a melodia na direita, os acordes na esquerda
-const rad = th => (th - 90) * Math.PI / 180;   // ângulo do leque (0 = cima) → ângulo do canvas
-const noLeque = (L, th, r) => ({x: L.pivo.x + r * Math.cos(rad(th)), y: L.pivo.y + r * Math.sin(rad(th))});
+// arco: notas no arco natural (pretas na faixa de fora), acordes no arco espelhado
+const rad = th => (th - 90) * Math.PI / 180;   // ângulo do arco (0 = cima) → ângulo do canvas
+const noLeque = (A, th, r) => ({x: A.pivo.x + r * Math.cos(rad(th)), y: A.pivo.y + r * Math.sin(rad(th))});
+function anel(A, a0, a1, r1, r2){ const lo = Math.min(a0, a1), hi = Math.max(a0, a1);
+  g.beginPath(); g.arc(A.pivo.x, A.pivo.y, r2, rad(lo), rad(hi)); g.arc(A.pivo.x, A.pivo.y, r1, rad(hi), rad(lo), true); g.closePath(); }
+const angU = (A, u) => A.ini + (A.fim - A.ini) * u;
+const COR_FN = {S: '#6fa8ff', T: '#e8c35a', D: '#ff8a5c'};
 function desenhaLeques(agora){
   const esperando = roll && !roll.rodando && !roll.pausa && roll.i < roll.notas.length ? roll.notas[roll.i].faixa : null;
-  const lista = acordesAtuais();
+  const lista = acordesAtuais(), folga = 0.4;   // graus de folga entre fatias
   for(const zona of ['ac', 'mel']){
-    const L = LEQ[ladoZona(zona)], n = nFatias(zona), ab = ABERTURA[zona], r1 = L.raio * 0.62, r2 = L.raio * 1.28;
+    const A = LEQ[ladoZona(zona)], n = nFatias(zona), rB = bordaPretas(A), r1 = A.raio * 0.68, r2 = zona === 'mel' ? rB : A.rMax + H * 0.05;
     const ativa = i => [...maos.values()].some(m => m.fechada && m.zona === zona && m.faixa === i);
     const mira = i => [...maos.values()].some(m => !m.fechada && zonaDe(m) === zona && alvoDe(m) === i);
+    const sgn = Math.sign(A.fim - A.ini);
     for(let i = 0; i < n; i++){
-      const a0 = L.centro - ab / 2 + i * ab / n, a1 = a0 + ab / n, on = ativa(i);
-      const cor = zona === 'mel' ? corFaixa(i) : (i === 2 ? '#e8c35a' : i < 2 ? '#6fa8ff' : '#ff8a5c');   // ac: azul afasta, ouro casa, laranja puxa
-      g.beginPath(); g.arc(L.pivo.x, L.pivo.y, r2, rad(a0) + 0.01, rad(a1) - 0.01); g.arc(L.pivo.x, L.pivo.y, r1, rad(a1) - 0.01, rad(a0) + 0.01, true); g.closePath();
-      g.globalAlpha = on ? 0.85 : mira(i) ? 0.3 : 0.12; g.fillStyle = cor; g.fill(); g.globalAlpha = 1;
+      const a0 = angU(A, i / n) + sgn * folga, a1 = angU(A, (i + 1) / n) - sgn * folga, on = ativa(i);
+      const cor = zona === 'mel' ? corFaixa(i) : COR_FN[lista[i].funcao];
+      anel(A, a0, a1, r1, r2); g.globalAlpha = on ? 0.85 : mira(i) ? 0.32 : (zona === 'ac' && lista[i].grau === 'I' ? 0.2 : 0.11); g.fillStyle = cor; g.fill(); g.globalAlpha = 1;
       if(zona === 'mel' && esperando === i){ g.strokeStyle = 'rgba(255,214,90,' + (0.6 + 0.4 * Math.sin(agora / 150)) + ')'; g.lineWidth = 4; g.stroke(); g.lineWidth = 1; }
       if(zona === 'mel' && roll && roll.flash && roll.flash.f === i && agora - roll.flash.t < 350){ g.fillStyle = 'rgba(255,90,70,.4)'; g.fill(); }
-      const pl = noLeque(L, (a0 + a1) / 2, r2 - 24);
-      g.fillStyle = on ? '#0b0b0d' : cor; g.textAlign = 'center';
-      g.font = 'bold ' + (zona === 'mel' ? 20 : 22) + 'px ui-monospace,Menlo,monospace';
-      g.fillText(zona === 'mel' ? NOMES[mel[i] % 12] : lista[i].nome, pl.x, pl.y + 7);
-      if(zona === 'ac'){ g.font = '12px ui-monospace,Menlo,monospace'; g.fillStyle = on ? '#0b0b0d' : 'rgba(233,233,228,.55)'; g.fillText(lista[i].grau, pl.x, pl.y + 24); }
+      const pl = noLeque(A, (a0 + a1) / 2, r1 - 26); g.textAlign = 'center'; g.fillStyle = on ? '#fff' : cor;
+      if(zona === 'mel'){ g.font = 'bold 19px ui-monospace,Menlo,monospace'; g.fillText(NOMES[mel[i] % 12] + (i === 0 || i === 7 ? Math.floor((mel[i] + 12 * OCT.mel) / 12 - 1) : ''), pl.x, pl.y + 7); }
+      else { const pm = noLeque(A, (a0 + a1) / 2, (r1 + r2) / 2); g.fillStyle = on ? '#0b0b0d' : cor; g.font = 'bold 20px ui-monospace,Menlo,monospace'; g.fillText(lista[i].nome, pm.x, pm.y + 4);
+        g.font = '11px ui-monospace,Menlo,monospace'; g.fillStyle = on ? '#0b0b0d' : 'rgba(233,233,228,.55)'; g.fillText(lista[i].grau, pm.x, pm.y + 19); }
     }
-    // arco do toque (onde a mão fica) 
-    g.strokeStyle = 'rgba(255,255,255,.18)'; g.setLineDash([4, 6]); g.beginPath(); g.arc(L.pivo.x, L.pivo.y, L.raio, rad(L.centro - ab / 2), rad(L.centro + ab / 2)); g.stroke(); g.setLineDash([]);
+    if(zona === 'mel'){
+      // pretas: faixa de fora, na divisa das brancas
+      for(let b = 1; b < 8; b++){ if(mel[b] - mel[b - 1] !== 2) continue;
+        const am = angU(A, b / 8), w = (A.fim - A.ini) / 8 * 0.36, on = ativa(10 + b);
+        anel(A, am - w, am + w, rB + 3, rB + faixaPretas()); g.fillStyle = on ? '#ffc878' : mira(10 + b) ? 'rgba(60,60,70,.95)' : 'rgba(22,22,26,.95)'; g.fill();
+        g.strokeStyle = 'rgba(255,200,120,.75)'; g.lineWidth = 1.5; g.stroke(); g.lineWidth = 1;
+        const pl = noLeque(A, am, rB + faixaPretas() + 18); g.fillStyle = '#ffc878'; g.font = 'bold 14px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText(nomeMel(10 + b), pl.x, pl.y + 5); }
+    }
+    // oitava do disco, na ponta de fora
+    const pf = noLeque(A, A.fim + Math.sign(A.fim - A.ini) * 9, A.raio); g.fillStyle = 'rgba(233,233,228,.6)'; g.font = '12px ui-monospace,Menlo,monospace'; g.textAlign = 'center';
+    g.fillText((zona === 'mel' ? 'oitava ' : 'acordes ') + (OCT[zona] > 0 ? '+' : '') + OCT[zona], pf.x, pf.y);
   }
-  // tocar junto: as notas descem pela fatia até o arco do toque
+  if(avisoOct && agora - avisoOct.t < 900){ const A = LEQ[ladoZona(avisoOct.z)], pm = noLeque(A, (A.ini + A.fim) / 2, A.raio * 0.4);
+    g.globalAlpha = 1 - (agora - avisoOct.t) / 900; g.fillStyle = '#fff'; g.font = 'bold 30px ui-monospace,Menlo,monospace'; g.textAlign = 'center';
+    g.fillText((avisoOct.d > 0 ? '↻ ' : '↺ ') + (avisoOct.z === 'mel' ? 'oitava ' : 'acordes ') + (OCT[avisoOct.z] > 0 ? '+' : '') + OCT[avisoOct.z], pm.x, pm.y); g.globalAlpha = 1; }
+  // tocar junto: as notas descem pela fatia até o arco
   if(roll){
-    const L = LEQ.dir, t = tempo(), ab = ABERTURA.mel;
+    const A = LEQ.dir, t = tempo();
     roll.notas.forEach((n, j) => { const dt = n.t - t; if(dt > 3 || (n.ok && dt < -0.4) || j < roll.i - 1) return;
-      const th = L.centro - ab / 2 + (n.faixa + 0.5) * ab / 8, p = noLeque(L, th, L.raio * (1 + Math.max(0, dt) * 0.22));
+      const p = noLeque(A, angU(A, (n.faixa + 0.5) / 8), A.raio * (1 + Math.max(0, dt) * 0.22));
       g.fillStyle = n.ok ? 'rgba(123,216,143,.95)' : corFaixa(n.faixa); g.shadowColor = g.fillStyle; g.shadowBlur = 14;
       g.beginPath(); g.arc(p.x, p.y, 17, 0, 7); g.fill(); g.shadowBlur = 0;
       g.fillStyle = '#0b0b0d'; g.font = 'bold 11px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText(NOMES[mel[n.faixa] % 12], p.x, p.y + 4); });
   }
-  if(calL){ g.fillStyle = 'rgba(232,69,30,.9)'; g.font = 'bold 18px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText('parado… ' + Math.max(0, Math.ceil((2200 - (performance.now() - calL.ini)) / 1000)), W / 2, 40); }
+  if(calL){ const fal = Math.max(0, Math.ceil((DUR_CAL - (performance.now() - calL.ini)) / 1000));
+    g.fillStyle = 'rgba(232,69,30,.95)'; g.font = 'bold 18px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText('varra as duas mãos de uma ponta à outra, do jeito confortável… ' + fal, W / 2, 36);
+    for(const lado of ['dir', 'esq']) for(const q of (calL.am[lado] || [])){ g.fillStyle = lado === 'dir' ? 'rgba(255,138,76,.5)' : 'rgba(95,179,255,.5)'; g.fillRect(q.x - 2, q.y - 2, 4, 4); } }
 }
+// mão espalmada: aviso de que ela gira o disco
+function marcaEspalmada(){ for(const [, mo] of maos) if(mo.espalm && mo.cur){ g.strokeStyle = 'rgba(255,214,90,.9)'; g.lineWidth = 2; g.setLineDash([5, 5]); g.beginPath(); g.arc(mo.cur.x, mo.cur.y, 46, 0, 7); g.stroke(); g.setLineDash([]); g.lineWidth = 1;
+  g.fillStyle = '#ffd65a'; g.font = '12px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText('girando o disco', mo.cur.x, mo.cur.y - 54); } }
 
 // ---------- telemetria (só com ?guia, pro servidor local de teste) ----------
 const TEL = {on: new URLSearchParams(location.search).has('guia'), eventos: [], amostras: [], ev(e){ if(this.on){ e.t = Math.round(performance.now()); this.eventos.push(e); } }};
@@ -334,7 +376,7 @@ $('cam').onclick = () => stream ? desligaCamera() : ligaCamera();
 $('cam2').onclick = ligaCamera;
 $('fecha').onclick = () => { $('aviso').style.display = 'none'; ligaSom(); };
 $('forma').onchange = e => { forma = e.target.value; for(const [, m] of maos){ solta(m.vozes); m.vozes = []; m.faixa = null; } };
-$('tom').onchange = e => { tonica = +e.target.value; mel = P.melodia(tonica); acs = P.acordes(tonica); acsL = P.acordesLeque(tonica);
+$('tom').onchange = e => { tonica = +e.target.value; mel = P.melodia(tonica); acs = P.acordes(tonica); acsL = P.acordesCampo(tonica);
   // a música transpõe junto
   const d = tonica - 60; MUSICAS._ode = MUSICAS._ode || MUSICAS.ode; MUSICAS._brilha = MUSICAS._brilha || MUSICAS.brilha;
   MUSICAS.ode = MUSICAS._ode.map(m => m + d); MUSICAS.brilha = MUSICAS._brilha.map(m => m + d); preparaRoll(); };

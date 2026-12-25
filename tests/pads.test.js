@@ -62,3 +62,35 @@ test('leque: ângulo, pivô do cotovelo, fatias e acordes por gravitação', () 
   assert.strictEqual(P.setor(60, 0, 96, 8), null);
   assert.deepStrictEqual(P.acordesLeque(60).map(a => a.grau + ':' + a.nome), ['ii:Dm', 'IV:F', 'I:C', 'V:G', 'vi:Am']);
 });
+
+test('arco: ajusta o círculo da varredura e acha as pontas (grave perto do centro da tela)', () => {
+  const c = {x: 1200, y: 530}, P = [];
+  for(let a = -110; a <= 35; a += 2){ const r = 255 + (a % 7); P.push({x: c.x + r * Math.sin(a * Math.PI / 180), y: c.y - r * Math.cos(a * Math.PI / 180)}); }
+  const A = require('../desenho/pads.js').ajustaArco(P, {x: 855, y: 390});
+  assert.ok(Math.abs(A.pivo.x - 1200) < 8 && Math.abs(A.pivo.y - 530) < 8, JSON.stringify(A.pivo));
+  assert.ok(Math.abs(A.raio - 258) < 6);
+  assert.ok(A.ini < -95 && A.fim > 20, A.ini + ' ' + A.fim);   // grave na ponta de baixo (perto do centro)
+  const q = P[0], na = require('../desenho/pads.js').noArco(q, A);
+  assert.ok(na.u < 0.05);
+});
+
+test('pretas na divisa das brancas; nada entre Mi–Fá e Si–Dó', () => {
+  const mel = P.melodia(60);
+  assert.strictEqual(P.pretaEm(1 / 8, mel), 1);          // divisa Dó|Ré → Dó♯ (índice b=1)
+  assert.strictEqual(P.pretaEm(3 / 8, mel), null);       // Mi|Fá
+  assert.strictEqual(P.pretaEm(7 / 8, mel), null);       // Si|Dó
+  assert.strictEqual(P.pretaEm(4 / 8 + 0.02, mel), 4);   // Fá|Sol → Fá♯
+  assert.strictEqual(P.pretaEm(4.5 / 8, mel), null);     // meio da fatia: longe da divisa
+});
+
+test('mão espalmada × relaxada', () => {
+  const mao = ext => { const lm = Array.from({length: 21}, () => ({x: 0, y: 0})); lm[0] = {x: 0, y: 1};
+    [[5, 8], [9, 12], [13, 16], [17, 20]].forEach(([b, p], k) => { lm[b] = {x: k * 0.1, y: 0.6}; lm[p] = {x: k * 0.1, y: 0.6 - ext}; }); return lm; };
+  assert.strictEqual(P.espalmada(mao(0.45)), true);
+  assert.strictEqual(P.espalmada(mao(0.1)), false);
+});
+
+test('os 7 acordes do campo na ordem da gravitação', () => {
+  assert.deepStrictEqual(P.acordesCampo(60).map(a => a.nome), ['Dm', 'F', 'Am', 'C', 'Em', 'G', 'B°']);
+  assert.deepStrictEqual(P.acordesCampo(60)[6].notas.map(n => n % 12), [11, 11, 2, 5]);   // si, si, ré, fá
+});
