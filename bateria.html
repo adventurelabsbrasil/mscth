@@ -21,14 +21,14 @@
   #aviso b{color:var(--ink)}
   footer{flex:none;padding:7px 14px;border-top:1px solid var(--edge);font-size:12px;color:var(--ink3);display:flex;gap:18px;flex-wrap:wrap;background:#0b0b0d}
   video{display:none}
-  #aula{position:absolute;left:14px;top:14px;width:28%;min-width:340px;background:#0d0d10ee;border:2px solid #2e2e34;border-radius:12px;padding:14px 22px;text-align:center;display:none}
-  #aula h2{margin:0 0 6px;font-size:30px;color:#fff}
-  #aula p{margin:4px 0;font-size:24px;color:#d9d9d2;line-height:1.35}
+  #aula{position:absolute;left:50%;bottom:42px;transform:translateX(-50%);width:54%;min-width:420px;background:#0d0d10d9;border:2px solid #2e2e34;border-radius:12px;padding:10px 20px;text-align:center;display:none}
+  #aula h2{margin:0 0 4px;font-size:26px;color:#fff}
+  #aula p{margin:3px 0;font-size:21px;color:#d9d9d2;line-height:1.3}
   #aula .prog{font-size:30px;letter-spacing:6px;color:#ffd65a;margin-top:6px}
-  #aula .fb{font-size:40px;font-weight:bold;min-height:48px}
+  #aula .fb{font-size:32px;font-weight:bold;min-height:38px}
   #aula .bts{margin-top:8px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
   #aula .bts button{font-size:18px;padding:10px 18px}
-  #recado{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);max-width:80%;background:#ffd65a;color:#111;font-size:30px;font-weight:bold;border-radius:10px;padding:12px 22px;display:none;text-align:center}
+  #recado{position:absolute;left:50%;top:14px;transform:translateX(-50%);max-width:80%;background:#ffd65a;color:#111;font-size:30px;font-weight:bold;border-radius:10px;padding:12px 22px;display:none;text-align:center}
 </style>
 </head>
 <body>
@@ -42,6 +42,7 @@
   <label title="clique de metrônomo para acompanhar"><input type="checkbox" id="metro"> metrônomo <input type="number" id="bpm" value="90" min="50" max="180" style="width:52px;background:#1a1a1e;color:#eee;border:1px solid #3a3a40;border-radius:4px;padding:3px"></label>
   <label title="imagem da câmera atrás (espelhada)"><input type="checkbox" id="verCam"> vídeo</label>
   <button id="aulas" style="font-size:15px">🎮 aulas</button>
+  <button id="mira" style="font-size:15px" title="refazer só a mira: mão no alvo e boca aberta">🎯 mira</button>
 </header>
 <div id="palco">
   <canvas id="tela" aria-label="peças de bateria tocadas com batidas das mãos no ar"></canvas>
@@ -57,7 +58,7 @@
   <video id="video" playsinline muted></video>
 </div>
 <footer><span id="placar"></span><span id="estado"></span><span id="lat"></span><span id="credito"></span></footer>
-<script src="desenho/bateria.js?v=20261225e"></script>
+<script src="desenho/bateria.js?v=20261225f"></script>
 <script>
 'use strict';
 const B = window.BATERIA, $ = id => document.getElementById(id);
@@ -147,7 +148,17 @@ const maos = new Map();   // 'esq'|'dir' → {det, pts, ponta, tam, vy, ultimaPe
 let stream = null, hl = null, fl = null, pl = null, V = null, fs = null, ultimoTs = 0, nQ = 0; const amostras = [];
 const modo = () => $('dist').value;
 // longe: corpo inteiro
-let KIT_CAL = null; try{ const c = JSON.parse(localStorage.getItem('mscth-bateria-cal') || 'null'); if(c) KIT_CAL = B.kitCalibrado(c.cal, c.razao); }catch(e){}
+// mira: a mão vista pela câmera → o ponto da tela onde a pessoa quer estar (calibrada nas aulas, confirmando com a boca).
+// Longe: a entrada é a mão em relação ao corpo (ombros/troncos), então se ajeitar na cadeira não estraga a mira.
+// O alvo é guardado em fração da tela (vale para qualquer tamanho de janela).
+const MIRA = {A: null, pares: []};
+const chaveMira = () => 'mscth-bateria-mira-' + modo();
+function carregaMira(){ MIRA.A = null; MIRA.pares = []; try{ const o = JSON.parse(localStorage.getItem(chaveMira()) || 'null'); if(o && o.pares){ MIRA.pares = o.pares; MIRA.A = B.ajustaAfim(o.pares); } }catch(e){} }
+function entradaMira(p){ return modo() === 'longe' && corpo.R ? {x: (p.x - corpo.R.om.x) / corpo.R.ombros, y: (p.y - corpo.R.om.y) / corpo.R.tronco} : {x: p.x / W, y: p.y / H}; }
+// longe sem calibrar: o kit em volta do corpo (PECAS_CORPO) cai no kit da tela (PECAS)
+let MIRA_PADRAO = null;
+const miraPadrao = () => modo() !== 'longe' ? null : MIRA_PADRAO || (MIRA_PADRAO = B.ajustaAfim(B.PECAS_CORPO.map(q => { const k = B.PECAS.find(z => z.id === q.id); return {de: {x: q.dx, y: q.dy}, para: {x: k.x, y: k.y}}; })));
+function naMira(p){ const A = MIRA.A || miraPadrao(); if(!A) return p; const r = B.aplicaAfim(A, entradaMira(p)); return {x: r.x * W, y: r.y * H}; }
 const corpo = {pts: null, R: null, pe: {dir: B.pisada(), esq: B.pisada()}, pedal: B.pedalChimbal(), chimbalPe: false, flashPedal: 0, pes: {}};
 const rosto = {det: B.aceno(), boca: B.boca(), aberta: false, nariz: null, vy: 0, visto: false, flash: 0};
 // perto: preenche a tela (corta as bordas); longe: a imagem inteira (o corpo todo aparece, com faixas dos lados)
@@ -168,9 +179,10 @@ async function carregaModelos(){
   try{
     if(!V){ V = await import(MP + '/vision_bundle.mjs'); fs = await V.FilesetResolver.forVisionTasks(MP + '/wasm'); }
     if(modo() === 'longe' && !pl){ estado('carregando o modelo do corpo…'); pl = await cria(V.PoseLandmarker, MODELO_CORPO, {numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5}); }
+    if(!fl) fl = await cria(V.FaceLandmarker, MODELO_ROSTO, {numFaces: 1}).catch(() => null);   // a boca confirma a mira
     if(modo() === 'perto' && !hl){ estado('carregando os modelos (mãos e rosto)…');
       hl = await cria(V.HandLandmarker, MODELO_MAOS, {numHands: 2, minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5});
-      fl = await cria(V.FaceLandmarker, MODELO_ROSTO, {numFaces: 1}).catch(() => null); }
+      if(!fl) fl = await cria(V.FaceLandmarker, MODELO_ROSTO, {numFaces: 1}).catch(() => null); }
     estado(modo() === 'longe' ? 'longe: corpo inteiro na imagem, pés incluídos' : (fl ? '' : 'sem modelo de rosto: bumbo só na barra de espaço'));
   }catch(e){ estado('não consegui carregar o modelo: ' + e.message); }
 }
@@ -181,6 +193,7 @@ function quadroCam(){
   let t0 = performance.now(); if(t0 <= ultimoTs) t0 = ultimoTs + 0.01; ultimoTs = t0;
   if(modo() === 'longe'){
     if(pl){ const rc = pl.detectForVideo(video, t0); const t1 = performance.now(); amostras.push(t1 - t0); if(amostras.length > 60) amostras.shift(); leCorpo(rc, t1);
+      if(fl && (nQ++ % 3) === 0){ const rf = fl.detectForVideo(video, t0 + 0.005); leRosto(rf, performance.now()); }
       $('lat').textContent = 'modelo ' + Math.round([...amostras].sort((a, b) => a - b)[amostras.length >> 1]) + ' ms'; }
     agenda(); return;
   }
@@ -203,9 +216,10 @@ function leMaos(r, t){
     const mo = maos.get(c); mo.pts = pts;
     mo.tam = Math.hypot(pts[9].x - pts[0].x, pts[9].y - pts[0].y);
     // a "baqueta": o nó do dedo médio (estável); a peça é escolhida pela mão inteira (meio entre pulso e pontas)
-    const p = pts[9]; mo.ponta = {x: (pts[9].x + pts[12].x) / 2, y: (pts[9].y + pts[12].y) / 2};
+    const p = pts[9]; mo.bruto = {x: (pts[9].x + pts[12].x) / 2, y: (pts[9].y + pts[12].y) / 2}; mo.ponta = naMira(mo.bruto);
     const res = mo.det(p.y, t, mo.tam, p.x); mo.vy = res.vy;
     mo.rastro.push({x: mo.ponta.x, y: mo.ponta.y, t}); while(mo.rastro.length && t - mo.rastro[0].t > 250) mo.rastro.shift();
+    (mo.hist = mo.hist || []).push({x: mo.bruto.x, y: mo.bruto.y, t}); while(mo.hist.length && t - mo.hist[0].t > 1600) mo.hist.shift();
     mo.alvo = B.pecaEm(mo.ponta, KIT);
     if(TEL.on) TEL.amostras.push({c, t: Math.round(t), y: Math.round(p.y), vy: +res.vy.toFixed(2), tam: Math.round(mo.tam)});
     if(res.bate) bate(mo, c, res);
@@ -216,10 +230,9 @@ function leMaos(r, t){
 const visivel = p => p && (p.visibility == null || p.visibility > 0.5);
 function bate(mo, c, res){
   let id = mo.alvo;
-  const cal = AULA.alvoCal(c); if(cal) id = cal;
   if(id === 'chimbal' && (modo() === 'longe' ? corpo.chimbalPe : ($('boca').checked && rosto.aberta))) id = 'chimbalAberto';
   if(id){ toca(id, res.bate.vel); mo.ultimaPeca = {id, t: performance.now()}; }
-  const corpoXY = modo() === 'longe' && corpo.R ? {dx: +((mo.ponta.x - corpo.R.om.x) / corpo.R.ombros).toFixed(2), dy: +((mo.ponta.y - corpo.R.om.y) / corpo.R.tronco).toFixed(2)} : {};
+  const corpoXY = modo() === 'longe' && corpo.R && mo.bruto ? {dx: +((mo.bruto.x - corpo.R.om.x) / corpo.R.ombros).toFixed(2), dy: +((mo.bruto.y - corpo.R.om.y) / corpo.R.tronco).toFixed(2)} : {};
   AULA.batida(c, id, corpoXY, performance.now());
   TEL.ev(Object.assign({tipo: 'batida', c, peca: id, vel: +res.bate.vel.toFixed(2), pico: +res.bate.pico.toFixed(1), curso: +res.bate.curso.toFixed(2), x: Math.round(mo.ponta.x), y: Math.round(mo.ponta.y), modo: modo()}, corpoXY));
 }
@@ -231,16 +244,17 @@ function leCorpo(r, t){
   // o kit segue os ombros devagar (inclinar pra bater não arrasta as peças)
   const R = B.regua(pts);
   if(!corpo.R) corpo.R = R; else { const a = 0.06; corpo.R = {om: {x: corpo.R.om.x + a * (R.om.x - corpo.R.om.x), y: corpo.R.om.y + a * (R.om.y - corpo.R.om.y)}, ombros: corpo.R.ombros + a * (R.ombros - corpo.R.ombros), tronco: corpo.R.tronco + a * (R.tronco - corpo.R.tronco)}; }
-  KIT = B.kitCorpo(corpo.R, KIT_CAL);
+  if(!KIT.length) KIT = B.kit(W, H);
   const tam = 0.2 * corpo.R.tronco, vistas = new Set();
   for(const [c, pu, ind] of [['esq', 15, 19], ['dir', 16, 20]]){
     if(!visivel(pts[pu])) continue; vistas.add(c);
     if(!maos.has(c)) maos.set(c, {det: B.golpe(), rastro: []});
     const mo = maos.get(c), p = {x: (pts[pu].x + pts[ind].x) / 2, y: (pts[pu].y + pts[ind].y) / 2};
-    mo.ponta = p; mo.tam = tam; mo.pts = null;
+    mo.bruto = p; mo.ponta = naMira(p); mo.tam = tam; mo.pts = null;
     const res = mo.det(p.y, t, tam, p.x); mo.vy = res.vy;
-    mo.rastro.push({x: p.x, y: p.y, t}); while(mo.rastro.length && t - mo.rastro[0].t > 250) mo.rastro.shift();
-    mo.alvo = B.pecaEm(p, KIT);
+    mo.rastro.push({x: mo.ponta.x, y: mo.ponta.y, t}); while(mo.rastro.length && t - mo.rastro[0].t > 250) mo.rastro.shift();
+    (mo.hist = mo.hist || []).push({x: p.x, y: p.y, t}); while(mo.hist.length && t - mo.hist[0].t > 1600) mo.hist.shift();
+    mo.alvo = B.pecaEm(mo.ponta, KIT);
     if(TEL.on) TEL.amostras.push({c, t: Math.round(t), y: Math.round(p.y), x: Math.round(p.x), vy: +res.vy.toFixed(2), tam: Math.round(tam)});
     if(res.bate) bate(mo, c, res);
   }
@@ -263,15 +277,15 @@ function leRosto(r, t){
   if(!lm){ rosto.visto = false; return; }
   const M = cover(), q = i => naTela(lm[i], M), pts = []; [1, 10, 152, 13, 14].forEach(i => { pts[i] = q(i); });
   rosto.visto = true; rosto.nariz = pts[1]; rosto.alt = B.alturaRosto(pts);
-  const b = rosto.boca(pts); rosto.aberta = b.aberta; rosto.r = b.r;
+  const b = rosto.boca(pts); if(b.aberta && !rosto.aberta) rosto.abriuEm = performance.now(); rosto.aberta = b.aberta; rosto.r = b.r; rosto.vistoEm = performance.now();
   const res = rosto.det(pts[1].y, t, rosto.alt); rosto.vy = res.vy;
-  if(res.bate && $('cabeca').checked){ toca('bumbo', Math.min(1, res.bate.vel + 0.15)); rosto.flash = performance.now(); AULA.batida('pe', 'bumbo', {}, performance.now()); TEL.ev({tipo: 'bumbo', origem: 'cabeca', vel: +res.bate.vel.toFixed(2), pico: +res.bate.pico.toFixed(2)}); }
+  if(res.bate && $('cabeca').checked && modo() === 'perto'){ toca('bumbo', Math.min(1, res.bate.vel + 0.15)); rosto.flash = performance.now(); AULA.batida('pe', 'bumbo', {}, performance.now()); TEL.ev({tipo: 'bumbo', origem: 'cabeca', vel: +res.bate.vel.toFixed(2), pico: +res.bate.pico.toFixed(2)}); }
   if(TEL.on) TEL.rosto.push({t: Math.round(t), y: Math.round(pts[1].y), vy: +res.vy.toFixed(2), alt: Math.round(rosto.alt), boca: +b.r.toFixed(3)});
 }
 document.addEventListener('keydown', e => { if(e.code === 'Space' && !e.repeat){ e.preventDefault(); ligaSom().then(() => { toca('bumbo', 0.9); rosto.flash = performance.now(); AULA.batida('pe', 'bumbo', {}, performance.now()); TEL.ev({tipo: 'bumbo', origem: 'espaco'}); }); } });
 
 // ---------- desenho ----------
-function redimensiona(){ dpr = window.devicePixelRatio || 1; const r = tela.getBoundingClientRect(); W = r.width; H = r.height; tela.width = W * dpr; tela.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); KIT = modo() === 'longe' && corpo.R ? B.kitCorpo(corpo.R) : B.kit(W, H); }
+function redimensiona(){ dpr = window.devicePixelRatio || 1; const r = tela.getBoundingClientRect(); W = r.width; H = r.height; tela.width = W * dpr; tela.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); KIT = B.kit(W, H); }
 const OSSOS_CORPO = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 29], [29, 31], [27, 31], [28, 30], [30, 32], [28, 32], [15, 19], [16, 20]];
 window.addEventListener('resize', redimensiona);
 const OSSOS = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
@@ -306,7 +320,8 @@ function desenha(){
     if(mo.pts){ g.strokeStyle = 'rgba(' + cor + ',.45)'; g.lineWidth = 1.5; g.beginPath(); for(const [a, b] of OSSOS){ g.moveTo(mo.pts[a].x, mo.pts[a].y); g.lineTo(mo.pts[b].x, mo.pts[b].y); } g.stroke(); }
     mo.rastro.forEach((q, i) => { g.fillStyle = 'rgba(' + cor + ',' + (0.1 + 0.5 * i / mo.rastro.length) + ')'; g.beginPath(); g.arc(q.x, q.y, 3, 0, 7); g.fill(); });
     const bateu = mo.ultimaPeca && agora - mo.ultimaPeca.t < 150;
-    g.fillStyle = bateu ? '#fff' : 'rgb(' + cor + ')'; g.beginPath(); g.arc(mo.ponta.x, mo.ponta.y, bateu ? 14 : 9, 0, 7); g.fill();
+    if(mo.bruto && (MIRA.A || miraPadrao())){ g.fillStyle = 'rgba(' + cor + ',.3)'; g.beginPath(); g.arc(mo.bruto.x, mo.bruto.y, 6, 0, 7); g.fill(); }
+    g.fillStyle = bateu ? '#fff' : 'rgb(' + cor + ')'; g.beginPath(); g.arc(mo.ponta.x, mo.ponta.y, bateu ? 16 : 12, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.lineWidth = 1;
   }
   AULA.desenha(agora);
   requestAnimationFrame(desenha);
@@ -318,13 +333,13 @@ const MAO = {esq: 'mão esquerda', dir: 'mão direita'};
 const rock = (n, fn) => { const r = []; for(let i = 0; i < n; i++) r.push(...fn(i)); return r; };
 const FASES = [
   {tipo: 'enquadrar', titulo: 'Enquadre o corpo', texto: 'Sente-se a uns 2 m, de frente. Da cabeça aos pés na imagem.'},
-  {tipo: 'cal', peca: 'caixa', mao: 'esq', texto: 'Imagine a CAIXA bem na sua frente, na altura do colo. Bata 4 vezes nela com a mão esquerda.'},
-  {tipo: 'cal', peca: 'chimbal', mao: 'esq', texto: 'O CHIMBAL fica à esquerda da caixa, um pouco mais alto. 4 batidas, mão esquerda.'},
-  {tipo: 'cal', peca: 'surdo', mao: 'dir', texto: 'O SURDO fica à direita, baixo. 4 batidas, mão direita.'},
-  {tipo: 'cal', peca: 'tom1', mao: 'esq', texto: 'O TOM 1: na frente, mais alto que a caixa. 4 batidas, mão esquerda.'},
-  {tipo: 'cal', peca: 'tom2', mao: 'dir', texto: 'O TOM 2: ao lado do tom 1, à direita. 4 batidas, mão direita.'},
-  {tipo: 'cal', peca: 'prato', mao: 'esq', texto: 'O PRATO: alto, à esquerda. 4 batidas, mão esquerda.'},
-  {tipo: 'cal', peca: 'conducao', mao: 'dir', texto: 'A CONDUÇÃO: alta, à direita. 4 batidas, mão direita.'},
+  {tipo: 'mira', peca: 'caixa', mao: 'esq', texto: 'Leve a mão ESQUERDA até onde você bateria na CAIXA. Abra a boca para confirmar (ou fique parado 1,5 s).'},
+  {tipo: 'mira', peca: 'chimbal', mao: 'esq', texto: 'Mão ESQUERDA onde fica o CHIMBAL (à esquerda da caixa, um pouco mais alto). Abra a boca para confirmar (ou fique parado 1,5 s).'},
+  {tipo: 'mira', peca: 'surdo', mao: 'dir', texto: 'Mão DIREITA onde fica o SURDO (à direita, baixo). Abra a boca para confirmar (ou fique parado 1,5 s).'},
+  {tipo: 'mira', peca: 'tom1', mao: 'esq', texto: 'Mão ESQUERDA no TOM 1 (na frente, mais alto que a caixa). Abra a boca para confirmar (ou fique parado 1,5 s).'},
+  {tipo: 'mira', peca: 'tom2', mao: 'dir', texto: 'Mão DIREITA no TOM 2 (ao lado do tom 1). Abra a boca para confirmar (ou fique parado 1,5 s).'},
+  {tipo: 'mira', peca: 'prato', mao: 'esq', texto: 'Mão ESQUERDA no PRATO (alto, à esquerda). Abra a boca para confirmar (ou fique parado 1,5 s).'},
+  {tipo: 'mira', peca: 'conducao', mao: 'dir', texto: 'Mão DIREITA na CONDUÇÃO (alta, à direita). Abra a boca para confirmar (ou fique parado 1,5 s).'},
   {tipo: 'conta', peca: 'bumbo', n: 4, titulo: 'Bumbo', texto: 'Pise 4 vezes com a ponta do pé direito (ou aperte espaço).'},
   {tipo: 'pedal', n: 3, titulo: 'Pedal do chimbal', texto: 'Levante a ponta do pé esquerdo (abre) e pise de novo (fecha). 3 vezes.'},
   {tipo: 'ritmo', titulo: 'No tempo', bpm: 70, mede: true, texto: 'Bata na CAIXA junto com cada clique. Para trocar de peça, leve a mão de lado ou por cima: só a descida reta toca.',
@@ -341,27 +356,28 @@ const AULA = {on: false, i: 0, f: null, n: 0, cal: {}, fb: '', fbT: 0, fbCor: '#
   liga(i){ this.on = true; this.i = i == null ? 0 : i; this.entra(); $('aula').style.display = 'block'; $('aulas').classList.add('on'); },
   sai(){ this.on = false; this.ritmo = null; $('aula').style.display = 'none'; $('aulas').classList.remove('on'); },
   entra(){ const f = this.f = FASES[this.i]; this.n = 0; this.ritmo = null; this.enq = 0; this.pedalAb = false; this.fb = '';
-    if(f.tipo === 'cal') this.cal[f.peca] = [];
+    this.t0 = performance.now(); if(f.tipo === 'mira' && FASES.findIndex(q => q.tipo === 'mira') === this.i) this.miraNovos = [];
     if(f.tipo === 'ritmo') this.comecaRitmo(f);
     this.mostra(); TEL.ev({tipo: 'aula', fase: this.i, nome: f.titulo || f.peca}); },
-  titulo(){ const f = this.f, k = this.i + 1 + '/' + FASES.length + ' · '; return k + (f.tipo === 'cal' ? 'Monte o kit: ' + NOMES_PECA[f.peca] : f.titulo); },
+  titulo(){ const f = this.f, k = this.i + 1 + '/' + FASES.length + ' · '; return k + (f.tipo === 'mira' ? 'Mira: ' + NOMES_PECA[f.peca] : f.titulo); },
   mostra(){ const f = this.f; $('aulaT').textContent = this.titulo(); $('aulaP').textContent = f.texto;
-    const tot = f.tipo === 'cal' ? 4 : f.n || 0; $('aulaProg').textContent = tot ? '●'.repeat(Math.min(tot, this.n)) + '○'.repeat(Math.max(0, tot - this.n)) : '';
+    const tot = f.n || 0; $('aulaProg').textContent = tot ? '●'.repeat(Math.min(tot, this.n)) + '○'.repeat(Math.max(0, tot - this.n)) : '';
     $('aulaFb').textContent = this.fb; $('aulaFb').style.color = this.fbCor; },
   diz(t, cor){ this.fb = t; this.fbCor = cor || '#fff'; this.fbT = performance.now(); this.mostra(); },
   passa(msg){ this.diz(msg || '✓ boa!', '#7bd88f'); const i = this.i; setTimeout(() => { if(this.on && this.i === i && i < FASES.length - 1){ this.i++; this.entra(); } }, 1400); this.f = Object.assign({}, this.f, {tipo: 'feito'}); },
-  alvoCal(c){ return this.on && this.f && this.f.tipo === 'cal' && c === this.f.mao ? this.f.peca : null; },
+  // mira: confirma o ponto (boca abrindo ou mão parada 1,5 s) e refaz a correção a partir do 3º alvo
+  confirmaMira(f, mo, como){
+    const h = mo.hist.filter(q => q.t > performance.now() - 250), m = {x: h.reduce((a, q) => a + q.x, 0) / h.length, y: h.reduce((a, q) => a + q.y, 0) / h.length};
+    const k = B.PECAS.find(z => z.id === f.peca), par = {de: entradaMira(m), para: {x: k.x, y: k.y}};
+    this.miraNovos = (this.miraNovos || []).filter(q => q.peca !== f.peca); this.miraNovos.push(Object.assign(par, {peca: f.peca}));
+    const A = B.ajustaAfim(this.miraNovos);
+    if(A){ MIRA.A = A; MIRA.pares = this.miraNovos; localStorage.setItem(chaveMira(), JSON.stringify({pares: this.miraNovos})); }
+    const erro = A ? Math.round(B.erroAfim(A, this.miraNovos) * 1000) / 10 : null;   // % da tela
+    TEL.ev({tipo: 'mira', peca: f.peca, como, de: {x: +par.de.x.toFixed(3), y: +par.de.y.toFixed(3)}, n: this.miraNovos.length, erro});
+    this.passa(NOMES_PECA[f.peca] + ' ✓' + (this.miraNovos.length >= 3 ? ' · mira corrigida' : ''));
+  },
   batida(c, id, xy, t){
     if(!this.on || !this.f) return; const f = this.f;
-    if(f.tipo === 'cal'){
-      if(c !== f.mao){ if(c !== 'pe') this.diz('use a ' + MAO[f.mao], '#ffd65a'); return; }
-      if(xy.dx == null) return; this.cal[f.peca].push(xy); this.n++; this.mostra();
-      if(this.n >= 4){ const razao = corpo.R ? corpo.R.tronco / corpo.R.ombros : 1.4; KIT_CAL = B.kitCalibrado(this.cal, razao);
-        const salvo = JSON.parse(localStorage.getItem('mscth-bateria-cal') || '{"cal":{}}'); salvo.cal[f.peca] = this.cal[f.peca]; salvo.razao = razao;
-        localStorage.setItem('mscth-bateria-cal', JSON.stringify(salvo)); KIT_CAL = B.kitCalibrado(salvo.cal, razao);
-        TEL.ev({tipo: 'calPeca', peca: f.peca, pts: this.cal[f.peca]}); this.passa(NOMES_PECA[f.peca] + ' no lugar ✓'); }
-      return;
-    }
     if(f.tipo === 'conta'){ if(id === f.peca){ this.n++; this.mostra(); if(this.n >= f.n) this.passa(); } return; }
     if(f.tipo === 'ritmo' && this.ritmo){
       const peca = id === 'chimbalAberto' ? 'chimbal' : id, r = B.julga(t - this.atraso, peca, this.ritmo.esperadas, 130, f.mede ? 420 : 230);
@@ -386,9 +402,22 @@ const AULA = {on: false, i: 0, f: null, n: 0, cal: {}, fb: '', fbT: 0, fbCor: '#
     if(!this.on || !this.f) return; const f = this.f;
     if(f.tipo === 'enquadrar'){
       const p = corpo.pts, dentro = q => q && visivel(q) && q.x > 0 && q.x < W && q.y > 0 && q.y < H;
-      const ok = p && [0, 11, 12, 23, 24, 27, 28].every(i => dentro(p[i]));
-      if(ok){ if(!this.enq) this.enq = agora; this.diz('ótimo, segure… ', '#7bd88f'); if(agora - this.enq > 1500) this.passa('enquadrado ✓'); }
-      else { this.enq = 0; const falta = !p ? 'não vejo você ainda' : ![27, 28].every(i => dentro(p[i])) ? 'faltam os pés: afaste ou abaixe o Mac' : 'falta a cabeça ou os ombros'; if(agora - this.fbT > 700) this.diz(falta, '#ffd65a'); }
+      // aceita qualquer distância e ângulo: basta ver cabeça, ombros e as duas mãos (a mira corrige o resto); pés são opcionais
+      const ok = modo() === 'perto' ? maos.size === 2 : p && [0, 11, 12, 15, 16].every(i => dentro(p[i]));
+      const pes = p && [31, 32].every(i => dentro(p[i]));
+      if(ok){ if(!this.enq) this.enq = agora; this.diz(modo() === 'perto' || pes ? 'ótimo, segure…' : 'ok (sem os pés: bumbo no espaço)', '#7bd88f'); if(agora - this.enq > 1500) this.passa('enquadrado ✓'); }
+      else { this.enq = 0; const falta = modo() === 'perto' ? 'mostre as duas mãos' : !p ? 'não vejo você ainda' : !dentro(p[0]) ? 'falta a cabeça' : 'faltam as mãos: afaste um pouco'; if(agora - this.fbT > 700) this.diz(falta, '#ffd65a'); }
+    }
+    if(f.tipo === 'mira'){
+      const mo = maos.get(f.mao);
+      if(!mo || !mo.hist || !mo.hist.length){ if(agora - this.fbT > 700) this.diz('não vejo a ' + MAO[f.mao], '#ffd65a'); }
+      else if(agora - this.t0 > 1000){
+        const boca = rosto.abriuEm && rosto.abriuEm > this.t0 + 600 && agora - rosto.abriuEm < 400;
+        const h = mo.hist.filter(q => q.t > agora - 1500), xs = h.map(q => q.x), ys = h.map(q => q.y);
+        const parado = h.length > 8 && h[0].t < agora - 1400 && Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) < 0.35 * (mo.tam || 40);
+        if(boca) this.confirmaMira(f, mo, 'boca'); else if(parado && agora - this.t0 > 2500) this.confirmaMira(f, mo, 'parado');
+        else if(agora - this.fbT > 900) this.diz(rosto.vistoEm && agora - rosto.vistoEm < 1000 ? 'no alvo? abra a boca 😮' : 'no alvo? fique parado…', '#e9e9e4');
+      }
     }
     if(f.tipo === 'ritmo' && this.ritmo && agora > this.ritmo.fim){
       const r = this.ritmo, tot = r.esperadas.length;
@@ -406,8 +435,9 @@ const AULA = {on: false, i: 0, f: null, n: 0, cal: {}, fb: '', fbT: 0, fbCor: '#
   desenha(agora){
     this.tick(agora); if(!this.on || !this.f) return; const f = this.f;
     // fase de montar o kit: a peça-alvo pisca e as batidas já dadas aparecem
-    if(f.tipo === 'cal' && corpo.R){ const R = corpo.R; g.fillStyle = '#ffd65a';
-      for(const q of this.cal[f.peca] || []){ g.beginPath(); g.arc(R.om.x + q.dx * R.ombros, R.om.y + q.dy * R.tronco, 9, 0, 7); g.fill(); } }
+    if(f.tipo === 'mira'){ const k = KIT.find(z => z.id === f.peca); if(k){ const pul = 0.5 + 0.5 * Math.sin(agora / 180);
+      g.strokeStyle = 'rgba(255,214,90,' + (0.5 + 0.5 * pul) + ')'; g.lineWidth = 5; g.beginPath(); g.ellipse(k.cx, k.cy, k.rx * (1.15 + 0.1 * pul), k.ry * (1.15 + 0.1 * pul), 0, 0, 7); g.stroke(); g.lineWidth = 1;
+      g.fillStyle = '#ffd65a'; g.font = 'bold 22px ui-monospace,Menlo,monospace'; g.textAlign = 'center'; g.fillText('🎯 ' + NOMES_PECA[f.peca], k.cx, k.cy - k.ry - 18); } }
     // ritmo: trilha com as notas vindo da direita até a linha
     if(this.ritmo){ const r = this.ritmo, y0 = H * 0.42, x0 = W * 0.18, pxB = W * 0.14;
       g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, y0 - 40, W, 80); g.fillStyle = '#ffd65a'; g.fillRect(x0 - 2, y0 - 46, 4, 92);
@@ -420,7 +450,8 @@ const AULA = {on: false, i: 0, f: null, n: 0, cal: {}, fb: '', fbT: 0, fbCor: '#
   }
 };
 $('aulas').onclick = async () => { if(AULA.on) return AULA.sai(); if(!stream) await ligaCamera(); AULA.liga(0); };
-$('aulaRep').onclick = () => { if(AULA.f && AULA.f.tipo === 'cal') AULA.cal[AULA.f.peca] = []; AULA.entra(); };
+$('mira').onclick = async () => { if(!stream) await ligaCamera(); AULA.liga(FASES.findIndex(q => q.tipo === 'mira')); };
+$('aulaRep').onclick = () => AULA.entra();
 $('aulaPula').onclick = () => { if(AULA.i < FASES.length - 1){ AULA.i++; AULA.entra(); } };
 $('aulaSai').onclick = () => AULA.sai();
 // recado do Claude na tela (servidor local de teste): letra grande pra ler de longe
@@ -439,8 +470,8 @@ $('cam2').onclick = ligaCamera;
 $('fecha').onclick = () => { $('aviso').style.display = 'none'; ligaSom(); };
 $('metro').onchange = () => ligaSom();
 $('dist').value = localStorage.getItem('mscth-bateria-dist') || 'longe';
-$('dist').onchange = async () => { localStorage.setItem('mscth-bateria-dist', modo()); maos.clear(); corpo.R = null; corpo.pts = null; redimensiona(); if(stream) await carregaModelos(); };
-redimensiona(); requestAnimationFrame(desenha);
+$('dist').onchange = async () => { localStorage.setItem('mscth-bateria-dist', modo()); maos.clear(); corpo.R = null; corpo.pts = null; carregaMira(); redimensiona(); if(stream) await carregaModelos(); };
+carregaMira(); redimensiona(); requestAnimationFrame(desenha);
 </script>
 </body>
 </html>

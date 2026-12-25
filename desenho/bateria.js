@@ -129,6 +129,26 @@ function julga(t, peca, esperadas, certo, quase){
   melhor.feita = true; const erro = t - melhor.t; return {nota: Math.abs(erro) <= c ? 'certo' : 'quase', erro, alvo: melhor};
 }
 
-const BATERIA = {kitCalibrado, julga, golpe, kit, pecaEm, boca, aceno, alturaRosto, PECAS, regua, kitCorpo, PECAS_CORPO, pedalChimbal, pisada, reguaPe};
+// ---------- mira: aprende a passar de "onde a câmera vê a mão" para "onde a pessoa quer estar na tela" ----------
+// Afim (escala, rotação, cisalhamento e deslocamento) por mínimos quadrados a partir de pares {de, para}.
+// Corrige distância, ângulo da câmera e posição da cabeça de uma vez. Precisa de 3 pares que não estejam em linha.
+function ajustaAfim(pares){
+  if(!pares || pares.length < 3) return null;
+  // resolve [a b c; d e f] com x' = a·x + b·y + c, y' = d·x + e·y + f (equações normais 3×3, duas vezes)
+  let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0, n = 0; const bx = [0, 0, 0], by = [0, 0, 0];
+  for(const {de, para} of pares){ const {x, y} = de; sxx += x * x; sxy += x * y; syy += y * y; sx += x; sy += y; n++;
+    bx[0] += x * para.x; bx[1] += y * para.x; bx[2] += para.x; by[0] += x * para.y; by[1] += y * para.y; by[2] += para.y; }
+  const M = [[sxx, sxy, sx], [sxy, syy, sy], [sx, sy, n]];
+  const det3 = m => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const D = det3(M); if(Math.abs(D) < 1e-9 * Math.max(1, Math.abs(sxx * syy))) return null;
+  const resolve = b => [0, 1, 2].map(k => det3(M.map((linha, i) => linha.map((v, j) => j === k ? b[i] : v))) / D);
+  const [a, b, c] = resolve(bx), [d, e, f] = resolve(by);
+  return {a, b, c, d, e, f};
+}
+const aplicaAfim = (A, p) => A ? {x: A.a * p.x + A.b * p.y + A.c, y: A.d * p.x + A.e * p.y + A.f} : p;
+// erro médio dos pares depois de corrigidos (px): mostra quanto a mira ficou boa
+const erroAfim = (A, pares) => pares.reduce((s, q) => { const r = aplicaAfim(A, q.de); return s + Math.hypot(r.x - q.para.x, r.y - q.para.y); }, 0) / (pares.length || 1);
+
+const BATERIA = {ajustaAfim, aplicaAfim, erroAfim, kitCalibrado, julga, golpe, kit, pecaEm, boca, aceno, alturaRosto, PECAS, regua, kitCorpo, PECAS_CORPO, pedalChimbal, pisada, reguaPe};
 if(typeof module !== 'undefined' && module.exports) module.exports = BATERIA;
 if(typeof window !== 'undefined') window.BATERIA = BATERIA;

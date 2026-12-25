@@ -133,3 +133,16 @@ test('juiz de tempo: certo, quase, fora, e cada nota só vale uma vez', () => {
   assert.strictEqual(B.julga(2000, 'surdo', es).nota, 'fora');      // peça errada
   const r = B.julga(1900, 'caixa', es); assert.strictEqual(r.nota, 'certo'); assert.strictEqual(r.erro, -100);
 });
+
+test('mira: aprende a correção afim (câmera de lado, longe e girada) e acerta os alvos', () => {
+  // a "câmera" vê a mão escalada 0,6, girada 15°, deslocada: os alvos de verdade ficam em `para`
+  const th = 15 * Math.PI / 180, ve = p => ({x: 0.6 * (Math.cos(th) * p.x - Math.sin(th) * p.y) + 300, y: 0.6 * (Math.sin(th) * p.x + Math.cos(th) * p.y) - 80});
+  const alvos = [{x: 400, y: 500}, {x: 700, y: 300}, {x: 1100, y: 520}, {x: 900, y: 650}, {x: 500, y: 250}];
+  const pares = alvos.map(a => ({de: ve(a), para: a}));
+  const A = B.ajustaAfim(pares);
+  assert.ok(B.erroAfim(A, pares) < 0.5);
+  const novo = {x: 820, y: 410}, r = B.aplicaAfim(A, ve(novo));
+  assert.ok(Math.hypot(r.x - novo.x, r.y - novo.y) < 0.5, 'ponto fora da calibração também corrige');
+  assert.strictEqual(B.ajustaAfim(pares.slice(0, 2)), null);                       // 2 pares não bastam
+  assert.strictEqual(B.ajustaAfim([{de: {x: 0, y: 0}, para: {x: 1, y: 1}}, {de: {x: 1, y: 1}, para: {x: 2, y: 2}}, {de: {x: 2, y: 2}, para: {x: 3, y: 3}}]), null);   // em linha
+});
