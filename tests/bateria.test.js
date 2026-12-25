@@ -106,3 +106,30 @@ test('pisada: ponta do pé descendo rápido e parando toca o bumbo; pé parado n
   const p2 = B.pisada(); let m = 0; for(let i = 0; i < 30; i++) if(p2(950 + (i % 2), i * 40, 100).bate) m++;
   assert.strictEqual(m, 0);
 });
+
+test('batida: andar na diagonal até outra peça não toca; descida reta toca', () => {
+  const diag = B.golpe(); let n = 0;
+  [[300, 500], [300, 500], [300, 500], [330, 540], [370, 590], [410, 640], [440, 680], [450, 692], [450, 692], [450, 692]].forEach(([y, x], i) => { if(diag(y, i * 40, 100, x).bate) n++; });
+  assert.strictEqual(n, 0);
+  const reta = B.golpe(); let m = 0;
+  [[300, 500], [300, 500], [300, 500], [340, 505], [400, 510], [450, 512], [462, 512], [462, 512], [462, 512]].forEach(([y, x], i) => { if(reta(y, i * 40, 100, x).bate) m++; });
+  assert.strictEqual(m, 1);
+});
+
+test('kit calibrado: peça vai pra mediana das batidas e o raio não sobrepõe a vizinha', () => {
+  const K = B.kitCalibrado({caixa: [{dx: -0.6, dy: 1.3}, {dx: -0.62, dy: 1.25}, {dx: -0.5, dy: 1.4}, {dx: -0.7, dy: 1.3}], surdo: [{dx: 0.9, dy: 1.4}, {dx: 1, dy: 1.5}]}, 1.4);
+  const cx = K.find(p => p.id === 'caixa'), su = K.find(p => p.id === 'surdo');
+  assert.deepStrictEqual([cx.dx, cx.dy], [-0.6, 1.3]);
+  assert.deepStrictEqual([su.dx, su.dy], [1, 1.5]);
+  for(const p of K){ assert.ok(p.r >= 0.22 && p.r <= 0.45); }
+  assert.strictEqual(K.find(p => p.id === 'tom1').dx, B.PECAS_CORPO.find(p => p.id === 'tom1').dx);   // sem calibração: fica no padrão
+});
+
+test('juiz de tempo: certo, quase, fora, e cada nota só vale uma vez', () => {
+  const es = [{t: 1000, peca: 'caixa'}, {t: 2000, peca: 'caixa'}, {t: 1500, peca: 'bumbo'}];
+  assert.strictEqual(B.julga(1050, 'caixa', es).nota, 'certo');
+  assert.strictEqual(B.julga(1060, 'caixa', es).nota, 'fora');      // a nota de 1000 já foi
+  assert.strictEqual(B.julga(1690, 'bumbo', es).nota, 'quase');
+  assert.strictEqual(B.julga(2000, 'surdo', es).nota, 'fora');      // peça errada
+  const r = B.julga(1900, 'caixa', es); assert.strictEqual(r.nota, 'certo'); assert.strictEqual(r.erro, -100);
+});
