@@ -42,7 +42,7 @@ test('batida: salto de leitura (mão trocada num quadro) não toca', () => {
 test('kit: a peça mais perto do ponto, e nada longe de todas', () => {
   const K = B.kit(1600, 800), caixa = K.find(p => p.id === 'caixa');
   assert.strictEqual(B.pecaEm({x: caixa.cx + 10, y: caixa.cy - 5}, K), 'caixa');
-  assert.strictEqual(B.pecaEm({x: 0.17 * 1600, y: 0.6 * 800}, K), 'chimbal');
+  assert.strictEqual(B.pecaEm({x: 0.26 * 1600, y: 0.52 * 800}, K), 'chimbal');
   assert.strictEqual(B.pecaEm({x: 800, y: 20}, K, 1.2), null);
 });
 
@@ -67,4 +67,10 @@ test('batida: salto lateral de leitura (mão pulando de peça) não toca', () =>
   const det = B.golpe(); let n = 0;
   [[300, 300], [300, 300], [300, 300], [420, 700], [420, 700], [420, 700]].forEach(([y, x], i) => { if(det(y, i * 33, 100, x).bate) n++; });
   assert.strictEqual(n, 0);
+});
+
+test('batida a 15 quadros por segundo (câmera lenta): batida forte em 2 quadros ainda toca', () => {
+  const det = B.golpe(), ys = [300, 300, 300, 300, 390, 465, 467, 467, 467]; let n = 0;
+  ys.forEach((y, i) => { if(det(y, i * 66, 100, 500).bate) n++; });
+  assert.strictEqual(n, 1);
 });

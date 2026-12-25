@@ -44,7 +44,7 @@
   <video id="video" playsinline muted></video>
 </div>
 <footer><span id="placar"></span><span id="estado"></span><span id="lat"></span></footer>
-<script src="desenho/bateria.js?v=20261225b"></script>
+<script src="desenho/bateria.js?v=20261225c"></script>
 <script>
 'use strict';
 const B = window.BATERIA, $ = id => document.getElementById(id);
@@ -129,8 +129,8 @@ function quadroCam(){
   let t0 = performance.now(); if(t0 <= ultimoTs) t0 = ultimoTs + 0.01; ultimoTs = t0;
   const r = hl.detectForVideo(video, t0); const t1 = performance.now(); amostras.push(t1 - t0); if(amostras.length > 60) amostras.shift();
   leMaos(r, t1);
-  // rosto a cada 2 quadros (o aceno é mais lento que a batida da mão)
-  if(fl && ($('cabeca').checked || $('boca').checked) && (nQ++ % 2) === 0){ const rf = fl.detectForVideo(video, t0 + 0.005); leRosto(rf, performance.now()); }
+  // rosto a cada 3 quadros (o aceno é mais lento que a batida da mão)
+  if(fl && ($('cabeca').checked || $('boca').checked) && (nQ++ % 3) === 0){ const rf = fl.detectForVideo(video, t0 + 0.005); leRosto(rf, performance.now()); }
   $('lat').textContent = 'modelo ' + Math.round([...amostras].sort((a, b) => a - b)[amostras.length >> 1]) + ' ms';
   agenda();
 }
