@@ -201,13 +201,13 @@ function guardaCal(chave, pts, cur){
   if(performance.now() - calL.ini > DUR_CAL) fechaCal();
 }
 function fechaCal(){
-  const o = {W, H}; let n = 0;
+  const o = {W, H}; let n = 0; const calL0 = calL;
   for(const lado of ['dir', 'esq']){ const A = P.ajustaArco(calL.am[lado], {x: W / 2, y: H / 2}); if(!A) continue; LEQ[lado] = o[lado] = A; n++; }
   calL = null; $('calLeque').classList.remove('on');
   if(n){ const v = JSON.parse(localStorage.getItem('mscth-maos-arco') || '{}'); localStorage.setItem('mscth-maos-arco', JSON.stringify(Object.assign(v, o))); estado('arco ajustado ao seu movimento (' + (n === 2 ? 'as duas mãos' : 'uma mão') + ')'); TEL.ev({tipo: 'calArco', leq: LEQ}); }
-  else estado('não deu pra ajustar: varra mais de uma ponta à outra');
+  else { estado('não deu pra ajustar: varra mais de uma ponta à outra'); TEL.ev({tipo: 'calArcoFalhou', n: {dir: (calL0.am.dir || []).length, esq: (calL0.am.esq || []).length}}); }
 }
-$('calLeque').onclick = async () => { if(!stream) await ligaCamera(); if(!stream) return; $('forma').value = 'leque'; forma = 'leque'; calL = {am: {}, ini: performance.now()}; $('calLeque').classList.add('on'); };
+$('calLeque').onclick = async () => { TEL.ev({tipo: 'calArcoInicio'}); if(!stream) await ligaCamera(); if(!stream) return; $('forma').value = 'leque'; forma = 'leque'; calL = {am: {}, ini: performance.now()}; $('calLeque').classList.add('on'); };
 
 // ---------- tocar junto (modo espera) ----------
 let roll = null;   // {notas, i, t0, pos, esperando, erros}
