@@ -1041,7 +1041,7 @@
       <div><span class="glyph">·</span>preenchidos = no modo</div>
     </div>
     <div class="tonnetz-legend" id="tonnetz-legend-sev" style="display:none">
-      <div><span class="glyph" style="color:#e8451e">⊝</span>tracejado laranja → 7M (em maj7)</div>
+      <div><span class="glyph" style="color:#e8451e">⊝</span>tracejado laranja → 7M (em C7M)</div>
       <div><span class="glyph">⊝</span>tracejado preto → 7m (em m7)</div>
       <div>opaco = no modo · pálido = fora</div>
     </div>
@@ -1355,6 +1355,7 @@
   <div class="modal-body" id="modal-body"></div>
 </div>
 
+<script src="tunel/acorde.js?v=20261227a"></script>
 <script>
 const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']; // id interno (hash, parsing) — para exibir use pcName()
 
@@ -1636,11 +1637,11 @@ const MODAL_DOCS = {
 <b>diminuto</b> · <code>1-3m-5°</code> · intervalos 3+3 · <em>tenso, instável, transitório</em>. ex: <code>C-E♭-G♭</code>.<br>
 <b>aumentado</b> · <code>1-3M-5+</code> · intervalos 4+4 · <em>simétrico, suspenso, etéreo</em>. ex: <code>C-E-G#</code>.</p>
 <p>com a 7ª (4ª nota empilhada), forma-se a <b>tétrade</b> — mais profundidade harmônica e cor expressiva:</p>
-<p><b>maj7</b> · <code>1-3M-5J-7M</code> · sonho contemplativo. ex: <code>Cmaj7</code>.<br>
+<p><b>7M</b> (em inglês, maj7) · <code>1-3M-5J-7M</code> · sonho contemplativo. ex: <code>C7M</code>.<br>
 <b>7</b> (dominante) · <code>1-3M-5J-7m</code> · instável, "quer resolver", trítono entre 3M e 7m. ex: <code>G7</code>.<br>
 <b>m7</b> · <code>1-3m-5J-7m</code> · jazz refinado, cool. ex: <code>Dm7</code>.<br>
-<b>m(maj7)</b> · <code>1-3m-5J-7M</code> · noir, james bond. raro, hipnótico.<br>
-<b>m7♭5</b> ou <b>ø7</b> (half-dim) · <code>1-3m-5°-7m</code> · "borda do precipício".<br>
+<b>m(7M)</b> · <code>1-3m-5J-7M</code> · noir, james bond. raro, hipnótico.<br>
+<b>m7(♭5)</b>, ou <b>ø7</b> (meio-diminuto) · <code>1-3m-5°-7m</code> · "borda do precipício".<br>
 <b>°7</b> (dim7) · <code>1-3m-5°-7°</code> · totalmente simétrico, dramático, modulatório.</p>
 <p>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</p>
 <p><b>inversões</b> — a mesma tríade tocada com nota diferente no baixo. <code>C maior</code> em estado fundamental = <code>C-E-G</code>. 1ª inversão = <code>E-G-C</code> (notação <code>C/E</code>). 2ª inversão = <code>G-C-E</code> (<code>C/G</code>). a inversão não muda a "função harmônica" — mas muda o caráter sonoro e abre possibilidades de condução melódica do baixo (<em>voice leading</em>).</p>
@@ -1654,7 +1655,7 @@ const MODAL_DOCS = {
 <p>cada V7 secundário introduz uma nota cromática (a 3M do V7 que vira leading-tone — sensível — pro alvo). são "atalhos" que adicionam tensão dirigida sem modular permanentemente. <em>Bach</em> usava obsessivamente. <em>Burt Bacharach</em> em "Anyone Who Had a Heart". <em>Tom Jobim</em> em quase todo standard de bossa.</p>
 <p><b>na aba "dominantes 2ª"</b> aparece um V7 apontando pra cada grau diatônico (exceto vii°). cada card mostra "→ alvo" — você ouve o acorde de preparação <em>e</em> sabe pra onde ele resolve. clique e pratique a sensação de tensão dirigida.</p>
 <p>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</p>
-<p><b>quíntades · acordes com 9ª</b> — empilhando 4 terças (5 notas), formamos extensões além da tétrade: <code>maj9</code>, <code>9</code> (dom9), <code>m9</code>, <code>m7♭9</code>, etc. são o vocabulário do jazz tradicional, bossa, MPB sofisticada, R&B contemporâneo. <em>Bill Evans</em>, <em>Tom Jobim</em>, <em>Stevie Wonder</em>, <em>Burt Bacharach</em> — todos viviam de acordes com 9ª.</p>
+<p><b>quíntades · acordes com 9ª</b> — empilhando 4 terças (5 notas), formamos extensões além da tétrade: <code>7M(9)</code>, <code>7(9)</code> (dominante), <code>m7(9)</code>, <code>m7(♭9)</code>, etc. são o vocabulário do jazz tradicional, bossa, MPB sofisticada, R&B contemporâneo. <em>Bill Evans</em>, <em>Tom Jobim</em>, <em>Stevie Wonder</em>, <em>Burt Bacharach</em> — todos viviam de acordes com 9ª.</p>
 <p><b>diferença entre 2ª e 9ª</b> — tecnicamente é a mesma nota (D em relação a C), mas o nome muda conforme a oitava: 2ª = <em>colada</em> à fundamental (cluster áspero, fricção); 9ª = <em>uma oitava acima</em> (espaçada, doce, brilhante). a sub-seção <em>intervalos compostos</em> abaixo do campo harmônico permite ouvir a diferença diretamente.</p>
 <p><code>add9</code> e <code>add2</code> <em>somam</em> o D à tríade e mantêm a 3ª: <code>Cadd9</code> = C-E-G + D no agudo (aberto, brilhante); <code>Cadd2</code> = C-D-E-G, com o D colado (mais áspero). <code>sus2</code> é outra coisa: o D <em>substitui</em> a 3ª — <code>Csus2</code> = C-D-G, nem maior nem menor, um som suspenso que pede resolução. a escolha carrega <em>intenção sonora</em>.</p>
 <p>a mesma lógica aplica-se a 4ª/11ª e 6ª/13ª. todos são <b>intervalos compostos</b> — a 9ª = 2ª + oitava, a 11ª = 4ª + oitava, a 13ª = 6ª + oitava.</p>
@@ -1675,7 +1676,7 @@ const MODAL_DOCS = {
 <p>acordes que <em>compartilham um lado</em> compartilham 2 notas — são "vizinhos próximos" harmonicamente. <code>C maior</code> e <code>A menor</code> compartilham o lado <code>C-E</code> (R, relativa). <code>C maior</code> e <code>E menor</code> compartilham <code>E-G</code> (L). <code>C maior</code> e <code>C menor</code> compartilham <code>C-G</code> (P, paralela). isso explica por que essas progressões soam "naturais" — geometricamente não saíram do lugar.</p>
 <p>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</p>
 <p><b>nome do acorde ao tocar</b> — clique em qualquer triângulo e o nome do acorde aparece flutuando dentro dele por um instante. ajuda a memorizar a posição visual de cada acorde.</p>
-<p><b>tétrades (modo 7ª)</b> — ao ativar a aba <em>tétrades</em>, cada triângulo ganha um overlay tracejado conectando o centróide à posição da 7ª no tonnetz. tríades maiores recebem 7M (formando <code>maj7</code>) com tracejado laranja; tríades menores recebem 7m (formando <code>m7</code>) com tracejado preto.</p>
+<p><b>tétrades (modo 7ª)</b> — ao ativar a aba <em>tétrades</em>, cada triângulo ganha um overlay tracejado conectando o centróide à posição da 7ª no tonnetz. tríades maiores recebem 7M (formando <code>7M</code>) com tracejado laranja; tríades menores recebem 7m (formando <code>m7</code>) com tracejado preto.</p>
 <p>ao clicar com tétrades ativadas, o som tocado é a tétrade completa (4 notas). a 7ª está sempre a +1 quinta e +1 terça maior do root (no caso da 7M) ou a +2 quintas e −1 terça maior (no caso da 7m). geometricamente: ela cai num vértice fora do triângulo original, e a posição mostra exatamente onde os acordes "vizinhos" no campo harmônico se conectam.</p>
 <p>nota matemática: o tonnetz <em>clássico</em> é estritamente triangular (acordes de 3 notas). as 7ªs não cabem nos eixos canônicos — tymoczko propôs uma versão 4D para tétrades. esta visualização mantém a clareza do tonnetz triangular e adiciona a 7ª como anotação sobreposta.</p>
 <p>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</p>
@@ -1710,7 +1711,7 @@ const MODAL_DOCS = {
 <p><b>mixolídia</b> · <code>I-♭VII-IV-I</code> — o ♭VII maior, que nasce da 7ª menor do mixolídio ("sweet child o' mine", "norwegian wood").</p>
 <p><b>andaluza</b> · <code>i-♭VII-♭VI-V</code> — a descida flamenca: <code>Am - G - F - E</code>. o último acorde é <em>maior</em> (o V com a sensível), não o v do eólio.</p>
 <p><b>rock menor</b> · <code>i-♭VII-♭VI-♭VII</code> — a mesma descida sem a dominante. base de inúmeras músicas de rock, metal e indie.</p>
-<p><b>qualidade fixa, modo variável</b> — cada cadência é definida pela <em>função</em> dos acordes, com qualidade fixa (o V da perfeita é sempre maior). o app escolhe a versão maior ou menor conforme a 3ª do modo atual; quando um acorde não pertence ao modo, o card avisa — é um empréstimo, não um erro. em tétrade, os acordes ganham a 7ª típica da função (V7, iim7, Imaj7, iiø7).</p>
+<p><b>qualidade fixa, modo variável</b> — cada cadência é definida pela <em>função</em> dos acordes, com qualidade fixa (o V da perfeita é sempre maior). o app escolhe a versão maior ou menor conforme a 3ª do modo atual; quando um acorde não pertence ao modo, o card avisa — é um empréstimo, não um erro. em tétrade, os acordes ganham a 7ª típica da função (V7, iim7, I7M, iiø7).</p>
 <p><b>condução de vozes</b> — o baixo fica perto de C3 e as vozes de cima escolhem, a cada acorde, a inversão que menos se move — como um pianista faria, em vez de saltar em bloco.</p>
 <p>troque a tônica ou o modo e ouça como cada uma soa. em modos exóticos (frígia dominante, húngara menor, dupla harmônica) muitas aparecem como empréstimo — elas nasceram na gramática tonal ocidental, e esses modos têm gramática própria.</p>
 ` },
@@ -1742,7 +1743,7 @@ const MODAL_DOCS = {
   'kb': { title:'piano · cores · sincronização', body:`
 <p>o <b>piano</b> no rodapé é um teclado interativo de três oitavas (C4–B6) para tocar qualquer combinação de notas e ouvir como soa.</p>
 <p><b>identificação automática</b> — sempre que você toca duas ou mais notas, o sistema identifica em tempo real:</p>
-<p>• o <b>acorde</b> com qualidade e inversão (ex: <code>Cmaj7/E</code> = Cmaj7 em primeira inversão);<br>
+<p>• o <b>acorde</b> com qualidade e inversão (ex: <code>C7M/E</code> = C7M em primeira inversão);<br>
 • se ele é um <b>grau do campo harmônico</b> atual (mostra numeral romano, ex: <code>V7</code>);<br>
 • se as notas estão <b>dentro ou fora do modo</b> selecionado.</p>
 <p><b>sincronização cross-section</b> — quando você toca o piano, todas as outras seções da página acendem em laranja para mostrar onde aquela nota aparece:</p>
@@ -1771,7 +1772,7 @@ const MODAL_DOCS = {
 <p><b>distância tonal</b> — colore cada nota pela distância no <em>círculo de quintas</em> em relação à tônica do modo. notas próximas (5J, 4J) ficam em verde-azulado consonante. notas a 2-3 quintas em amarelo neutro. notas a 5-6 quintas (que incluem o trítono) em magenta tenso. é a paleta <em>funcional</em> — mostra a relação harmônica que cada nota tem com o centro tonal.</p>
 <p><b>dissonância</b> — colore cada intervalo pela <em>dissonância sensorial</em> baseada em Plomp-Levelt (1965). eles mediram a <em>rugosidade</em> entre duas senoides: ela só é forte quando as duas estão dentro de uma mesma banda crítica da cóclea (mais ou menos uma 3ª menor no registro médio). a ordem "oitava e quinta consonantes, 2ª menor e trítono ásperos" só aparece quando se soma essa rugosidade sobre todos os parciais de sons com harmônicos (Kameoka-Kuriyagawa, Sethares) — é essa soma que a paleta usa. é a paleta <em>psicoacústica</em> — independe de modo, descreve a fisiologia da audição.</p>
 <p>os dois modos revelam coisas diferentes. distância tonal é o mapa de Bach. dissonância é o mapa de Helmholtz. ative o piano e troque entre os dois para ouvir e ver simultaneamente.</p>
-<p><b>caso de uso</b> — toque um <code>C-E-G</code> e veja: o sistema identifica "C", o triângulo do C maior acende no Tonnetz, e se você estiver em jônio aparece "I". Toque <code>C-E♭-G-B♭</code> e identifica "Cm7". Toque <code>F-A-C-E</code> e o sistema mostra "Fmaj7" e o numeral "IV" se estiver em C jônio. Toque <code>C-F♯</code> em modo de cores "dissonância" e veja o trítono em magenta.</p>
+<p><b>caso de uso</b> — toque um <code>C-E-G</code> e veja: o sistema identifica "C", o triângulo do C maior acende no Tonnetz, e se você estiver em jônio aparece "I". Toque <code>C-E♭-G-B♭</code> e identifica "Cm7". Toque <code>F-A-C-E</code> e o sistema mostra "F7M" e o numeral "IV" se estiver em C jônio. Toque <code>C-F♯</code> em modo de cores "dissonância" e veja o trítono em magenta.</p>
 ` },
   '11': { title:'11 · piano circular', body:`
 <p>o piano comum é uma <b>linha</b>: do grave (esquerda) ao agudo (direita). aqui a mesma linha é <b>enrolada em espiral</b> — cada volta é uma oitava, e cada volta fica dentro da anterior. por isso o grave fica na borda e o agudo no centro.</p>
@@ -2132,8 +2133,8 @@ function getBorrowedChords(){
       degreeIdx: i,
       rootInterval: ch.rootInterval,
       intervals: ch.intervals.slice(),
-      displayName: displayName,
-      roman: prefix + rom + romSuffix,
+      displayName: cifraBR(displayName),
+      roman: prefix + rom + romSuffix.replace('maj7', '7M'),
       type: 'borrowed',
     });
   }
@@ -2272,7 +2273,8 @@ function chordOfDegree(degreeIdx, overrideInv, overrideVoicing){
   if(finalSuffix === 'ø'){ displayName = rootName + 'ø7'; }
   else if(triadQ==='dim' && finalSuffix==='7'){ displayName = rootName + '°7'; }
   else if(ninth !== null && ninthSuffix.indexOf('°9') === 0){ displayName = rootName + ninthSuffix; }
-  else if(ninth !== null && ninthSuffix.indexOf('ø9') === 0){ displayName = rootName + ninthSuffix; }
+  else if(ninth !== null && ninthSuffix.indexOf('ø') === 0){ displayName = rootName + ninthSuffix; }
+  else if(ninth !== null && ninthSuffix.indexOf('m') === 0){ displayName = rootName + ninthSuffix; }   // m9, m(maj9), maj9: o sufixo já diz a tríade
   else { displayName = rootName + triadSym + finalSuffix; }
 
   let bassNote = '';
@@ -2301,14 +2303,14 @@ function chordOfDegree(degreeIdx, overrideInv, overrideVoicing){
     else if(sevSuffix === '7') romSuffix += '7';
     else if(sevSuffix === '(maj7)') romSuffix += '(maj7)';
   }
-  const romanFull = prefix + rom + romSuffix;
+  const romanFull = prefix + rom + romSuffix.replace('maj7', '7M');
 
   return {
     rootInterval: root,
     intervals: voiced,
     quality: triadQ,
     rootName: rootName,
-    displayName: displayName,
+    displayName: cifraBR(displayName),
     bass: bassNote,
     roman: romanFull,
   };
@@ -2643,7 +2645,7 @@ function renderCompoundIntervals(){
       title: '2ª maior  vs  9ª maior',
       simple: { label: '2ª', semitones: 2, midiPair: [60, 62], note: 'D4' },
       compound: { label: '9ª', semitones: 14, midiPair: [60, 74], note: 'D5' },
-      desc: 'mesma nota (D), oitava diferente. <em>2ª</em> = colado, fricção áspera (cluster). <em>9ª</em> = espaçada, doce, brilhante (acordes <code>add9</code>, <code>maj9</code>).',
+      desc: 'mesma nota (D), oitava diferente. <em>2ª</em> = colado, fricção áspera (cluster). <em>9ª</em> = espaçada, doce, brilhante (acordes <code>add9</code>, <code>7M(9)</code>).',
       bothLabel: 'tocar acorde Cadd9'
     },
     {
@@ -2922,7 +2924,7 @@ function nrPlayTri(col, row, type){
   if(showSevenths){
     const seventh = type === 'major' ? rootRel + 11 : rootRel + 10;
     chordIntervals = [rootRel, third, fifth, seventh];
-    chordName = pcName(rootChrom) + (type === 'minor' ? 'm7' : 'maj7');
+    chordName = pcName(rootChrom) + (type === 'minor' ? 'm7' : '7M');
   }
   playChord(chordIntervals, 0.02, 1.4, 0.13);
   pianoEchoChord(chordIntervals, 1100);
@@ -3361,7 +3363,7 @@ function cadChordRoman(ch, sev){
   if(ch.q !== 'M') r = r.toLowerCase();
   if(ch.inv) return r + (ch.q === 'd' ? (sev ? 'ø' : '°') : '') + (sev ? '⁶₅' : '⁶'); // V⁶₅: a cifra já diz que tem 7ª
   if(ch.q === 'd') r += sev ? (ch.s7 === 10 ? 'ø7' : '°7') : '°';
-  else if(sev) r += (ch.q === 'M' && ch.s7 === 11) ? 'maj7' : '7';
+  else if(sev) r += (ch.q === 'M' && ch.s7 === 11) ? '7M' : '7';
   return r;
 }
 function cadChordName(ch, sev){
@@ -3370,7 +3372,7 @@ function cadChordName(ch, sev){
   else if(ch.q === 'd') suf = ch.s7 === 10 ? 'ø7' : '°7';
   else if(ch.q === 'm') suf = ch.s7 === 11 ? 'm(maj7)' : 'm7';
   else suf = ch.s7 === 11 ? 'maj7' : '7';
-  let name = pcName(tonic + ch.r) + suf;
+  let name = cifraBR(pcName(tonic + ch.r) + suf);
   if(ch.inv) name += '/' + pcName(tonic + cadTones(ch, sev)[ch.inv]);
   return name;
 }
@@ -3785,8 +3787,8 @@ const KB_CHORD_PATTERNS = {
   '0,3,7':       { suffix:'m',        label:'min' },
   '0,3,6':       { suffix:'°',        label:'dim' },
   '0,4,8':       { suffix:'+',        label:'aug' },
-  '0,2,7':       { suffix:'sus2',     label:'sus2' },
   '0,5,7':       { suffix:'sus4',     label:'sus4' },
+  '0,2,7':       { suffix:'sus2',     label:'sus2' },
   '0,4,7,11':    { suffix:'maj7',     label:'maj7' },
   '0,4,7,10':    { suffix:'7',        label:'dom7' },
   '0,3,7,10':    { suffix:'m7',       label:'min7' },
@@ -3812,11 +3814,11 @@ const KB_CHORD_PATTERNS = {
   '0,2,3,6,10':  { suffix:'m9♭5',     label:'half-dim 9' },
   '0,2,3,6,9':   { suffix:'°9',       label:'dim 9' },
   '0,2,4,7,9':   { suffix:'6/9',      label:'seis-nove' },
-  '0,2,5,7,10':  { suffix:'11',       label:'11 sem 3ª (9sus4)' },
+  '0,2,5,7,10':  { suffix:'7sus4(9)',       label:'11 sem 3ª (9sus4)' },
   '0,2,4,5,7,10':{ suffix:'11',       label:'dominante com 11ª' },
   '0,2,3,5,7,10':{ suffix:'m11',      label:'menor com 11ª' },
   '0,4,7,9,10':  { suffix:'13',       label:'dominante com 13ª' },
-  '0,2,4,7,9,10':{ suffix:'13',       label:'dominante com 9ª e 13ª' },
+  '0,2,4,7,9,10':{ suffix:'7(9,13)',       label:'dominante com 9ª e 13ª' },
   '0,2,4,7,9,11':{ suffix:'maj13',    label:'maj13' },
   // dyads (apenas 2 notas)
   '0,7':         { suffix:'5',        label:'power' },
@@ -3873,7 +3875,7 @@ function identifyChord(pcs, bassPc){
   candidates.sort(function(a,b){ return b.score - a.score; });
   const best = candidates[0];
 
-  let displayName = pcName(best.root) + best.pattern.suffix;
+  let displayName = cifraBR(pcName(best.root) + best.pattern.suffix);
   let bassName = '';
   if(bassPc !== null && bassPc !== best.root && unique.indexOf(bassPc) >= 0){
     bassName = pcName(bassPc);
@@ -3885,6 +3887,7 @@ function identifyChord(pcs, bassPc){
     root: best.root,
     bass: bassPc,
     label: best.pattern.label,
+    extenso: best.ivs ? (ACORDES_TODOS.find(function(a){ return a[1].join(',') === best.ivs; }) || [])[3] : null,
     ivs: best.ivs, // intervalos a partir da raiz ('0,4,7'), null se foi casamento parcial
     inversion: (bassPc !== null && bassPc !== best.root) ? 'inv' : 'fund',
   };
@@ -4044,7 +4047,7 @@ function updateChordDetection(){
     nameEl.textContent = chord.displayName;
     nameEl.classList.remove('empty');
     const roman = chordToRoman(chord);
-    const parts = [chord.label];
+    const parts = [chord.extenso || chord.label];
     if(roman) parts.push('grau <b>'+roman+'</b> do modo');
     if(outOfMode > 0) parts.push(outOfMode + ' fora do modo');
     parts.push(pcs.length + ' notas');
