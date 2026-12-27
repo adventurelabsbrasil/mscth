@@ -1,6 +1,6 @@
 # AGENTS.md · mscth
 
-Ponteiros para agentes. Estado e histórico: [README.md](./README.md) e [CHANGELOG.md](./CHANGELOG.md). O [HANDOFF.md](./HANDOFF.md) é histórico (v0.18).
+Ponteiros para agentes. Estado e histórico: [README.md](./README.md) e [CHANGELOG.md](./CHANGELOG.md). O [HANDOFF.md](./HANDOFF.md) é histórico (v0.18). Vocabulário do projeto: [GLOSSARY.md](./GLOSSARY.md). Termo novo do mscth entra aqui, não no glossário geral do `ssot`.
 
 ## Testar
 
