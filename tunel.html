@@ -258,7 +258,7 @@
 <script src="tunel/bateria.js?v=20261208f"></script>
 <script src="tunel/banda.js?v=20261209b"></script>
 <script src="tunel/formas.js?v=20261209b"></script>
-<script src="tunel/trajeto.js?v=20261209q"></script>
+<script src="tunel/trajeto.js?v=20261227a"></script>
 <script src="tunel/pulso.js?v=20261209d"></script>
 <script src="tunel/secoes.js?v=20261209"></script>
 <script src="tunel/tensao.js?v=20261209"></script>
@@ -312,13 +312,13 @@ function pulsoJanela(from,to){
   return out;
 }
 // seções: calculadas uma vez por trajeto (some quando o trajeto se refaz: outra música, mudo/solo)
-function secoesDe(T){ if(!T) return null;
+function secoesDe(T){ if(!T||LIVE) return null;   // ao vivo não há música inteira pra comparar
   if(!T.sec) T.sec=secoesAnalisa(T.parts.map(q=>({X:q.fr.X,act:q.act})),T.F,{per:Math.round(1/TRJ_HOP),bpb:BPB,bars:pulsoJanela(0,LOOP).filter(b=>b.n===0).map(b=>b.t)});
   return T.sec; }
 // túnel: o fundo ganha um tom bem leve por letra de seção, trocando devagar (2 tempos) na virada
 const SEC_TOM=[[11,11,13],[22,14,14],[12,20,17],[15,14,25],[21,19,11],[12,18,23],[20,13,21]];
 function secaoFundo(NOW){
-  const T=(BASE.length||(STEMS.T&&SONG.startsWith('faixas · ')))?trajGet():null, R=secoesDe(T); if(!R||R.seg.length<2) return '#0b0b0d';
+  const T=!LIVE&&(BASE.length||(STEMS.T&&SONG.startsWith('faixas · ')))?trajGet():null, R=secoesDe(T); if(!R||R.seg.length<2) return '#0b0b0d';
   const x=((NOW%LOOP)+LOOP)%LOOP, i=Math.max(0,Math.min(T.F-1,Math.floor(x/TRJ_HOP))), e=secaoEm(R,i), sg=R.seg[e.k];
   const tom=l=>SEC_TOM[l%SEC_TOM.length], a=Math.min(1,(i-sg.a)/16), c=e.k?mix(tom(R.seg[e.k-1].lab),tom(sg.lab),a):tom(sg.lab);
   return 'rgb('+c.map(Math.round).join(',')+')'; }
