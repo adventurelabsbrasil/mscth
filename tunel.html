@@ -70,6 +70,9 @@
   #hud .n{font-size:46px;color:#f1f1ea;line-height:1}
   #hud .c{font-size:15px;color:#b9b9b2;margin-top:6px;letter-spacing:.08em}
   #hud .g{font-size:15px;color:var(--accent);margin-top:3px}
+  #hud .f{font-size:14px;margin-top:4px;margin-left:auto}
+  #hud .x{margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,0.14);max-width:330px;margin-left:auto;font-size:12.5px;line-height:1.5;color:#b9b9b2}
+  #hud .x:empty{display:none} #hud .x b{display:block;font-size:14px;font-weight:500;color:#e6e6de} #hud .x i{font-style:normal;color:#85857d}
   #hud .k{font-size:12px;color:#77776f;margin-top:6px}
   #hint{flex:1 1 200px;min-width:0;font-size:11.5px;color:var(--ink4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .box{position:fixed;bottom:16px;background:#0e0e11ee;border:1px solid #2a2a30;border-radius:8px;padding:8px;font-size:12px;color:#8a8a82}
@@ -157,7 +160,7 @@
     #slot-bc{left:8px;right:8px;bottom:8px;transform:none;justify-content:center}
     .box{padding:6px}
     #hud{top:50px;bottom:auto!important;right:10px}
-    #hud .n{font-size:28px} #hud .c,#hud .g{font-size:12px} #hud .k{display:none}
+    #hud .n{font-size:28px} #hud .c,#hud .g{font-size:12px} #hud .k,#hud .x{display:none} #hud .f{font-size:11px}
     /* tocar e música ficam sempre à vista (grudados na esquerda); o resto rola por baixo deles.
        Os grupos viram "contents" pra que os botões sejam itens diretos da faixa que rola. */
     .g-play,.g-song,.g-look{display:contents}
@@ -244,7 +247,7 @@
   <div class="xbtns"><button data-x="view">PNG · vista atual</button></div>
   <p class="xnote">a música inteira é calculada de uma vez, sem precisar tocar até o fim. o OBJ abre no Blender (cor por vértice) e serve pra impressão 3D.</p>
 </div>
-<div id="hud"><div class="n" id="hN"></div><div class="c" id="hC"></div><div class="g" id="hG"></div><div class="k" id="hK"></div></div>
+<div id="hud"><div class="n" id="hN"></div><div class="c" id="hC"></div><div class="g" id="hG"></div><div class="f" id="hF"></div><div class="x" id="hX"></div><div class="k" id="hK"></div></div>
 <div id="art" class="box"><canvas id="artc"></canvas><div class="cap"><span>teia da música</span><span><button id="artClr">limpar</button> <button id="artSave">⤓ png</button></span></div></div>
 <div id="drum" class="box" style="display:none"><canvas id="drumc"></canvas><div class="cap"><span title="clique nas peças pra tocar">bateria</span><span class="rtabs"><span id="drumSrc"></span><select class="posSel" data-k="posBateria" title="onde fica este quadro"></select></span></div></div>
 <div id="roll" class="box"><canvas id="rollc"></canvas><div class="cap"><span>teclado</span><span class="rtabs"><select id="rollLbl" title="o que aparece escrito nas teclas" aria-label="nomes nas teclas"><option value="nota">nome da nota</option><option value="mac">tecla do computador</option><option value="nada">sem nomes</option></select><select class="posSel" data-k="posTeclado" title="onde fica este quadro"></select></span></div></div>
@@ -254,6 +257,8 @@
 <button id="uiShow" hidden title="mostrar a barra de cima" aria-label="mostrar a barra de cima">▾ menu</button>
 <div id="slot-bc" class="slot"></div><div id="slot-bl" class="slot"></div><div id="slot-br" class="slot"></div><div id="slot-tl" class="slot"></div><div id="slot-tr" class="slot"></div>
 
+<script src="tunel/acorde.js?v=20261227a"></script>
+<script src="tunel/roda.js?v=20261227a"></script>
 <script src="tunel/midi-parse.js?v=20261209"></script>
 <script src="tunel/bateria.js?v=20261208f"></script>
 <script src="tunel/banda.js?v=20261209b"></script>
@@ -388,15 +393,13 @@ function nm(pc){ pc=((pc%12)+12)%12; const rel=(pc-KEY.tonic+12)%12;
   if(dia) return (flatKey()?FLAT:SHARP)[pc];
   if(KEY.mode==='menor' && [4,9,11].includes(rel)) return SHARP[pc];
   return ([1,3,8,10].includes(rel)?FLAT:SHARP)[pc]; }
-// [sufixo BR, intervalos, qualidade]
-const TPL=[['7M',[0,4,7,11],'maj'],['7',[0,4,7,10],'dom'],['m7',[0,3,7,10],'min'],['m7(♭5)',[0,3,6,10],'dim'],['°7',[0,3,6,9],'dim'],
-  ['m(7M)',[0,3,7,11],'min'],['',[0,4,7],'maj'],['m',[0,3,7],'min'],['°',[0,3,6],'dim'],['+',[0,4,8],'aug'],
-  ['sus4',[0,5,7],'sus'],['sus2',[0,2,7],'sus'],['5',[0,7],'pow']];
+// modelos de acorde, nome, função e simetria: tunel/acorde.js (os mesmos da página principal)
+const TPL=ACORDES, TPL_VIVO=ACORDES_TODOS;
 function chordInfo(ms){
   if(!ms.length) return null;
   const pcs=new Set(ms.map(m=>m%12)); if(pcs.size<2) return null;
   const bass=Math.min(...ms)%12; let best=null;
-  for(const [suf,iv,q] of TPL) for(let r=0;r<12;r++){
+  for(const [suf,iv,q] of TPL_VIVO) for(let r=0;r<12;r++){
     const miss=iv.filter(x=>!pcs.has((r+x)%12));
     // completo, ou (com 3+ notas soando) faltando UMA nota que não é a fundamental: F A B → Bm7(♭5) sem 3ª
     if(miss.length>1 || (miss.length===1 && (pcs.size<3 || iv.length<3 || miss[0]===0 || q==='sus' || q==='pow'))) continue;
@@ -416,7 +419,7 @@ const chordNotes=ci=>ci ? ci.tones.map(nm).join(' ')+(ci.miss?' · sem '+ci.miss
 // baixo fora do acorde (pedal, baixo trocado) sai pelo intervalo também (C/D → I/9)
 const BASS_TONE=r=>r===3||r===4?'3':r>=6&&r<=8?'5':r>=9?'7':r===5?'4':'2';
 const BASS_OUT={1:'♭9',2:'9',3:'♯9',4:'3',5:'4',6:'♯11',7:'5',8:'♭13',9:'6',10:'7',11:'7M'};
-function bassDegree(ci){ if(ci.bass===ci.root) return ''; const r=(ci.bass-ci.root+12)%12, t=TPL.find(x=>x[0]===ci.suf&&x[2]===ci.q);
+function bassDegree(ci){ if(ci.bass===ci.root) return ''; const r=(ci.bass-ci.root+12)%12, t=TPL_VIVO.find(x=>x[0]===ci.suf&&x[2]===ci.q);
   return '/'+(t&&t[1].includes(r)?BASS_TONE(r):BASS_OUT[r]); }
 const chordDegree=ci=>ci ? DEG[(ci.root-KEY.tonic+12)%12]+ci.suf+bassDegree(ci) : '';
 
@@ -470,6 +473,10 @@ function buildTimeline(){
 }
 function chordAt(t){ const x=((t%LOOP)+LOOP)%LOOP; for(let i=TL.length-1;i>=0;i--) if(TL[i].t0<=x+1e-6) return TL[i].t1>x ? TL[i] : null; return null; }
 
+// acorde a mostrar: o que soa; ao vivo, depois de soltar as teclas, o último fica um pouco na tela pra dar tempo de ler
+function acordeMostra(NOW){ const a=chordAt(NOW); if(a||!LIVE||Object.keys(HELD).length) return a;
+  const u=TL[TL.length-1]; return u&&(NOW-u.t1)*60/st.bpm<4 ? u : null; }
+
 // cor do acorde
 function chordColor(ci){
   if(!ci || L.corAcorde==='branco') return [255,255,255];
@@ -513,11 +520,11 @@ const CONE_SHORT={ouvido:'como o ouvido sente', kepler:'como as órbitas da seç
 // ================= camadas (o que mostrar) =================
 const LAYERS=[
   ['fios',[['baixo','baixo'],['acorde','notas do acorde'],['melodia','melodia'],['contorno','contorno da melodia'],['pedal','pedal (sustenta até o fim do compasso)']]],
-  ['acordes',[['poligono','forma do acorde agora'],['prisma','forma do acorde em 3D (prisma enquanto soa)'],['fatias','anel na troca de acorde'],['nomes','cifra no eixo'],['comp','composição (C E G)'],['grau','grau no tom (I7M)']]],
+  ['acordes',[['poligono','forma do acorde agora'],['roda','roda do acorde (na constelação, trajeto)'],['cartao','cartão completo do acorde (ao pausar e ao vivo)'],['prisma','forma do acorde em 3D (prisma enquanto soa)'],['fatias','anel na troca de acorde'],['nomes','cifra no eixo'],['comp','composição (C E G)'],['grau','grau no tom (I7M)']]],
   ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
   ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação'],['pulso','pulso e compasso (régua no túnel, o espaço respira)'],['secoes','seções e repetição (tom do fundo no túnel, a vez anterior reaparece na constelação)'],['tensao','tensão e resolução (o espaço aperta na tensão e solta no pouso)'],['tecnicas','técnicas de guitarra (bend, vibrato, slide, abafada)'],['estereo','estéreo e ambiente (gravações: lado, abertura, halo)'],['dobras','uníssono e dobras (fios que se trançam)']]],
 ];
-const DEF={rotuloTecla:'nota',corCaminho:'nota',tema:'luz',somBateria:'rock',kitBateria:'estudio',bancoInstr:'musyng',afinador:true,bateria:true,ritmo:true,pulso:true,secoes:true,tensao:true,tecnicas:true,estereo:true,dobras:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'trajeto',constMem:'orbita'};
+const DEF={rotuloTecla:'nota',corCaminho:'nota',tema:'luz',somBateria:'rock',kitBateria:'estudio',bancoInstr:'musyng',afinador:true,bateria:true,ritmo:true,pulso:true,secoes:true,tensao:true,tecnicas:true,estereo:true,dobras:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,roda:true,cartao:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'trajeto',constMem:'orbita'};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 if(!L.trajetoPadrao){ L.trajetoPadrao=true; L.constPos='trajeto'; }
@@ -856,7 +863,8 @@ function freeBand(){ if(!PHONE()) return null; const top=document.getElementById
 const rollW=()=>boxW(Math.round(Math.min(640,innerWidth*0.4)));   // piano largo: dá pra ler o nome em cada tecla
 function drawRoll(NOW){
   $('roll').style.display=L.rollPiano?'':'none'; $('fretBox').style.display=L.rollFret?'':'none';
-  if(!PHONE()){ const br=document.getElementById('slot-br').getBoundingClientRect(); $('hud').style.bottom=(br.height>0?br.height+28:18)+'px'; }   // acorde do canto sobe se há quadro embaixo à direita
+  if(!PHONE()){ const br=document.getElementById('slot-br').getBoundingClientRect(); $('hud').style.bottom=(br.height>0?br.height+28:18)+'px';
+    const bc=document.getElementById('slot-bc').getBoundingClientRect(); $('hX').style.maxWidth=$('hF').style.maxWidth=Math.max(170,Math.min(330,br.height>0||!bc.height?330:innerWidth-bc.right-44))+'px'; }   // o cartão cabe ao lado dos quadros de baixo   // acorde do canto sobe se há quadro embaixo à direita
   if(L.rollPiano) drawPianoRoll(NOW);
   if(L.rollFret){ const w=rollW(), h=Math.round(Math.min(128,innerHeight*(PHONE()?0.14:0.17))), dpr=1.5;
     if(fretc.width!==w*dpr||fretc.height!==h*dpr){ fretc.width=w*dpr; fretc.height=h*dpr; fretc.style.width=w+'px'; fretc.style.height=h+'px'; }
@@ -1636,6 +1644,11 @@ function constBuild(){
   const ex=pca&&pca.tot>0?pca.vals.map(x=>Math.round(100*x/pca.tot)):null;
   CST.caption=ex?`PCA do cromagrama · PC1 ${ex[0]}% · PC2 ${ex[1]}% · PC3 ${ex[2]}% da variação`:'PCA: toque mais notas';
 }
+// a roda encolhe até caber entre os quadros abertos (se não couber nem pequena, fica do tamanho da cena)
+function rodaCabe(x,y,r){ if(PHONE()) return r; let m=r;
+  ['slot-tl','slot-tr','slot-bl','slot-br','slot-bc'].forEach(id=>{ const s=document.getElementById(id); [...s.children].forEach(e=>{ const q=e.getBoundingClientRect(); if(!q.width||!q.height) return;
+    m=Math.min(m,Math.hypot(Math.max(q.left-x,0,x-q.right),Math.max(q.top-y,0,y-q.bottom))-34); }); });
+  return m>=80?m:r; }
 function drawConst(NOW,dt){
   const live0=LIVE;
   const key=(live0?'L':'M')+SONG+'|'+BASE.length+'|'+LOOP+'|'+(L.pedal?1:0);
@@ -1673,6 +1686,7 @@ function drawConst(NOW,dt){
 
   ctx.globalCompositeOperation='lighter'; ctx.lineCap='round'; ctx.lineJoin='round';
   if(TRAJ){   // trajeto: a música vira um caminho no espaço (tunel/trajeto.js), como no modo áudio
+    if(L.roda){ const o=P(0,0,0), am=acordeMostra(NOW); if(ok(o)) rodaDraw(ctx,o[0],o[1],rodaCabe(o[0],o[1],200*SC),SC/0.75,am&&am.ci,dt); }   // o acorde da banda inteira, atrás dos caminhos
     const capT=trajDraw(ctx,P,x,SC);   // a bateria é um caminho como os outros (não fica parada no lugar)
     if(L.tensao && !LIVE){ const o=P(0,0,0); if(isFinite(o[0])) pousosRecentes(NOW,3).forEach(({age,forca})=>{   // pouso: halo suave que se abre do centro
       const u=age/3, R=(40+260*Math.sqrt(u))*SC, al=0.22*Math.min(1,forca/0.55)*(1-u)*(1-u); if(al<0.005) return;
@@ -1777,13 +1791,20 @@ addEventListener('resize',()=>{ resize(); placeBoxes(); renderBand(); }); resize
 // ================= desenho =================
 let hudLast='';
 // canto: cifra, composição, grau e tom
+const FUN_COR={T:'#9ccfa8',S:'#e6bd6a',D:'#ff7a55'};   // repouso · afastamento · tensão
 function hudUpdate(live,cur,curC){
+  if(!cur&&LIVE){ cur=acordeMostra(st.now); if(cur) curC=chordColor(cur.ci); }
   const ci=cur&&cur.ci, lpc=[...new Set(live.map(n=>n[0]).concat(LIVE?Object.keys(HELD).map(Number):[]).map(m=>((m%12)+12)%12))].sort((a,b)=>a-b);
-  const key=(L.hud?1:0)+'|'+chordName(ci)+'|'+(ci?'':lpc.join())+'|'+L.comp+L.grau+L.corAcorde+L.tema+KEY.tonic+KEY.mode;   // tema muda a cor da cifra
+  const key=(L.hud?1:0)+'|'+chordName(ci)+'|'+(ci?'':lpc.join())+'|'+L.comp+L.grau+L.corAcorde+L.tema+KEY.tonic+KEY.mode+keyAuto+'|'+(L.cartao&&(LIVE||!st.playing));   // tema muda a cor da cifra
   if(key!==hudLast){ hudLast=key;
     $('hud').style.display=L.hud?'':'none';
     $('hN').textContent=chordName(ci); $('hN').style.color=L.corAcorde==='branco'?'#f1f1ea':rgba(mix(curC,[255,255,255],0.3),1);
     $('hC').textContent=L.comp?chordNotes(ci):''; $('hG').textContent=L.grau?chordDegree(ci):'';
+    const fn=ci&&L.grau?acordeFuncao(ci,KEY):null;   // com a música andando: cifra, notas, grau e função; o resto só parado ou ao vivo
+    $('hF').textContent=fn?fn.nome+(keyAuto?' (estimada)':''):''; $('hF').style.color=fn&&FUN_COR[fn.f]||'#9a9a92';
+    const X=$('hX'); X.textContent='';
+    if(ci && L.cartao && (LIVE||!st.playing)){ const lin=(t,rot)=>{ if(!t) return; const d=document.createElement(rot?'div':'b'); if(rot){ const i=document.createElement('i'); i.textContent=rot+' '; d.append(i); } d.append(t); X.append(d); };
+      lin(acordeExtenso(ci,nm)); lin(acordeIntervalos(ci).join(' · '),'intervalos'); lin(acordeResolve(ci,fn,nm),'resolução'); lin(acordeSimetriaTxt(ci,nm),'simetria'); }
     if(!ci && lpc.length>=2){   // notas soando sem acorde reconhecido: diz quais são e se há trítono (tensão de dominante)
       const tri=lpc.find(a=>lpc.includes((a+6)%12));
       $('hN').textContent='?'; $('hN').style.color='#9a9a92'; $('hC').textContent=lpc.map(nm).join(' ')+' · sem acorde reconhecido';
