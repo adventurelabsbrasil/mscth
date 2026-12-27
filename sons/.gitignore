@@ -1,0 +1,12 @@
+__pycache__/
+dados/locais.js
+# só as cenas de licença livre entram no git
+audio/*
+!audio/floresta/
+!audio/cidade/
+dados/*
+!dados/cenas.js
+!dados/floresta.js
+!dados/cidade.js
+!dados/floresta-mapa.js
+!dados/cidade-mapa.js

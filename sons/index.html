@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sons em canais</title>
+<style>
+:root{ /* noite de mata; o claro é opcional */
+  --chao:#10262b; --chao2:#1c3a40; --tinta:#e3eeea; --meio:#93aeac; --risco:#26474d; --agulha:#ff8a4c; --col:302px; color-scheme:dark;
+}
+[data-tema=claro]{--chao:#d7e0dc;--chao2:#c8d4cf;--tinta:#17302f;--meio:#4b6563;--risco:#b9c7c1;--agulha:#c2410c;color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--chao);color:var(--tinta);font:15px/1.4 Seravek,"Gill Sans Nova",Ubuntu,Calibri,"Source Sans Pro",sans-serif;
+  display:grid;grid-template-rows:auto 1fr 58px auto;overflow:hidden;-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;gap:22px;padding:14px 20px 12px;flex-wrap:wrap}
+h1{font-size:25px;font-weight:500;line-height:1.1;margin:0;letter-spacing:-.01em}
+header>div:first-child{min-width:262px}
+header p{margin:2px 0 0;color:var(--meio);font-size:14px}
+.ctl{margin-left:auto;display:flex;align-items:center;gap:14px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+:focus-visible{outline:2px solid var(--agulha);outline-offset:2px;border-radius:4px}
+#play{width:50px;height:50px;border-radius:50%;background:var(--tinta);color:var(--chao);display:grid;place-items:center}
+#play:disabled{opacity:.4;cursor:default}
+#play svg{width:20px;height:20px;fill:currentColor}
+#tempo{font-variant-numeric:tabular-nums;font-size:19px;min-width:92px}
+#tempo span{color:var(--meio);font-size:15px}
+.troca{display:flex;border:1.5px solid var(--tinta);border-radius:22px;overflow:hidden}
+.troca button{padding:8px 15px}
+#tema{width:38px;height:38px;border-radius:50%;display:grid;place-items:center}#tema:hover{background:var(--chao2)}#tema svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.cenas{display:flex;flex-wrap:wrap;gap:0 18px;max-width:calc(100vw - 850px);min-width:240px;margin-left:14px}.cenas button{padding:6px 0;font-size:17px;color:var(--meio);border-bottom:2.5px solid transparent}.cenas button:hover{color:var(--tinta)}.cenas button[aria-pressed=true]{color:var(--tinta);border-color:var(--agulha)}
+.troca button[aria-pressed=true]{background:var(--tinta);color:var(--chao)}
+#palco{position:relative;min-height:0}
+#tela{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#tela.pega{cursor:grabbing}
+.canal{position:absolute;left:20px;width:calc(var(--col) - 28px);transform:translateY(-50%);display:flex;align-items:center;gap:9px;transition:opacity .2s}
+.canal i{flex:none;width:11px;height:11px;border-radius:50%;background:var(--c);transform:scale(calc(.55 + var(--e,0)*.9))}
+.canal .so{flex:1;text-align:left;line-height:1.12;padding:4px 0;font-size:16px;min-width:0}
+.canal .so small{display:block;font-size:12.5px;color:var(--meio);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.canal .so em{font-style:italic}
+.canal .hz{flex:none;width:76px;text-align:right;line-height:1.15;font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--meio);transition:opacity .35s}
+.canal .hz b{display:block;font-size:16px;font-weight:600;color:var(--c)}
+.canal .hz.velho{opacity:0}
+.canal .mudo{flex:none;width:30px;height:30px;display:grid;place-items:center;color:var(--meio);border-radius:50%}
+.canal .mudo:hover{background:var(--chao2)}
+.canal .mudo svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.canal .x{display:none}
+.canal.calado .x{display:block}.canal.calado .onda{display:none}
+.canal.fora{opacity:.38}
+.canal.solo .so{font-weight:600}
+#lago{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .7s}
+#viagem{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .7s}
+.nolago #lago,.naviagem #viagem{opacity:1}.nolago #palco .canal,.naviagem #palco .canal{display:none}
+#acorde{position:absolute;left:20px;bottom:14px;pointer-events:none;font-size:34px;line-height:1.1;letter-spacing:-.01em;color:var(--tinta);display:none}
+#acorde small{display:block;font-size:14px;letter-spacing:0;color:var(--tinta);opacity:.75}.naviagem #acorde{display:block}
+.naviagem .luz{transform:translate(-50%,-100%);will-change:left,top;transition:none}
+.luz{position:absolute;transform:translate(-50%,16px);display:none;text-align:center;line-height:1.15;padding:4px 8px;font-size:15px;text-shadow:0 0 10px var(--chao),0 0 5px var(--chao),0 0 2px var(--chao);transition:opacity .4s;white-space:nowrap}
+.nolago .luz,.naviagem .luz{display:block}
+.luz b{display:block;min-height:1.15em;font-size:13.5px;font-weight:400;color:var(--c);font-variant-numeric:tabular-nums}
+.luz.fora{opacity:.35}.luz.solo{font-weight:600}
+#mapa{width:100%;height:58px;display:block;cursor:pointer;border-top:1px solid var(--chao2);touch-action:none}
+footer{padding:9px 20px 12px;min-height:66px;display:flex;gap:28px;align-items:baseline;border-top:1px solid var(--chao2)}
+#nota{margin:0;max-width:96ch;flex:1}
+#todos{white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+#todos[hidden]{display:none}
+footer a{color:var(--meio);font-size:13px;white-space:nowrap}
+@media(max-width:760px){
+  :root{--col:148px}
+  body{font-size:14px}
+  header{padding:10px 12px;gap:10px}.ctl{margin-left:0;gap:10px}
+  .canal{left:8px;width:calc(var(--col) - 10px);gap:6px}.canal .so{font-size:13px}.canal .so small,.canal .mudo{display:none}.canal .hz{width:52px;font-size:10.5px}.canal .hz b{font-size:13px}.cenas{margin-left:0}
+  .troca button{padding:7px 11px}
+  footer{flex-wrap:wrap;gap:6px 18px;padding:8px 12px}
+  #nota{flex-basis:100%}
+}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="titulo"></h1><p id="sub"></p></div>
+  <nav class="cenas" id="cenas" aria-label="Gravação"></nav>
+  <div class="ctl">
+    <button id="play" disabled aria-label="Tocar"><svg viewBox="0 0 20 20"><path id="ico" d="M4 2l14 8-14 8z"/></svg></button>
+    <div id="tempo">0:00 <span></span></div>
+    <div class="troca" role="group" aria-label="Forma de ver">
+      <button id="bJ" aria-pressed="true">Juntos</button><button id="bS" aria-pressed="false">Separados</button><button id="bL" aria-pressed="false">Lago</button><button id="bV" aria-pressed="false">Viagem</button>
+    </div>
+    <button id="tema" aria-label="Trocar entre tema escuro e claro" title="Tema escuro ou claro"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.6"/><path d="M10 1.800v2M10 16.200v2M1.800 10h2M16.200 10h2M4.200 4.200l1.400 1.400M14.400 14.400l1.400 1.400M15.800 4.200l-1.400 1.400M5.600 14.400l-1.400 1.400"/></svg></button>
+  </div>
+</header>
+<main id="palco"><canvas id="lago" aria-hidden="true"></canvas><canvas id="viagem" aria-hidden="true"></canvas><canvas id="tela" aria-label="Painel dos sons no tempo. Arraste para andar, role para aproximar."></canvas><div id="acorde" aria-hidden="true"></div></main>
+<canvas id="mapa" aria-hidden="true"></canvas>
+<footer><p id="nota" aria-live="polite">Carregando os sons…</p><button id="todos" hidden>Ouvir todos</button>
+<a id="credito" target="_blank" rel="noopener"></a></footer>
+
+<script>const SOM={},META={},MAPA={};</script>
+<script src="dados/cenas.js"></script>
+<script src="dados/locais.js"></script><!-- cenas suas, fora do git; sem o arquivo, a página segue normal -->
+<script src="lago.js"></script>
+<script src="viagem.js"></script>
+<script>
+let C=[],cena=null,vez=0;const Viagem=window.ViagemMod?ViagemMod.default(document.querySelector('#viagem')):{ok:false};
+const mmss=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`,NOTAS=['Dó','Dó♯','Ré','Ré♯','Mi','Fá','Fá♯','Sol','Sol♯','Lá','Lá♯','Si'],CENTS=20,$=s=>document.querySelector(s),palco=$('#palco'),tela=$('#tela'),mapa=$('#mapa'),g=tela.getContext('2d'),gm=mapa.getContext('2d');
+const calmo=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DICA='Clique num som para ouvir só ele. Clique em mais de um para combinar. Arraste o painel para andar no tempo e role para aproximar.';
+const DICAV='Cada instrumento tem um corpo, e a cor é a nota que ele toca. O que está à frente ainda vai soar. Clique num nome para ouvir só ele, arraste para andar no tempo.',DICAVN='Cada som tem um corpo, e o que está à frente ainda vai soar. Clique num nome para ouvir só ele, arraste para andar no tempo.';
+const DICAL='Cada luz é um som. Os anéis são o som indo embora: quanto mais longe da luz, mais antigo. Ondas largas são graves, finas são agudas. Clique numa luz para ouvir só ela.';
+let modo='painel',DUR=120,ac,mestre,tocando=false,pos=0,t0=0,fontes=[],sep=0,alvo=0,janela=12,W=0,H=0,D=1,col=302,sobre=null,mini;
+
+function monta(id){
+  C.forEach(c=>{c.el.remove();c.luz.remove()});
+  C=CENAS[id].canais.map(c=>({...c,...META[id][c.id],mudo:false,solo:false,hzEm:-9}));
+  for(const c of C){
+    const d=document.createElement('div');d.className='canal';
+    d.innerHTML=`<i></i><button class="so" aria-pressed="false">${c.nome}<small>${c.sub}</small></button><span class="hz velho"><b></b><span></span></span>
+    <button class="mudo" aria-pressed="false" aria-label="Silenciar ${c.nome}" title="Silenciar"><svg viewBox="0 0 20 20"><path d="M3 8v4h3l4 3.5v-11L6 8z"/><path class="onda" d="M13 7.5q2 2.500 0 5M15.300 5q4 5 0 10"/><path class="x" d="M13 8l4 4M17 8l-4 4"/></svg></button>`;
+    c.vento=c.id==='fundo'||c.id==='resto';const z=document.createElement('button');z.className='luz';z.innerHTML=`${c.nome}<b></b>`;palco.append(z);c.luz=z;c.luzB=z.lastChild;
+    z.onclick=()=>solo(c);z.onmouseenter=()=>{sobre=c;nota()};z.onmouseleave=()=>{sobre=null;nota()};
+    palco.append(d);c.el=d;c.bola=d.querySelector('i');c.hzEl=d.querySelector('.hz');c.notaEl=d.querySelector('.hz b');c.numEl=d.querySelector('.hz span');
+    d.querySelector('.so').onclick=()=>solo(c);
+    d.querySelector('.mudo').onclick=()=>{c.mudo=!c.mudo;if(c.mudo)c.solo=false;mistura(c)};
+    d.onmouseenter=()=>{sobre=c;nota()};d.onmouseleave=()=>{sobre=null;nota()};
+  }
+  pinta();medidas();
+}
+// ---------- frequência e nota do instante (a nota só aparece quando a frequência bate, com folga de 20 cents)
+function qualNota(f){const m=69+12*Math.log2(f/440),n=Math.round(m);return Math.abs(m-n)*100<=CENTS?NOTAS[(n%12+12)%12]+(Math.floor(n/12)-1):''}
+function leitura(c,t){
+  const v=c.hz[Math.min(c.hz.length-1,Math.floor(t*10))]||0,liga=soa(c);
+  if(v&&liga){const f=Math.abs(v);c.hzEm=t;c.notaEl.textContent=v>0?qualNota(f):'';c.numEl.textContent=(v<0?'≈ ':'')+(f>=1000?(Math.round(f/10)*10):Math.round(f)).toLocaleString('pt-BR')+' Hz'}
+  const velho=!liga||Math.abs(t-c.hzEm)>.7;c.hzEl.classList.toggle('velho',velho);if(modo!=='painel')c.luzB.textContent=velho||c.vento?'':c.notaEl.textContent||c.numEl.textContent;
+}
+function solo(c){c.solo=!c.solo;if(c.solo)c.mudo=false;mistura(c)}
+const algumSolo=()=>C.some(c=>c.solo),soa=c=>!c.mudo&&(!algumSolo()||c.solo);
+function mistura(){
+  const s=C.filter(c=>c.solo),db=s.length?Math.min(...s.map(c=>c.reforco)):0; // reforço igual p/ todos: mantém o equilíbrio real
+  for(const c of C){
+    if(c.gain)c.gain.gain.setTargetAtTime(soa(c)?10**(db/20):0,ac.currentTime,.03);
+    c.el.classList.toggle('solo',c.solo);c.el.classList.toggle('calado',c.mudo);c.el.classList.toggle('fora',!soa(c));c.luz.classList.toggle('fora',!soa(c));c.luz.classList.toggle('solo',c.solo);c.luz.setAttribute('aria-pressed',c.solo);
+    c.el.querySelector('.so').setAttribute('aria-pressed',c.solo);c.el.querySelector('.mudo').setAttribute('aria-pressed',c.mudo);
+  }
+  $('#todos').hidden=!C.some(c=>c.solo||c.mudo);nota();
+}
+$('#todos').onclick=()=>{C.forEach(c=>c.solo=c.mudo=false);mistura()};
+function nota(){
+  const s=C.filter(c=>c.solo),c=sobre||(s.length===1?s[0]:null);
+  $('#nota').textContent=!mini?'Carregando os sons…':c?c.nota+(c.solo&&!C.some(o=>o.solo&&o!==c)&&c.reforco>=3?` Volume reforçado em ${Math.round(c.reforco)} dB para dar para ouvir.`:''):s.length>1?'Ouvindo '+s.map(c=>c.nome).join(' + '):modo==='lago'?DICAL:modo==='viagem'?(MAPA[cena]?.acordes?DICAV:DICAVN):DICA;
+}
+
+// ---------- carga
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
+const roteiro=src=>new Promise((ok,er)=>{const s=document.createElement('script');s.src=src;s.onload=()=>{s.remove();ok()};s.onerror=()=>er(new Error(`Não achei ${src}. Confira se as pastas "audio" e "dados" estão ao lado do index.html.`));document.head.append(s)});
+const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+const escuro=()=>document.documentElement.dataset.tema!=='claro';
+function tinge(c){ // luminância -> tinta: no escuro o pico clareia, no claro ele escurece
+  const [r,v,b]=rgb(c.cor),k=c.tex||document.createElement('canvas'),n=c.lum.length,e=escuro(),peso=c.id==='fundo'||c.id==='resto'?.6:1;k.width=c.lw;k.height=c.lh;
+  const x=k.getContext('2d'),d=x.createImageData(c.lw,c.lh),p=d.data;
+  for(let i=0,j=0;i<n;i++,j+=4){const l=c.lum[i],q=e?(l/255)**4*.55:0,z=e?1:.62;p[j]=r*z+(255-r*z)*q;p[j+1]=v*z+(255-v*z)*q;p[j+2]=b*z+(255-b*z)*q;p[j+3]=l*peso}
+  x.putImageData(d,0,0);c.tex=k;
+}
+let cor={};
+function pinta(){const g=getComputedStyle(document.documentElement);for(const k of ['meio','risco','agulha','chao2'])cor[k]=g.getPropertyValue('--'+k).trim();
+  for(const c of C){c.vista=escuro()?c.cor:'#'+rgb(c.cor).map(v=>Math.round(v*.62).toString(16).padStart(2,'0')).join('');c.el.style.setProperty('--c',c.vista);c.luz.style.setProperty('--c',c.vista);if(c.lum)tinge(c)}
+  if(mini)fazMini()}
+async function abre(id){
+  const eu=++vez,q=CENAS[id];if(tocando)toca(false);para();pos=0;mini=null;sobre=null;sep=alvo=0;botoes();
+  $('#play').disabled=true;$('#titulo').textContent=q.titulo;$('#sub').textContent=q.sub;const cr=$('#credito');cr.textContent=q.credito;q.link?cr.href=q.link:cr.removeAttribute('href');document.title=q.titulo;
+  for(const b of $('#cenas').children)b.setAttribute('aria-pressed',b.dataset.id===id);
+  C.forEach(c=>{c.buf=c.tex=c.lum=null;c.gain?.disconnect()});
+  if(!META[id])await roteiro(`dados/${id}.js`);if(!MAPA[id])await roteiro(`dados/${id}-mapa.js`).catch(()=>{});if(eu!==vez)return;
+  if(!ac){ac=new AudioContext({sampleRate:32000});mestre=ac.createDynamicsCompressor();mestre.threshold.value=-4;mestre.ratio.value=12;mestre.connect(ac.destination)}
+  cena=id;DUR=Object.values(META[id])[0].dur||120;$('#tempo span').textContent='/ '+mmss(DUR);monta(id);if(Viagem.ok)Viagem.monta(C,DUR,MAPA[id],id);mistura();let n=0;const meus=C;
+  for(const c of meus){
+    const ch=`${id}/${c.id}`;await roteiro(`audio/${ch}.js`);const d=SOM[ch];delete SOM[ch];if(eu!==vez)return;
+    const im=new Image();im.src='data:image/png;base64,'+d.img;await im.decode();
+    const k=document.createElement('canvas');k.width=im.width;k.height=im.height;const x=k.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);
+    const px=x.getImageData(0,0,k.width,k.height).data,l=new Uint8Array(px.length/4);for(let i=0;i<l.length;i++)l[i]=px[i*4];
+    const buf=await ac.decodeAudioData(b64(d.mp3));if(eu!==vez)return;
+    c.lum=l;c.lw=k.width;c.lh=k.height;tinge(c);if(Lago.ok)Lago.prepara(c,DUR);c.buf=buf;c.gain=ac.createGain();c.gain.connect(mestre);
+    $('#nota').textContent=`Carregando os sons… ${++n} de ${meus.length}`;
+  }
+  fazMini();$('#play').disabled=false;mistura();
+  setTimeout(()=>{if(eu===vez)ver(1)},calmo?0:900);
+}
+// ---------- tocar
+const agora=()=>tocando?Math.min(DUR,pos+Math.max(0,ac.currentTime-t0)):pos;
+function para(){fontes.forEach(s=>{try{s.stop()}catch{}});fontes=[]}
+function comeca(){para();t0=ac.currentTime+.04;for(const c of C){const s=ac.createBufferSource();s.buffer=c.buf;s.connect(c.gain);s.start(t0,pos);fontes.push(s)}}
+async function toca(v){
+  if(!mini)return;if(v){await ac.resume();if(pos>=DUR-.05)pos=0;tocando=true;comeca()}else{pos=agora();tocando=false;para()}
+  $('#ico').setAttribute('d',v?'M4 2h4v16H4zM12 2h4v16h-4z':'M4 2l14 8-14 8z');$('#play').setAttribute('aria-label',v?'Pausar':'Tocar');
+}
+function vai(t){pos=Math.max(0,Math.min(DUR,t));if(tocando)comeca()}
+$('#play').onclick=()=>toca(!tocando);
+function botoes(){const l=modo!=='painel';$('#bJ').setAttribute('aria-pressed',!l&&!alvo);$('#bS').setAttribute('aria-pressed',!l&&!!alvo);$('#bL').setAttribute('aria-pressed',modo==='lago');$('#bV').setAttribute('aria-pressed',modo==='viagem');document.body.classList.toggle('nolago',modo==='lago');document.body.classList.toggle('naviagem',modo==='viagem');if(l)C.forEach(c=>{c.luz.style.opacity='';c._o=null});nota()}
+function ver(v){alvo=v;if(calmo)sep=v;botoes()}
+function vista(m){modo=(m==='lago'?Lago:m==='viagem'?Viagem:{ok:1}).ok?m:'painel';if(cena)history.replaceState(null,'','#'+cena+(modo==='painel'?'':'/'+modo));botoes()}
+if(!Lago.ok)$('#bL').hidden=true;$('#bL').onclick=()=>vista('lago');if(!Viagem.ok)$('#bV').hidden=true;$('#bV').onclick=()=>vista('viagem');
+$('#bJ').onclick=()=>{vista('painel');ver(0)};$('#bS').onclick=()=>{vista('painel');ver(1)};
+addEventListener('click',e=>{if(e.detail)document.activeElement?.blur()}); // depois do mouse, espaço volta a ser tocar/pausar
+addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();toca(!tocando)}
+  else if(e.key==='ArrowRight')vai(agora()+5);else if(e.key==='ArrowLeft')vai(agora()-5);
+});
+
+// ---------- desenho
+const HI=17500;let LO=180;
+const yF=f=>12+(H-24)*(1-Math.log(f/LO)/Math.log(HI/LO));
+function medidas(){
+  D=Math.min(2,devicePixelRatio||1);W=palco.clientWidth;H=palco.clientHeight;col=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--col'));
+  tela.width=W*D;tela.height=H*D;if(Lago.ok){const e=Math.min(D,1.5);Lago.cv.width=W*e;Lago.cv.height=H*e}if(Viagem.ok){const e=Math.min(D,1.5);Viagem.mede(W*e|0,H*e|0)}mapa.width=mapa.clientWidth*D;mapa.height=58*D;
+  if(!C.length)return;LO=Math.min(180,...C.map(c=>c.lo));const tot=C.reduce((a,c)=>a+(c.peso||1),0);let y=6;
+  for(const c of C){const h=(H-12)*(c.peso||1)/tot;c.y=y;c.h=h;y+=h;c.el.style.top=c.y+c.h/2+'px'}
+}
+function fazMini(){
+  mini=document.createElement('canvas');mini.width=2400;mini.height=112;const L=112/C.length,x=mini.getContext('2d');
+  C.forEach((c,i)=>{x.fillStyle=c.vista;c.env.forEach((v,j)=>{x.globalAlpha=(v/255)*(c.camada?.35:.9);x.fillRect(j*2400/c.env.length,i*L+1,Math.max(1,2400/c.env.length),L-2)})});
+}
+const suave=x=>x*x*(3-2*x),mix=(a,b,k)=>a+(b-a)*k;
+let ant=0,antL=0;
+function quadro(ts){
+  requestAnimationFrame(quadro);const dt=Math.min(.05,(ts-ant)/1000);ant=ts;
+  if(sep!==alvo){sep+=Math.sign(alvo-sep)*dt/1.5;sep=Math.max(0,Math.min(1,sep))}
+  if(tocando&&agora()>=DUR){toca(false);pos=DUR}
+  const t=agora(),pw=W-col,agulha=col+pw*.42,pps=pw/janela;
+  g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,H);
+  const le=ts-antL>90;if(le)antL=ts;
+  if(modo==='lago'){
+    Lago.desenha(C,t,calmo?t:ts/1000,escuro()?0:1,Math.max(.6,Math.min(1.6,(janela/12)**.5)),soa);
+    for(const c of C){c.luz.style.left=c.sx*W+'px';c.luz.style.top=c.sy*H+'px';if(le&&c.tex)leitura(c,t)}
+  }else if(modo==='viagem'){
+    const v=Viagem.desenha(C,t,ts/1000,escuro()?0:1,dt,soa,Math.max(.6,Math.min(1.7,(janela/12)**.5)),calmo),ord=C.filter(c=>c.sx!=null).sort((a,b)=>a.sy-b.sy);
+    ord.forEach((c,i)=>{c.ly=c.sy*H;for(let k=0;k<i;k++){const o=ord[k];if(o.viva>.15&&c.viva>.15&&Math.abs(o.sx-c.sx)*W<95&&c.ly-o.ly<36)c.ly=o.ly+36}
+      const s=c.luz.style;s.left=c.sx*W+'px';s.top=Math.min(H-8,Math.max(44,c.ly))+'px';s.opacity=soa(c)?(.12+.88*c.viva).toFixed(2):.25;if(le&&c.tex)leitura(c,t)});
+    if(le){const a=v.acorde,q=$('#acorde'),x=a==null?'':`${NOTAS[a%12]} ${a>11?'menor':'maior'}<small>${v.parte==null?'':'parte '+'ABCDEFGHIJKLM'[v.parte]}</small>`;if(q._!==x){q._=x;q.innerHTML=x}}
+  }else{
+  // escala de altura (só na vista conjunta)
+  const k0=suave(sep);
+  if(k0<.98){g.globalAlpha=(1-k0);g.fillStyle=cor.meio;g.strokeStyle=cor.risco;g.lineWidth=1;g.font='13px Seravek, sans-serif';g.textAlign='right';
+    for(const f of [...(LO<100?[60,125]:[]),250,500,1000,2000,4000,8000,16000]){const y=Math.round(yF(f))+.5;g.beginPath();g.moveTo(col,y);g.lineTo(W,y);g.stroke();g.fillText(f<1000?f+' Hz':f/1000+' mil Hz',W-10,y-5)}}
+  g.globalAlpha=1;
+  const F=C.filter(c=>c.id==='fundo'||c.id==='resto'),ord=[...F,...C.filter(c=>!F.includes(c))],NN=Math.max(1,C.length-1);
+  ord.forEach(c=>{
+    const n=C.indexOf(c),k=suave(Math.max(0,Math.min(1,sep*1.5-(n/NN)*.5)));
+    const ya=yF(Math.min(c.hi,HI)),yb=yF(c.lo),y=mix(ya,c.y+3,k),h=mix(yb-ya,c.h-6,k),liga=soa(c);
+    c.vy=y;c.vh=h;
+    if(k>.02&&n){g.globalAlpha=k*.6;g.fillStyle=cor.risco;g.fillRect(col,Math.round(c.y),pw,1)}
+    // ligação do nome até a faixa real
+    if(k<.98&&!F.includes(c)){g.globalAlpha=(1-k)*(liga?.75:.2);g.strokeStyle=c.vista;g.lineWidth=1.4;const a=c.y+c.h/2,b=y+h/2;g.beginPath();g.moveTo(col-10,a);g.bezierCurveTo(col+18,a,col+10,b,col+40,b);g.stroke()}
+    if(!c.tex)return;
+    g.save();g.beginPath();g.rect(col,0,pw,H);g.clip();
+    const x0=agulha-t*pps,larg=DUR*pps;
+    const FPS=c.tex.width/DUR,faixa=(xa,xb,al)=>{ // só o pedaço visível da textura
+      const sa=Math.max(0,(xa-x0)/pps*FPS),sb=Math.min(c.tex.width,(xb-x0)/pps*FPS);if(sb<=sa)return;
+      g.globalAlpha=al;g.drawImage(c.tex,sa,0,sb-sa,c.tex.height,x0+sa/FPS*pps,y,(sb-sa)/FPS*pps,h)};
+    const f=(liga?1:.13)*(F.includes(c)?mix(.4,1,k):1);
+    faixa(col,agulha,f);faixa(agulha,W,f*.36);
+    g.restore();
+    const e=liga&&tocando?(c.env[Math.min(c.env.length-1,Math.floor(t*10))]||0)/255:0;c.e=Math.max(e,(c.e||0)*.9);c.bola.style.setProperty('--e',c.e.toFixed(2));if(le)leitura(c,t);
+  });
+  g.globalAlpha=1;g.fillStyle=cor.agulha;g.fillRect(agulha-1,0,2,H);
+  }
+  $('#tempo').firstChild.data=mmss(t)+' ';
+  // linha do tempo inteira
+  if(mini){const mw=mapa.width/D,m0=mw<760?8:20,ml=mw-m0*2;gm.setTransform(D,0,0,D,0,0);gm.clearRect(0,0,mw,58);gm.drawImage(mini,m0,5,ml,48);
+    const a=m0+Math.max(0,t-janela*.42)/DUR*ml,b=m0+Math.min(DUR,t+janela*.58)/DUR*ml;gm.globalAlpha=.55;gm.globalCompositeOperation='destination-over';gm.fillStyle=cor.chao2;gm.fillRect(a,0,b-a,58);gm.globalAlpha=1;gm.globalCompositeOperation='source-over';gm.fillStyle=cor.agulha;gm.fillRect(m0+t/DUR*ml-1,0,2,58);mapa._=[m0,ml]}
+}
+// ---------- gestos
+let ar=null;
+tela.onpointerdown=e=>{ar={x:e.clientX,t:agora(),m:false};tela.setPointerCapture(e.pointerId)};
+tela.onpointermove=e=>{
+  if(ar){const dx=e.clientX-ar.x;if(Math.abs(dx)>4)ar.m=true;if(ar.m){tela.classList.add('pega');vai(ar.t-dx*janela/(W-col))}}
+  else{const c=acha(e);if(c!==sobre){sobre=c;nota()}}};
+tela.onpointerup=e=>{if(ar&&!ar.m){const c=acha(e);if(c)solo(c)}ar=null;tela.classList.remove('pega')};
+tela.onpointercancel=()=>{ar=null;tela.classList.remove('pega')};
+tela.onpointerleave=()=>{sobre=null;nota()};
+function acha(e){if(!mini)return null;const r=tela.getBoundingClientRect(),y=e.clientY-r.top;
+  if(modo!=='painel'){const x=e.clientX-r.left,m=C.map(c=>[Math.hypot(c.sx*W-x,(modo==='viagem'?c.ly-14:c.sy*H)-y),c]).sort((a,b)=>a[0]-b[0])[0];return m&&m[0]<46?m[1]:null}
+  if(e.clientX-r.left<col)return null;
+  const l=C.filter(c=>y>=c.vy-2&&y<=c.vy+c.vh+2).sort((a,b)=>a.vh-b.vh);return l[0]||null}
+tela.addEventListener('wheel',e=>{e.preventDefault();if(Math.abs(e.deltaX)>Math.abs(e.deltaY))vai(agora()+e.deltaX*janela/(W-col));else janela=Math.max(4,Math.min(60,janela*Math.exp(e.deltaY*.002)))},{passive:false});
+const noMapa=e=>{if(!mapa._)return;const r=mapa.getBoundingClientRect();vai((e.clientX-r.left-mapa._[0])/mapa._[1]*DUR)};
+mapa.onpointerdown=e=>{mapa.setPointerCapture(e.pointerId);noMapa(e)};mapa.onpointermove=e=>{if(e.buttons)noMapa(e)};
+
+new ResizeObserver(medidas).observe(palco);medidas();requestAnimationFrame(quadro);
+const vai_a=id=>{history.replaceState(null,'','#'+id+(modo==='painel'?'':'/'+modo));abre(id).catch(e=>{$('#nota').textContent=e.message})};
+for(const id in CENAS){const b=document.createElement('button');b.textContent=CENAS[id].aba;b.dataset.id=id;b.onclick=()=>{if(id!==cena||!mini)vai_a(id)};$('#cenas').append(b)}
+const guarda={le(){try{return localStorage.tema}catch{}},poe(v){try{localStorage.tema=v}catch{}}};
+function tema(v){document.documentElement.dataset.tema=v;pinta()}
+$('#tema').onclick=()=>{const v=escuro()?'claro':'escuro';guarda.poe(v);tema(v)};
+tema(guarda.le()==='claro'?'claro':'escuro');{const [id,v]=location.hash.slice(1).split('/');if(v==='lago'||v==='viagem')vista(v);vai_a(CENAS[id]?id:Object.keys(CENAS)[0])}
+</script>
+</body>
+</html>
