@@ -261,6 +261,8 @@
 <script src="tunel/roda.js?v=20261227a"></script>
 <script src="tunel/melodia.js?v=20261228a"></script>
 <script src="tunel/lacos.js?v=20261228a"></script>
+<script src="tunel/pedras.js?v=20261228a"></script>
+<script src="tunel/pedras-cena.js?v=20261228a"></script>
 <script src="tunel/midi-parse.js?v=20261209"></script>
 <script src="tunel/bateria.js?v=20261208f"></script>
 <script src="tunel/banda.js?v=20261209b"></script>
@@ -638,7 +640,7 @@ syncGiroBtn();
 bind('mem','mem',v=>v+' tempos');
 bind('bpm','bpm',v=>v+' bpm');
 $('cam').onclick=()=>{ st.follow=!st.follow; $('cam').textContent=st.follow?'câmera segue':'câmera fixa'; $('cam').classList.toggle('on',st.follow); };
-const VIEWS={lado:{yaw:-0.42,pitch:0.32,label:'vista: lado'},frente:{yaw:1.5707,pitch:0.12,label:'vista: frente'},viagem:{yaw:-1.5707,pitch:0.0001,label:'vista: viagem ✈'},orbita:{yaw:-0.42,pitch:0.3,label:'vista: órbita ⟳'},constelacao:{yaw:-0.5,pitch:0.32,label:'vista: constelação ✶'}};
+const VIEWS={lado:{yaw:-0.42,pitch:0.32,label:'vista: lado'},frente:{yaw:1.5707,pitch:0.12,label:'vista: frente'},viagem:{yaw:-1.5707,pitch:0.0001,label:'vista: viagem ✈'},orbita:{yaw:-0.42,pitch:0.3,label:'vista: órbita ⟳'},constelacao:{yaw:-0.5,pitch:0.32,label:'vista: constelação ✶'},pedras:{yaw:0,pitch:0.42,label:'vista: pedras ◆'}};
 const HINT0=document.getElementById('hint').textContent;
 function memSync(){ const el=$('memSel'); if(!el) return; const on=st.view==='constelacao'&&L.constPos==='trajeto'; el.hidden=!on; el.value=L.constMem||'orbita'; $('memAlphaL').hidden=!on; $('corSel').hidden=!on; $('espSel').hidden=!on; $('espSel').value=L.espaco||'livre'; $('corSel').value=L.corCaminho||'nota'; const v=L.memAlpha==null?100:L.memAlpha; $('memAlpha').value=v; $('memAlphaV').textContent=v+'%'; }
 function setView(v){ st.view=v; memSync(); st.yaw=VIEWS[v].yaw; st.pitch=VIEWS[v].pitch; $('front').textContent=VIEWS[v].label; $('front').classList.toggle('on',v!=='lado');
@@ -668,7 +670,7 @@ $('memSel').onchange=()=>{ L.constMem=$('memSel').value; saveL(); $('memSel').bl
 $('espSel').onchange=()=>{ L.espaco=$('espSel').value; saveL(); $('espSel').blur(); };
 $('corSel').onchange=()=>{ L.corCaminho=$('corSel').value; saveL(); $('corSel').blur(); };
 $('memAlpha').oninput=()=>{ L.memAlpha=+$('memAlpha').value; $('memAlphaV').textContent=L.memAlpha+'%'; }; $('memAlpha').onchange=()=>{ saveL(); $('memAlpha').blur(); };
-$('front').onclick=()=>{ const order=['lado','frente','viagem','orbita','constelacao']; setView(order[(order.indexOf(st.view)+1)%order.length]); };
+$('front').onclick=()=>{ const order=['lado','frente','viagem','orbita','constelacao','pedras']; setView(order[(order.indexOf(st.view)+1)%order.length]); };
 { const hv=(location.hash.match(/view=(\w+)/)||[])[1]; if(hv&&VIEWS[hv]) setView(hv); }
 $('snd').onclick=()=>{ st.sound=!st.sound; $('snd').textContent=st.sound?'som ligado':'som desligado'; $('snd').classList.toggle('on',st.sound); };
 $('gear').onclick=()=>{ $('exp').classList.remove('open'); $('expBtn').classList.remove('on'); $('panel').classList.toggle('open'); $('gear').classList.toggle('on'); };
@@ -1856,8 +1858,8 @@ function frame(ts){
   const near=q=>st.view==='viagem' && (FC-q[2])<120;   // perto demais da câmera na viagem: não desenha anel/contorno
 
   ctx.globalCompositeOperation='source-over'; ctx.setLineDash([]);
-  ctx.fillStyle=(L.secoes&&!LIVE&&st.view!=='constelacao')?secaoFundo(NOW):'#0b0b0d'; ctx.fillRect(0,0,W,H);
-  if(st.view==='constelacao'){ const r=drawConst(NOW,dt); hudUpdate(r.live,r.cur,r.curC); drawArt(NOW,r.live,r.curC); drawRoll(NOW); drawDrums(NOW); bandMeters(NOW); drawTuner(); requestAnimationFrame(frame); return; }
+  ctx.fillStyle=(L.secoes&&!LIVE&&st.view!=='constelacao'&&st.view!=='pedras')?secaoFundo(NOW):'#0b0b0d'; ctx.fillRect(0,0,W,H);
+  if(st.view==='constelacao'||st.view==='pedras'){ const r=st.view==='pedras'?drawPedras(NOW,dt):drawConst(NOW,dt); hudUpdate(r.live,r.cur,r.curC); drawArt(NOW,r.live,r.curC); drawRoll(NOW); drawDrums(NOW); bandMeters(NOW); drawTuner(); requestAnimationFrame(frame); return; }
 
   if(L.eixo){ const a=P((from-NOW)*SX+headX,0,0), b=P(3*SX+headX,0,0);
     ctx.strokeStyle='rgba(255,255,255,0.16)'; ctx.lineWidth=1; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
