@@ -17,3 +17,4 @@ Colunas: `termo | categoria | status | canonical_term | notas`. Os valores de **
 | Roda do acorde | Produto | proposed | — | As 12 notas num círculo na constelação, com o acorde da banda inteira como polígono. A forma sai das notas do acorde (#64). |
 | Cartão do acorde | Produto | proposed | — | Texto embaixo da cifra: função no tom e, ao pausar ou ao vivo, nome por extenso, intervalos, resolução e simetria (#64). |
 | Melodia sobre o acorde | Produto | proposed | — | O papel de cada nota da melodia no acorde que soa: encaixa (nota do acorde), flutua (extensão) ou atrita (pede uma nota vizinha). Depende do acorde, não da onda sonora: a mesma nota muda de papel quando o acorde muda (#66). |
+| Laços do acorde | Produto | proposed | — | Os fios que ligam cada instrumento à nota do acorde que ele toca, na roda do acorde. O acorde "fecha" quando três notas diferentes dele estão ligadas (#66). |
