@@ -259,6 +259,8 @@
 
 <script src="tunel/acorde.js?v=20261227a"></script>
 <script src="tunel/roda.js?v=20261227a"></script>
+<script src="tunel/melodia.js?v=20261228a"></script>
+<script src="tunel/lacos.js?v=20261228a"></script>
 <script src="tunel/midi-parse.js?v=20261209"></script>
 <script src="tunel/bateria.js?v=20261208f"></script>
 <script src="tunel/banda.js?v=20261209b"></script>
@@ -331,6 +333,13 @@ function secaoFundo(NOW){
 const TEN={tl:null,k:'',K:null};
 function tensaoDe(){ if(LIVE||!TL.length) return null; const k=KEY.tonic+KEY.mode+'|'+LOOP;
   if(TEN.tl!==TL||TEN.k!==k){ TEN.tl=TL; TEN.k=k; TEN.K=tensaoCurva(TL,KEY,LOOP); } return TEN.K; }
+// melodia sobre o acorde: refeita quando as notas, os acordes ou o tom mudam
+const MEL={b:null,tl:null,k:'',M:null};
+function melodiaDe(){ if(LIVE||!BASE.length||!L.melodia) return null; const k=KEY.tonic+KEY.mode;   // ao vivo o acorde é lido com a melodia dentro: fica de fora
+  if(MEL.b!==BASE||MEL.tl!==TL||MEL.k!==k){ MEL.b=BASE; MEL.tl=TL; MEL.k=k; MEL.M=melodiaAnalisa(BASE,TL,KEY); } return MEL.M; }
+// onde está a cabeça de cada instrumento na constelação (a mesma do trajDraw, que roda antes)
+function lacoCabeca(x){ const T=trajGet(), i=T?Math.max(0,Math.min(T.F-1,Math.floor((x-(T.t0||0))/TRJ_HOP))):0, vis=T?T.parts.filter(q=>!q.drums&&!(PARTS[q.i]&&PARTS[q.i].hide)):[];
+  return p=>{ const q=vis.find(z=>z.i===p)||(vis.length===1?vis[0]:null), h=q&&q._at&&q._at(i); return h&&isFinite(h[0])?{p:h,c:trajCor(q,i)}:null; }; }
 // pousos que aconteceram nos últimos D tempos: [{age (tempos), forca}]
 function pousosRecentes(NOW,D){ const K=tensaoDe(); if(!K) return [];
   const x=((NOW%LOOP)+LOOP)%LOOP, out=[]; K.pousos.forEach(p=>{ let a=x-p.t; if(a<0) a+=LOOP; if(a<=D) out.push({age:a,forca:p.forca}); }); return out; }
@@ -520,11 +529,11 @@ const CONE_SHORT={ouvido:'como o ouvido sente', kepler:'como as órbitas da seç
 // ================= camadas (o que mostrar) =================
 const LAYERS=[
   ['fios',[['baixo','baixo'],['acorde','notas do acorde'],['melodia','melodia'],['contorno','contorno da melodia'],['pedal','pedal (sustenta até o fim do compasso)']]],
-  ['acordes',[['poligono','forma do acorde agora'],['roda','roda do acorde (na constelação, trajeto)'],['cartao','cartão completo do acorde (ao pausar e ao vivo)'],['prisma','forma do acorde em 3D (prisma enquanto soa)'],['fatias','anel na troca de acorde'],['nomes','cifra no eixo'],['comp','composição (C E G)'],['grau','grau no tom (I7M)']]],
+  ['acordes',[['poligono','forma do acorde agora'],['roda','roda do acorde (na constelação, trajeto)'],['melRoda','melodia na roda (encaixa, flutua ou atrita)'],['lacos','laços (fio de cada instrumento até a nota do acorde)'],['cartao','cartão completo do acorde (ao pausar e ao vivo)'],['prisma','forma do acorde em 3D (prisma enquanto soa)'],['fatias','anel na troca de acorde'],['nomes','cifra no eixo'],['comp','composição (C E G)'],['grau','grau no tom (I7M)']]],
   ['quadros 2D',[['quadro','teia (quadro que se acumula)'],['teiaAcorde','teia: acordes (raios)'],['teiaMel','teia: melodia (espiral)'],['teiaBaixo','teia: baixo (fio-guia)'],['violaoMidi','guitarra MIDI: 1 canal por corda'],['afinador','afinador (com microfone)']]],
   ['cena',[['clarao','clarão branco no ataque'],['cabeca','cabeça (anéis e notas)'],['eixo','eixo do tempo'],['brilho','brilho'],['hud','acorde no canto'],['ritmo','bateria no túnel e na constelação'],['pulso','pulso e compasso (régua no túnel, o espaço respira)'],['secoes','seções e repetição (tom do fundo no túnel, a vez anterior reaparece na constelação)'],['tensao','tensão e resolução (o espaço aperta na tensão e solta no pouso)'],['tecnicas','técnicas de guitarra (bend, vibrato, slide, abafada)'],['estereo','estéreo e ambiente (gravações: lado, abertura, halo)'],['dobras','uníssono e dobras (fios que se trançam)']]],
 ];
-const DEF={rotuloTecla:'nota',corCaminho:'nota',tema:'luz',somBateria:'rock',kitBateria:'estudio',bancoInstr:'musyng',afinador:true,bateria:true,ritmo:true,pulso:true,secoes:true,tensao:true,tecnicas:true,estereo:true,dobras:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,roda:true,cartao:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'trajeto',constMem:'orbita'};
+const DEF={rotuloTecla:'nota',corCaminho:'nota',tema:'luz',somBateria:'rock',kitBateria:'estudio',bancoInstr:'musyng',afinador:true,bateria:true,ritmo:true,pulso:true,secoes:true,tensao:true,tecnicas:true,estereo:true,dobras:true,ritmoPos:'kit',posTeclado:'bc',posGuitarra:'off',posBateria:'bc',posBanda:'tr',rollPiano:true,rollFret:false,violaoMidi:false,teiaAcorde:true,teiaMel:true,teiaBaixo:true,quadro:true,roll:true,clarao:true,contorno:true,pedal:false,baixo:true,acorde:true,melodia:true,poligono:true,roda:true,melRoda:true,lacos:true,cartao:true,prisma:true,fatias:true,nomes:true,comp:true,grau:true,cabeca:true,eixo:true,brilho:true,hud:true,corAcorde:'fundamental',cone:'ouvido',escala:'piano',constPos:'trajeto',constMem:'orbita'};
 let L=Object.assign({},DEF);
 try{ const saved=JSON.parse(localStorage.getItem('tunel-camadas')||'null'); if(saved) L=Object.assign(L,saved); }catch(e){}
 if(!L.trajetoPadrao){ L.trajetoPadrao=true; L.constPos='trajeto'; }
@@ -1685,13 +1694,18 @@ function drawConst(NOW,dt){
   }
 
   ctx.globalCompositeOperation='lighter'; ctx.lineCap='round'; ctx.lineJoin='round';
-  if(TRAJ){   // trajeto: a música vira um caminho no espaço (tunel/trajeto.js), como no modo áudio
-    if(L.roda){ const o=P(0,0,0), am=acordeMostra(NOW); if(ok(o)) rodaDraw(ctx,o[0],o[1],rodaCabe(o[0],o[1],200*SC),SC/0.75,am&&am.ci,dt); }   // o acorde da banda inteira, atrás dos caminhos
+  if(TRAJ){ let depoisT=null;   // trajeto: a música vira um caminho no espaço (tunel/trajeto.js), como no modo áudio
+    if(L.roda){ const o=P(0,0,0), am=acordeMostra(NOW); if(ok(o)){ const rr=rodaCabe(o[0],o[1],200*SC), M=L.melRoda&&melodiaDe();
+      rodaDraw(ctx,o[0],o[1],rr,SC/0.75,am&&am.ci,dt);
+      depoisT=()=>{ const seg=60/st.bpm, mov=!(RODA_MOV&&RODA_MOV.matches);
+        if(L.lacos&&am) lacosDraw(ctx,o[0],o[1],rr,SC/0.75,lacosEm(notesIn(NOW-2/seg,NOW).filter(n=>L[n[3]]),am.ci,NOW,seg),lacoCabeca(x),chordColor(am.ci),NOW,seg,mov);
+        if(M) melodiaDraw(ctx,o[0],o[1],rr,SC/0.75,M,x,st.bpm,dt,st.playing,mov); }; } }   // o acorde da banda inteira, atrás dos caminhos
     const capT=trajDraw(ctx,P,x,SC);   // a bateria é um caminho como os outros (não fica parada no lugar)
     if(L.tensao && !LIVE){ const o=P(0,0,0); if(isFinite(o[0])) pousosRecentes(NOW,3).forEach(({age,forca})=>{   // pouso: halo suave que se abre do centro
       const u=age/3, R=(40+260*Math.sqrt(u))*SC, al=0.22*Math.min(1,forca/0.55)*(1-u)*(1-u); if(al<0.005) return;
       const G=ctx.createRadialGradient(o[0],o[1],R*0.6,o[0],o[1],R); G.addColorStop(0,rgba([255,232,196],0)); G.addColorStop(0.85,rgba([255,232,196],al)); G.addColorStop(1,rgba([255,232,196],0));
       ctx.fillStyle=G; ctx.beginPath(); ctx.arc(o[0],o[1],R,0,7); ctx.fill(); }); }
+    if(depoisT) depoisT();   // a melodia passa na frente dos caminhos
     ctx.globalCompositeOperation='source-over';
     if($('hint').dataset.c!==capT){ $('hint').dataset.c=capT; $('hint').textContent='constelação ✶ · '+capT+' · arraste pra girar'; }
     const curT=chordAt(NOW); return {live:[],cur:curT,curC:chordColor(curT&&curT.ci)}; }
@@ -1795,7 +1809,8 @@ const FUN_COR={T:'#9ccfa8',S:'#e6bd6a',D:'#ff7a55'};   // repouso · afastamento
 function hudUpdate(live,cur,curC){
   if(!cur&&LIVE){ cur=acordeMostra(st.now); if(cur) curC=chordColor(cur.ci); }
   const ci=cur&&cur.ci, lpc=[...new Set(live.map(n=>n[0]).concat(LIVE?Object.keys(HELD).map(Number):[]).map(m=>((m%12)+12)%12))].sort((a,b)=>a-b);
-  const key=(L.hud?1:0)+'|'+chordName(ci)+'|'+(ci?'':lpc.join())+'|'+L.comp+L.grau+L.corAcorde+L.tema+KEY.tonic+KEY.mode+keyAuto+'|'+(L.cartao&&(LIVE||!st.playing));   // tema muda a cor da cifra
+  const mt=ci&&!st.playing&&L.cartao&&L.melRoda?melodiaTexto(melodiaEm(melodiaDe(),((st.now%LOOP)+LOOP)%LOOP),nm):'';   // parado: o papel da nota da melodia
+  const key=(L.hud?1:0)+'|'+chordName(ci)+'|'+(ci?'':lpc.join())+'|'+L.comp+L.grau+L.corAcorde+L.tema+KEY.tonic+KEY.mode+keyAuto+'|'+(L.cartao&&(LIVE||!st.playing))+'|'+mt;   // tema muda a cor da cifra
   if(key!==hudLast){ hudLast=key;
     $('hud').style.display=L.hud?'':'none';
     $('hN').textContent=chordName(ci); $('hN').style.color=L.corAcorde==='branco'?'#f1f1ea':rgba(mix(curC,[255,255,255],0.3),1);
@@ -1804,7 +1819,7 @@ function hudUpdate(live,cur,curC){
     $('hF').textContent=fn?fn.nome+(keyAuto?' (estimada)':''):''; $('hF').style.color=fn&&FUN_COR[fn.f]||'#9a9a92';
     const X=$('hX'); X.textContent='';
     if(ci && L.cartao && (LIVE||!st.playing)){ const lin=(t,rot)=>{ if(!t) return; const d=document.createElement(rot?'div':'b'); if(rot){ const i=document.createElement('i'); i.textContent=rot+' '; d.append(i); } d.append(t); X.append(d); };
-      lin(acordeExtenso(ci,nm)); lin(acordeIntervalos(ci).join(' · '),'intervalos'); lin(acordeResolve(ci,fn,nm),'resolução'); lin(acordeSimetriaTxt(ci,nm),'simetria'); }
+      lin(acordeExtenso(ci,nm)); lin(acordeIntervalos(ci).join(' · '),'intervalos'); lin(acordeResolve(ci,fn,nm),'resolução'); lin(acordeSimetriaTxt(ci,nm),'simetria'); lin(mt,'melodia'); }
     if(!ci && lpc.length>=2){   // notas soando sem acorde reconhecido: diz quais são e se há trítono (tensão de dominante)
       const tri=lpc.find(a=>lpc.includes((a+6)%12));
       $('hN').textContent='?'; $('hN').style.color='#9a9a92'; $('hC').textContent=lpc.map(nm).join(' ')+' · sem acorde reconhecido';
