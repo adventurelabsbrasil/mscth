@@ -4,18 +4,20 @@
 <style>
   html,body{margin:0;height:100%;background:#15130f;color:#ece5d6;font:16px/1.35 ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif;overflow:hidden}
   canvas{position:fixed;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
-  header{position:fixed;z-index:2;top:12px;right:16px;display:flex;gap:6px}
+  header{position:fixed;z-index:2;bottom:12px;left:16px;right:16px;display:flex;gap:6px;flex-wrap:wrap}
+  header span{display:flex;gap:6px;margin-right:18px;flex-wrap:wrap}
   button{font:inherit;font-size:14px;color:#ece5d6;background:#25211a;border:1px solid #40392c;border-radius:6px;padding:6px 11px;cursor:pointer}
   button[aria-pressed=true]{background:#ece5d6;color:#15130f} button:focus-visible{outline:2px solid #e9c46a;outline-offset:2px}
   #nomes div{position:fixed;z-index:1;left:-999px;padding:14px 18px;pointer-events:none;box-sizing:border-box} #nomes small{display:block;color:#b3a993;font-size:14px;max-width:32ch}
   #nomes b{font-weight:500;font-size:19px}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head><body>
-<header><button data-p="ode">Ode à Alegria</button><button data-p="bach">Bach, prelúdio inteiro</button></header><div id="nomes"></div>
+<header><span id="pecas"><button data-p="ode">Ode à Alegria</button><button data-p="bach">Bach, prelúdio inteiro</button></span><span id="formas"></span><span id="tintas"></span></header><div id="nomes"></div>
 <script src="../tunel/midi-parse.js?v=20261209"></script>
 <script type="module">
 import * as T from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { terreno, energia } from './relevo.js';
 const TAU = Math.PI * 2, NT = 300, NA = 180, preta = m => [1,3,6,8,10].includes(m % 12);
 const PECAS = {ode: '../midis/ode-alegria.mid', bach: '../midis/bach-preludio-do.mid'};
@@ -32,54 +34,89 @@ async function le(peca){
   for(let i = 0; i < G.length; i++) G[i] = (G[i] / mx) ** 0.75;
   const campo = (t, a) => { const x = Math.max(0, Math.min(NT - 1.001, t * (NT - 1))), y = ((a % 1) + 1) % 1 * NA, i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, z = (p, q) => G[p * NA + q % NA];
     return (z(i, j) * (1 - v) + z(i, j + 1) * v) * (1 - u) + (z(i + 1, j) * (1 - v) + z(i + 1, j + 1) * v) * u; };
-  return {ns, fim, campo};
+  // tensão do instante: semitons e trítonos soando juntos pesam mais. Escala de 0 a 1 dentro da própria música
+  const ten = new Float32Array(NT); let a0 = 9, a1 = 0; for(let i = 0; i < NT; i++){ let x = 0, tot = 1e-6; for(let q = 0; q < 12; q++){ const w = d => liso[i * 12 + (q + d) % 12]; tot += w(0); x += w(0) * (w(1) + 0.3 * w(2) + 0.7 * w(6)); } ten[i] = x / (tot * tot); a0 = Math.min(a0, ten[i]); a1 = Math.max(a1, ten[i]); }
+  const tensao = t => (ten[Math.max(0, Math.min(NT - 1, Math.round(t * (NT - 1))))] - a0) / (a1 - a0 || 1);
+  return {ns, fim, campo, tensao, tonica: peca === 'ode' ? 7 : 0};
 }
 
 // superfície paramétrica fechada (cu, cv = dá a volta naquele sentido)
-function casca(f, nu, nv, cu, cv){ const p = [], ix = [], lu = cu ? nu : nu + 1, lv = cv ? nv : nv + 1;
-  for(let i = 0; i < lu; i++) for(let j = 0; j < lv; j++) p.push(...f(i / nu, j / nv));
+function casca(f, nu, nv, cu, cv){ const p = [], me = [], ix = [], lu = cu ? nu : nu + 1, lv = cv ? nv : nv + 1;
+  for(let i = 0; i < lu; i++) for(let j = 0; j < lv; j++) { const q = f(i / nu, j / nv); p.push(q[0], q[1], q[2]); me.push(q[3] ?? 0, q[4] ?? 0, q[5] ?? 0); }
   for(let i = 0; i < nu; i++) for(let j = 0; j < nv; j++){ const a = i * lv + j, b = ((i + 1) % lu) * lv + j, c = ((i + 1) % lu) * lv + (j + 1) % lv, d = i * lv + (j + 1) % lv; ix.push(a, b, d, b, c, d); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('meta', new T.Float32BufferAttribute(me, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }   // meta = [tempo, nota (0 a 1), quanto soa]
 const ponta = (t, k = 0.06) => Math.min(1, Math.sin(Math.min(1, Math.min(t, 1 - t) / k) * Math.PI / 2));   // arredonda começo e fim
 
 const FORMAS = [
   ['Relevo', 'o terreno de antes, sólido: a música caminha em espiral', ({ns}) => { const P = {historia: ns, mem: {}, agora: 1e4, preta, cor: () => 'hsla(1,90%,50%,1)', ve: id => id === 'caminha'}, S = terreno(P), N = 200, F = (() => { let A = Float32Array.from(S.F); for(let v = 0; v < 5; v++){ const B2 = A.slice(); for(let o = N + 1; o < N * N - N - 1; o++) B2[o] = (4 * A[o] + 2 * (A[o - 1] + A[o + 1] + A[o - N] + A[o + N]) + A[o - N - 1] + A[o - N + 1] + A[o + N - 1] + A[o + N + 1]) / 16; A = B2; } return A; })(), mx = F.reduce((p, q) => Math.max(p, q)), h = (x, y) => { const gx = (x + 1) / 2 * (N - 1), gy = (y + 1) / 2 * (N - 1), i = Math.min(N - 2, Math.floor(gx)), j = Math.min(N - 2, Math.floor(gy)), u = gx - i, v = gy - j, z = (p, q) => F[q * N + p] / mx; return ((z(i, j) * (1 - u) + z(i + 1, j) * u) * (1 - v) + (z(i, j + 1) * (1 - u) + z(i + 1, j + 1) * u) * v) ** 0.6; };
-    return [casca((r, a) => { const c = Math.cos(a * TAU), s = Math.sin(a * TAU); if(r > 0.97) return [1.15 * c, -0.45, 1.15 * s]; const q = r / 0.97; return [1.15 * q * c, -0.28 + 0.75 * h(q * c * 0.98, q * s * 0.98) * Math.min(1, (1 - q) * 9), 1.15 * q * s]; }, 190, 260, false, true)]; }],
+    return [casca((r, a) => { const c = Math.cos(a * TAU), s = Math.sin(a * TAU); if(r > 0.97) return [1.15 * c, -0.45, 1.15 * s]; const q = r / 0.97, z = h(q * c * 0.98, q * s * 0.98) * Math.min(1, (1 - q) * 9), X = S.box.x + q * c * 0.98 * S.box.r, Y = S.box.y + q * s * 0.98 * S.box.r; let d = S.D[0], m = 9; for(const e of S.D){ const k = (e.p[0] - X) ** 2 + (e.p[1] - Y) ** 2; if(k < m){ m = k; d = e; } } return [1.15 * q * c, -0.28 + 0.75 * z, 1.15 * q * s, d.s / S.s, d.m % 12 / 12, z]; }, 190, 260, false, true)]; }],
   ['Vaso', 'o tempo sobe; cada nota empurra a parede no lado dela', ({campo}) => { const r = t => 0.5 + 0.16 * Math.sin(t * 3.6 + 0.3), y = t => -1 + 2 * t;
-    return [casca((t, a) => { const R = r(t) + 0.34 * campo(t, a) * ponta(t, 0.03), x = a * TAU; return [R * Math.cos(x), y(t), R * Math.sin(x)]; }, 300, 220, false, true),
-      casca((t, a) => { const R = t > 0.97 ? 0.001 : r(1 - t) - 0.05, x = a * TAU; return [R * Math.cos(x), y(1 - Math.min(t, 0.95)), R * Math.sin(x)]; }, 80, 120, false, true)]; }],
+    return [casca((t, a) => { const R = r(t) + 0.34 * campo(t, a) * ponta(t, 0.03), x = a * TAU; return [R * Math.cos(x), y(t), R * Math.sin(x), t, a, campo(t, a)]; }, 300, 220, false, true),
+      casca((t, a) => { const R = t > 0.97 ? 0.001 : r(1 - t) - 0.05 * Math.min(1, t / 0.025), x = a * TAU; return [R * Math.cos(x), y(1 - Math.min(t, 0.95)), R * Math.sin(x)]; }, 80, 120, false, true)]; }],
   ['Pulseira', 'a música dá uma volta e o fim se emenda no começo', ({campo}) => [casca((u, v) => { const a = u * TAU, k = Math.max(0, (u - 0.93) / 0.07), e = k * k * (3 - 2 * k), c = campo(u, v) * (1 - e) + campo(0, v) * e;
-    const q = 0.12 + 0.17 * c, R = 0.92 + 0.75 * q * Math.cos(v * TAU); return [R * Math.cos(a), 1.5 * q * Math.sin(v * TAU), R * Math.sin(a)]; }, 420, 120, true, true)]],
-  ['Planeta', 'começa no polo de baixo, termina no de cima', ({campo}) => [casca((t, a) => { const la = (t - 0.5) * Math.PI, R = 0.72 + 0.36 * campo(t, a) * Math.cos(la) ** 0.6, x = a * TAU; return [R * Math.cos(la) * Math.cos(x), R * Math.sin(la), R * Math.cos(la) * Math.sin(x)]; }, 300, 240, false, true)]],
+    const q = 0.12 + 0.17 * c, R = 0.92 + 0.75 * q * Math.cos(v * TAU); return [R * Math.cos(a), 1.5 * q * Math.sin(v * TAU), R * Math.sin(a), u, v, c]; }, 420, 120, true, true)]],
+  ['Planeta', 'começa no polo de baixo, termina no de cima', ({campo}) => [casca((t, a) => { const la = (t - 0.5) * Math.PI, R = 0.72 + 0.36 * campo(t, a) * Math.cos(la) ** 0.6, x = a * TAU; return [R * Math.cos(la) * Math.cos(x), R * Math.sin(la), R * Math.cos(la) * Math.sin(x), t, a, campo(t, a)]; }, 300, 240, false, true)]],
   ['Concha', 'cresce enrolando: o fim da música é a boca', ({campo}) => [casca((t, v) => { const a = t * TAU * 2.6, R = 0.12 * Math.exp(0.125 * a), q = (0.3 + 0.24 * campo(t, v)) * R * ponta(Math.max(t, 0.5), 0.015) + 0.002, c = R * 0.78 + q * Math.cos(v * TAU);
-    return [c * Math.cos(a), 1.2 * q * Math.sin(v * TAU) + 0.55 - 0.72 * R, c * Math.sin(a)]; }, 460, 110, false, true)]],
+    return [c * Math.cos(a), 1.2 * q * Math.sin(v * TAU) + 0.55 - 0.72 * R, c * Math.sin(a), t, v, campo(t, v)]; }, 460, 110, false, true)]],
   ['Duas vozes', 'só a nota mais aguda e a mais grave, subindo juntas', ({ns, fim}) => { 
     // em cada instante, a mais aguda e a mais grave que soam; o caminho é alisado para a linha dançar em vez de quebrar
     const J = 260, fio = alto => { const b = []; for(let i = 0; i <= J; i++){ const t = 1 + (fim - 1) * i / J, s = ns.filter(n => n.t0 <= t + 0.15 && n.t1 >= t - 0.35); if(!s.length){ b.push(b[b.length - 1] || [0, 0]); continue; }
         const m = s.map(n => n.midi).reduce((p, q) => alto ? Math.max(p, q) : Math.min(p, q)), a = m / 12 * TAU, r = 0.24 + (m - 36) / 62; b.push([r * Math.cos(a), r * Math.sin(a)]); }
       const pts = b.map((_, i) => { let x = 0, z = 0, w = 0; for(let k = -14; k <= 14; k++){ const q = b[Math.max(0, Math.min(J, i + k))], e = Math.exp(-k * k / 40); x += q[0] * e; z += q[1] * e; w += e; } return new T.Vector3(1.25 * x / w, -1 + 2 * i / J, 1.25 * z / w); }); return new T.CatmullRomCurve3(pts, false, 'centripetal'); };
-    return [new T.TubeGeometry(fio(true), 900, 0.05, 16), new T.TubeGeometry(fio(false), 900, 0.085, 16), new T.CylinderGeometry(0.72, 0.76, 0.07, 90).translate(0, -1.03, 0)]; }],
+    const marca = g => { const P = g.attributes.position, U = g.attributes.uv, m = []; for(let i = 0; i < P.count; i++) m.push(U.getX(i), ((Math.atan2(P.getZ(i), P.getX(i)) / TAU) % 1 + 1) % 1, 0.75); g.setAttribute('meta', new T.Float32BufferAttribute(m, 3)); return g; };
+    return [marca(new T.TubeGeometry(fio(true), 900, 0.05, 16)), marca(new T.TubeGeometry(fio(false), 900, 0.085, 16)), new T.CylinderGeometry(0.72, 0.76, 0.07, 90).translate(0, -1.03, 0)]; }],
 ];
 
 const R = new T.WebGLRenderer({antialias: true, preserveDrawingBuffer: true}); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.setScissorTest(true); document.body.append(R.domElement);
-const argila = new T.MeshStandardMaterial({color: '#e6dccb', roughness: 0.82, side: T.DoubleSide});
-const cenas = FORMAS.map(([nome, sub]) => { const c = new T.Scene(); c.background = new T.Color('#15130f'); c.fog = new T.Fog('#15130f', 6.5, 11);
+const pm = new T.PMREMGenerator(R), ceu = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+const C = x => new T.Color(x), mix = (a, b, k) => a.clone().lerp(b, Math.max(0, Math.min(1, k))), rampa = (x, a, b) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+const BARRO = C('#e6dccb'), ENG = ['#1c2547', '#6d3659', '#c9653f', '#efc568'].map(C);
+// tinta = [nome, o que ela conta, {brilho}, (tempo, nota, quanto soa, música) → [cor, ouro 0 a 1]]
+const TINTAS = [
+  ['Argila', 'sem tinta: só a forma e a sombra', {r: 0.85}, () => [BARRO, 0]],
+  ['Notas', 'cada nota com seu pigmento, forte onde ela soa', {r: 0.7}, (t, a, c) => [mix(BARRO, new T.Color().setHSL(((120 + a * 360) % 360) / 360, 0.72, 0.27), rampa(c, 0.08, 0.5)), 0]],
+  ['Esmalte', 'uma cor só: escorre para o silêncio, afina onde a música sobe', {r: 0.14}, (t, a, c) => [c < 0.35 ? mix(C('#0c2f3d'), C('#2f8583'), rampa(c, 0, 0.35)) : mix(C('#2f8583'), C('#dccfae'), rampa(c, 0.35, 0.8)), 0]],
+  ['Ouro na tônica', 'escura inteira; dourada só quando a música está em casa', {r: 0.8}, (t, a, c, q) => { let d = a * 12 - q.tonica; d = Math.abs(d - 12 * Math.round(d / 12)); const o = rampa(c, 0.16, 0.34) * (1 - rampa(d, 0.5, 0.85)); return [mix(C('#1f2b3d'), C('#e2a93b'), o), o]; }],
+  ['Tempo', 'engobe em camadas: da noite, no começo, ao sol, no fim', {r: 0.75}, (t, a, c) => { const x = Math.min(2.999, t * 3), i = Math.floor(x); return [mix(mix(ENG[i], ENG[i + 1], x - i), BARRO, 0.28 * rampa(c, 0.45, 1)), 0]; }],
+  ['Textura', 'sem cor nova: liso onde é calmo, áspero onde é tenso', {r: 0.95, grao: 0.03}, (t, a, c, q) => [mix(C('#c98a63'), C('#8f4a2e'), q.tensao(t)), 0]],
+];
+const MATS = TINTAS.map(([, , o]) => { const m = new T.MeshStandardMaterial({vertexColors: true, roughness: o.r, side: T.DoubleSide, envMap: ceu, envMapIntensity: o.r < 0.3 ? 0.55 : 0.12});
+  m.onBeforeCompile = h => { h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nattribute float ouro; varying float vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = ouro;');
+    h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vO;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 1.0, vO); roughnessFactor = mix(roughnessFactor, 0.27, vO);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nradiance *= 1.0 + 7.0 * vO;'); }; return m; });
+function pinta(g0, k, q){ const g = g0.clone(), n = g.attributes.position.count, M = g.attributes.meta, cor = new Float32Array(n * 3), ou = new Float32Array(n), grao = TINTAS[k][2].grao;
+  for(let i = 0; i < n; i++){ const [c, o] = TINTAS[k][3](M ? M.getX(i) : 0, M ? M.getY(i) : 0, M ? M.getZ(i) : 0, q); cor.set([c.r, c.g, c.b], i * 3); ou[i] = o; }
+  if(grao && M){ const P = g.attributes.position, N = g.attributes.normal; for(let i = 0; i < n; i++){ const e = grao * (Math.random() - 0.5) * rampa(q.tensao(M.getX(i)), 0.15, 0.85); P.setXYZ(i, P.getX(i) + N.getX(i) * e, P.getY(i) + N.getY(i) * e, P.getZ(i) + N.getZ(i) * e); } g.computeVertexNormals(); }
+  g.setAttribute('color', new T.BufferAttribute(cor, 3)); g.setAttribute('ouro', new T.BufferAttribute(ou, 1)); return g; }
+
+const cenas = FORMAS.map(() => { const c = new T.Scene(); c.background = new T.Color('#15130f'); c.fog = new T.Fog('#15130f', 6.5, 11);
   const k = new T.DirectionalLight('#fff0d8', 3.4); k.position.set(-3.2, 2.6, 1.6); k.castShadow = true; k.shadow.mapSize.set(1024, 1024); Object.assign(k.shadow.camera, {left: -2, right: 2, top: 2, bottom: -2}); k.shadow.bias = -0.002; k.shadow.normalBias = 0.02;
   const f = new T.DirectionalLight('#8fa6c8', 0.9); f.position.set(3, 1, -2); c.add(k, f, new T.HemisphereLight('#dfe3ec', '#5a4a38', 1.15));
   const chao = new T.Mesh(new T.CircleGeometry(20, 60).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({color: '#2a251d', roughness: 1})); chao.receiveShadow = true; c.add(chao); const obj = new T.Group(); c.add(obj);
-  const d = document.createElement('div'); d.innerHTML = `<b>${nome}</b><small>${sub}</small>`; document.getElementById('nomes').append(d); return {c, obj, chao, d}; });
+  const d = document.createElement('div'); document.getElementById('nomes').append(d); return {c, obj, chao, d}; });
 const cam = new T.PerspectiveCamera(30, 1, 0.1, 50); let giro = 0.6, alturaCam = 0.42, arrasta = null;
 
-async function monta(peca){ document.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === peca)); const q = await le(peca);
-  FORMAS.forEach(([, , faz], i) => { const {obj, chao} = cenas[i]; obj.children.forEach(m => m.geometry.dispose()); obj.clear(); for(const g of faz(q)){ const m = new T.Mesh(g, argila); m.castShadow = m.receiveShadow = true; obj.add(m); } chao.position.y = new T.Box3().setFromObject(obj).min.y - 0.002; }); document.title = 'mscth · esculturas · ' + peca; }
-document.querySelectorAll('button').forEach(b => { b.onclick = () => { history.replaceState(0, '', '#' + b.dataset.p); monta(b.dataset.p); }; });
+// forma = null: as seis formas com uma tinta; forma = n: uma forma com as seis tintas
+const ver = {peca: /bach/.test(location.hash) ? 'bach' : 'ode', forma: null, tinta: 0}, nomeHash = location.hash.toLowerCase(); let lido = {}, guarda = {};
+FORMAS.forEach(([n], i) => { if(nomeHash.includes(n.toLowerCase().replace(' ', '-'))) ver.forma = i; }); TINTAS.forEach(([n], i) => { if(nomeHash.includes('=' + n.toLowerCase().split(' ')[0])) ver.tinta = i; });
+const botao = (pai, txt, liga, faz) => { const b = Object.assign(document.createElement('button'), {textContent: txt}); b.setAttribute('aria-pressed', liga); b.onclick = faz; pai.append(b); };
+let virada = null;
+async function monta(){ const q = lido[ver.peca] ??= await le(ver.peca); if(virada !== ver.peca){ virada = ver.peca; giro = q.tonica / 12 * TAU - TAU / 4 - 0.5; }   // a tônica começa de frente, um pouco à esquerda
+  const G = guarda[ver.peca] ??= {};
+  document.querySelectorAll('#pecas button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.p === ver.peca); b.onclick = () => { ver.peca = b.dataset.p; monta(); }; });
+  const F = document.getElementById('formas'), t = document.getElementById('tintas'); F.replaceChildren(); t.replaceChildren();
+  botao(F, 'todas as formas', ver.forma == null, () => { ver.forma = null; monta(); }); FORMAS.forEach(([n], i) => botao(F, n, ver.forma === i, () => { ver.forma = i; monta(); }));
+  if(ver.forma == null) TINTAS.forEach(([n], i) => botao(t, n, ver.tinta === i, () => { ver.tinta = i; monta(); }));
+  cenas.forEach(({obj, chao, d}, i) => { const f = ver.forma ?? i, k = ver.forma == null ? ver.tinta : i, [nome, sub] = ver.forma == null ? FORMAS[i] : TINTAS[i]; d.innerHTML = `<b>${nome}</b><small>${sub}</small>`;
+    obj.children.forEach(m => m.geometry.dispose()); obj.clear(); for(const g of G[f] ??= FORMAS[f][2](q)){ const m = new T.Mesh(pinta(g, k, q), MATS[k]); m.castShadow = m.receiveShadow = true; obj.add(m); } chao.position.y = new T.Box3().setFromObject(obj).min.y - 0.002; });
+  document.title = 'mscth · esculturas'; }
 R.domElement.onpointerdown = e => { arrasta = [e.clientX, e.clientY]; R.domElement.setPointerCapture(e.pointerId); }; R.domElement.onpointerup = () => { arrasta = null; };
 R.domElement.onpointermove = e => { if(!arrasta) return; giro += (e.clientX - arrasta[0]) * 0.008; alturaCam = Math.max(0.05, Math.min(1.35, alturaCam + (e.clientY - arrasta[1]) * 0.006)); arrasta = [e.clientX, e.clientY]; };
 const parado = matchMedia('(prefers-reduced-motion: reduce)').matches || /parado/.test(location.hash); let ult = 0;
-function quadro(t){ const W = innerWidth, H = innerHeight, cols = W > H ? 3 : 2, lin = 6 / cols, w = W / cols, h = H / lin; if(R.domElement.width !== Math.round(W * Math.min(2, devicePixelRatio))){ R.setPixelRatio(Math.min(2, devicePixelRatio)); } R.setSize(W, H, false);
+function quadro(t){ const W = innerWidth, H = innerHeight - 58, cols = W > H ? 3 : 2, lin = 6 / cols, w = W / cols, h = H / lin; if(R.domElement.width !== Math.round(W * Math.min(2, devicePixelRatio))){ R.setPixelRatio(Math.min(2, devicePixelRatio)); } R.setSize(W, innerHeight, false);
   if(!arrasta && !parado) giro += Math.min(50, t - ult) * 0.00022; ult = t;
-  cenas.forEach(({c, obj, d}, i) => { const x = i % cols * w, y = Math.floor(i / cols) * h; d.style.cssText = `left:${x}px;top:${y}px;width:${w}px`; R.setViewport(x, H - y - h, w, h); R.setScissor(x, H - y - h, w, h);
+  cenas.forEach(({c, obj, d}, i) => { const x = i % cols * w, y = Math.floor(i / cols) * h; d.style.cssText = `left:${x}px;top:${y}px;width:${w}px`; const by = innerHeight - y - h; R.setViewport(x, by, w, h); R.setScissor(x, by, w, h);
     obj.rotation.y = giro; const r = 5.6 * Math.max(1, 1.05 * h / w); cam.aspect = w / h; cam.position.set(0, Math.sin(alturaCam) * r, Math.cos(alturaCam) * r); cam.lookAt(0, 0.12, 0); cam.updateProjectionMatrix(); R.render(c, cam); });
   requestAnimationFrame(quadro); }
-await monta(/bach/.test(location.hash) ? 'bach' : 'ode'); requestAnimationFrame(quadro);
+await monta(); requestAnimationFrame(quadro);
 </script></body></html>
