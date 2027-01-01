@@ -69,12 +69,26 @@ function ponteiros(P, V, ang, raio, passo){
   return P.mem.ponteiros2 = H.filter(h => !h.some);
 }
 
+// harmônicos 2 a 8, teóricos (o MIDI não traz o som): altura exata em semitons, sem arredondar para o piano. O 7º sai 0,31 abaixo
+const HARM = 8, harm = (m, n) => m + 12 * Math.log2(n), peso = n => 1 / n ** 0.8;
+// onde harmônicos de notas DIFERENTES caem na mesma altura. desvio (semitons) = quanto erram o encontro: 0 = calmo, 0,3 = áspero
+export function encontros(notas){   // [{midi, b}]
+  const em = new Map();
+  for(const {midi, b} of notas) for(let n = 1; n <= HARM; n++){ const f = harm(midi, n), k = Math.round(f); if(!em.has(k)) em.set(k, []); em.get(k).push({midi, f, a: b * peso(n)}); }
+  const out = [];
+  for(const xs of em.values()){ if(new Set(xs.map(x => x.midi)).size < 2) continue;
+    const as = xs.map(x => x.a).sort((p, q) => q - p), fs = xs.map(x => x.f), tot = as.reduce((p, q) => p + q); if(!(tot > 0)) continue;   // nota que ainda não acendeu
+    out.push({f: xs.reduce((t, x) => t + x.f * x.a, 0) / tot, forca: tot - as[0], desvio: Math.max(...fs) - Math.min(...fs)}); }
+  return out;
+}
+
 export default {
   nome: 'alvo',
   camadas: {   // id: [nome no painel, ligada de fábrica]
     aneis: ['anéis das oitavas', true], meio: ['anel do meio', true], nomes: ['nomes das notas', true],
     pontos: ['pontos das notas', true], brilho: ['brilho ao tocar', true], ponteiros: ['ponteiros', true], fundamental: ['fundamental mais grossa', true],
     mancha: ['mancha de cor', true], oitavas: ['mancha segue as oitavas', false], caminhos: ['caminhos', true], saliencia: ['caminho salta para fora', true], memoria: ['caminhos ficam como memória', true], gira: ['memória gira', true], afasta: ['memória se afasta', true], bolinha: ['bolinha voando', true], sombra: ['sombra da nota solta', true],
+    harmonicos: ['harmônicos', true], faiscas: ['faísca onde harmônicos se encontram', true],
   },
   desenha(g, P, area, dt){
     P.mem.feixeCurto = P.agora;   // pede ao teclado feixes baixos, para não cobrir o alvo
@@ -138,6 +152,20 @@ export default {
       g.beginPath(); g.arc(cx, cy, r, a - abre, a + abre); g.stroke();
     }
     g.globalCompositeOperation = 'source-over';
+
+    // harmônicos: saem da nota e pousam na direção e na oitava deles. Faísca = duas notas dividindo o mesmo harmônico;
+    // se o encontro não é exato ela pulsa (sempre abaixo de 3 vezes por segundo, para não piscar forte na vista)
+    const lugar = f => [Math.floor(Math.round(f) / 12) * passo, ang(f)], soam = [...P.notas.values()].map(n => ({midi: n.midi, b: Math.sqrt(B[n.midi]), t0: n.t0}));
+    if(P.ve('harmonicos')) for(const n of soam) for(let k = 2; k <= HARM; k++){ const f = harm(n.midi, k), [r1, a1] = lugar(f); if(r1 > R + 1) break;
+      const u = Math.min(1, Math.max(0, (P.agora - n.t0 - 0.03 * k) / 0.35)), e = 1 - (1 - u) ** 3; if(!u) continue;
+      const a0 = ang(n.midi), r0 = raio(n.midi), b = Math.min(1, n.b * peso(k) * 2.4), [x, y] = ponto(r0 + (r1 - r0) * e, a0 + volta(a1 - a0) * e);
+      g.fillStyle = P.cor(n.midi, b, 12); g.beginPath(); g.arc(x, y, 1.4 + 2.4 * b, 0, TAU); g.fill(); }
+    if(P.ve('faiscas')) for(const c of encontros(soam)){ const [r1, a1] = lugar(c.f); if(r1 > R + 1) continue;
+      const aspero = Math.min(1, c.desvio / 0.15), pulsa = 1 - 0.65 * aspero * (0.5 + 0.5 * Math.sin(P.agora * TAU * Math.min(2.8, 0.8 + 7 * c.desvio))), b = Math.min(1, c.forca * 2.2) * pulsa;
+      const [x, y] = ponto(r1, a1), h = passo * (0.3 + 0.95 * b), l = g.createRadialGradient(x, y, 0, x, y, h);
+      l.addColorStop(0, `rgba(255,246,222,${0.85 * b})`); l.addColorStop(0.25, `rgba(255,232,180,${0.35 * b})`); l.addColorStop(1, 'rgba(255,232,180,0)');
+      g.fillStyle = l; g.fillRect(x - h, y - h, 2 * h, 2 * h);
+      g.strokeStyle = `rgba(255,246,222,${0.8 * b})`; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x - h * 0.8, y); g.lineTo(x + h * 0.8, y); g.moveTo(x, y - h * 0.8); g.lineTo(x, y + h * 0.8); g.stroke(); }
 
     // a bolinha em voo, por cima de tudo
     if(P.ve('bolinha')) for(const v of V){ const f = P.agora - v.t0 - v.dur; if(f > 0.18) continue;
