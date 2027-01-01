@@ -27,7 +27,7 @@
 9. **círculo das quintas** — anel externo (maiores) + anel interno (relativos menores), 2 níveis interativos
 10. **tonnetz** — rede tonal de Euler/Riemann, triângulos clicáveis, modo **tríades** ou **tétrades** (com overlay tracejado da 7ª), nome do acorde flutuando ao tocar
 11. **piano circular** — as 88 teclas enroladas em espiral (croma no ângulo, oitava no raio), vista 3D, espiral de quintas, rastro, cor da nota pela luz; abre o **túnel do tempo** (`tunel.html`, também no topo do app): o piano circular anda no tempo e cada nota deixa um fio em espiral, com MIDI, **tocar ao vivo** (teclado do computador ou MIDI), cifra e grau, teia dos acordes e piano roll, **bateria vista de cima** (as peças acendem na batida do canal 10), e a vista **constelação** (a peça acumulada num espaço 3D, posição pela hélice de altura ou pela PCA do cromagrama)
-12. **lissajous** — a forma de um intervalo, ouvido junto, subindo ou descendo: razão simples fecha a figura, o batimento a faz girar (a forma se repete a cada batimento), quinta do lobo na afinação justa
+12. **lissajous** — a forma de um intervalo, ouvido junto, subindo ou descendo: razão simples fecha a figura, o batimento a faz girar (a forma se repete a cada batimento), quinta do lobo na afinação justa; aba **acorde · 3D**: 3 ou 4 notas, uma direção por nota (6 tríades, 8 acordes de 4 notas, inversões ou o que se segura no piano), e **fibonacci · 3D**, do acorde maior ao que nunca fecha
 13. **órbitas** — o intervalo como sistema solar: cada nota é um planeta (frequência = velocidade angular, raio pela lei de Kepler), a linha entre os dois desenha a rosa do intervalo, p − q conjunções por ciclo, precessão no ritmo do batimento; ressonâncias reais (Netuno·Plutão 3:2, Io·Europa 2:1, Júpiter·Saturno ≈ 5:2, Vênus·Terra ≈ 13:8 e o pentagrama)
 14. **chladni** — o som desenhado na areia: 7 mil grãos chutados onde a placa vibra se juntam nas linhas nodais; aba *placa* com os modos reais (f ∝ n² + m², série inarmônica, sem a quinta), nota do piano → modo mais próximo em cents, varredura de frequência que para em cada ressonância; aba *intervalo* (didática) em que p:q escolhe o modo
 
@@ -80,7 +80,7 @@ Progresso salvo automaticamente via `localStorage`. Barra superior mostra porcen
 
 ## stack
 
-- **HTML/CSS/JS** vanilla: `index.html` (~6500 linhas) e `tunel.html` + `tunel/*.js` (leitor de MIDI, bateria, banda, voz gravada, formas por timbre, trajeto da constelação, modo áudio)
+- **HTML/CSS/JS** vanilla: `index.html` (~6500 linhas) e `tunel.html` + `tunel/*.js` (leitor de MIDI, bateria, banda, voz gravada, formas por timbre, trajeto da constelação, modo áudio) e a seção 12 (acorde em 3D, WebGL 2)
 - **Web Audio API** — síntese em tempo real; amostras quando há rede, síntese quando não há
 - **SVG / Canvas** — Tonnetz, círculo de quintas, túnel 3D
 - **localStorage** — persistência de progresso

@@ -1,0 +1,55 @@
+// desenho do acorde em 3D (WebGL 2): a curva é calculada na placa de vídeo, com brilho somado. a conta mora em acorde3d.js
+// uso: const d = acorde3dDesenho(canvas); se não for null, d(acorde, {t, rastro, ligadas, cores, giro, inclina, forca}) a cada quadro
+const ACORDE3D_LENTO = 200; // o ponto que corre e a forma que escorrega usam o mesmo fator
+function acorde3dDesenho(cv){
+  const gl = cv.getContext('webgl2', {antialias: false, alpha: false});
+  if(!gl || !gl.getExtension('EXT_color_buffer_float')) return null;
+  const DUR = .37, V = 2 * Math.PI; // DUR: segundos de som no modo "som morrendo", iguais para todo acorde
+  const LINHA = `#version 300 es
+uniform vec4 taxa,fase,lig;uniform vec3 dir[4],cn[4];uniform float U,N,morre,esp,gan,cab;uniform vec2 rot,px;out vec3 cor;out float lado;
+vec3 P(float u){vec4 v=lig*sin(taxa*u+fase)*exp(-morre*u/U);return dir[0]*v.x+dir[1]*v.y+dir[2]*v.z+dir[3]*v.w;}
+vec4 tela(vec3 p){float a=cos(rot.x),b=sin(rot.x),c=cos(rot.y),d=sin(rot.y);p=vec3(a*p.x+b*p.z,p.y,-b*p.x+a*p.z);p=vec3(p.x,c*p.y-d*p.z,d*p.y+c*p.z);return vec4(p.xy*2.3,0.,4.6-p.z);}
+void main(){int q=gl_VertexID;float i=float(gl_InstanceID),e=(q==1||q==2||q==4)?1.:0.,l=(q==2||q==4||q==5)?1.:-1.,ua=i/N*U,ub=(i+1.)/N*U,u=mix(ua,ub,e);
+ vec4 a=tela(P(ua)),b=tela(P(ub)),m=mix(a,b,e);vec2 s=(b.xy/b.w-a.xy/a.w)*px;float L=length(s);s=L>1e-4?s/L:vec2(1,0);
+ gl_Position=vec4(m.xy/m.w+vec2(-s.y,s.x)*l*esp*4.6/m.w*5./px,0,1);lado=l*2.5;
+ // cor: a nota que mais move o ponto naquele instante
+ vec4 v=abs(cos(taxa*u+fase))*lig;v=v*v+1e-4*lig;cor=(cn[0]*v.x+cn[1]*v.y+cn[2]*v.z+cn[3]*v.w)/(v.x+v.y+v.z+v.w+1e-5);
+ cor*=gan*pow(4.6/m.w,3.)*(1.+5.*exp(-mod(cab-u,U)*taxa.x*.55));}`, // mais perto = mais claro; o clarão é o ponto que corre
+  LUZ = `#version 300 es
+precision highp float;in vec3 cor;in float lado;out vec4 o;void main(){o=vec4(cor*exp(-lado*lado*1.1),1);}`,
+  QUADRO = `#version 300 es
+void main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.,0,1);}`,
+  BORRA = `#version 300 es
+precision highp float;uniform sampler2D T;uniform vec2 d,S;out vec4 o;void main(){vec2 u=gl_FragCoord.xy/S;vec3 c=vec3(0);float w=0.;for(int i=-7;i<=7;i++){float g=exp(-float(i*i)/18.);c+=g*texture(T,u+d*float(i)).rgb;w+=g;}o=vec4(c/w,1);}`,
+  FIM = `#version 300 es
+precision highp float;uniform sampler2D T,B1,B2;uniform vec2 S;out vec4 o;void main(){vec2 u=gl_FragCoord.xy/S;vec3 c=1.-exp(-texture(T,u).rgb-.33*texture(B1,u).rgb-.54*texture(B2,u).rgb);o=vec4(pow(c+vec3(.0016,.0016,.002),vec3(1./2.1)),1);}`;
+  const prog = (v, f) => { const p = gl.createProgram();
+    [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(([t, s]) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); });
+    gl.linkProgram(p); const c = {}; return {p, ok: gl.getProgramParameter(p, gl.LINK_STATUS), u: n => n in c ? c[n] : (c[n] = gl.getUniformLocation(p, n))}; };
+  const alvo = n => { const w = cv.width >> n, h = cv.height >> n, t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
+    [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return {t, f, w, h}; };
+  let PL, PB, PF, al;
+  const prepara = () => { PL = prog(LINHA, LUZ); PB = prog(QUADRO, BORRA); PF = prog(QUADRO, FIM); gl.bindVertexArray(gl.createVertexArray()); al = [0, 2, 2, 4, 4].map(alvo); return PL.ok && PB.ok && PF.ok; };
+  if(!prepara()) return null;
+  // o navegador pode tirar a placa de vídeo da página (muitas abas, economia): refaz tudo quando ela volta
+  cv.addEventListener('webglcontextlost', e => e.preventDefault());
+  cv.addEventListener('webglcontextrestored', () => { gl.getExtension('EXT_color_buffer_float'); prepara(); });
+  const borra = (de, a, b) => { gl.useProgram(PB.p); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(PB.u('T'), 0);
+    [[de, a, [1 / a.w, 0]], [a, b, [0, 1 / a.h]]].forEach(([o, d, v]) => { gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); gl.viewport(0, 0, d.w, d.h); gl.bindTexture(gl.TEXTURE_2D, o.t); gl.uniform2f(PB.u('S'), d.w, d.h); gl.uniform2f(PB.u('d'), v[0], v[1]); gl.drawArrays(gl.TRIANGLES, 0, 3); }); };
+  const q4 = a => a.concat([0, 0, 0, 0]).slice(0, 4);
+  return (ac, o) => {
+    if(gl.isContextLost()) return;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, al[0].f); gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    const U = o.rastro ? V * ac.f0 * DUR : V * ac.voltas, taxa = o.rastro ? ac.f.map(f => f / ac.f0) : ac.p, N = Math.ceil(taxa[taxa.length - 1] * U / V * 72), u = PL.u;
+    gl.useProgram(PL.p); gl.uniform4fv(u('taxa'), q4(taxa)); gl.uniform4fv(u('fase'), q4(ac.desvio.map(d => V * ((d * o.t / ACORDE3D_LENTO) % 1)))); gl.uniform4fv(u('lig'), q4(ac.p.map((_, i) => o.ligadas[i] ? 1 : 0)));
+    gl.uniform3fv(u('dir'), Acorde3D.direcoes(ac.p.length).flat()); gl.uniform3fv(u('cn'), [0, 1, 2, 3].flatMap(i => o.cores[i] ? o.cores[i].map(x => Math.pow(x, 2.1)) : [0, 0, 0]));
+    gl.uniform1f(u('U'), U); gl.uniform1f(u('N'), N); gl.uniform1f(u('morre'), o.rastro ? 2.2 : 0); gl.uniform2f(u('px'), cv.width, cv.height); gl.uniform2f(u('rot'), o.giro, o.inclina);
+    gl.uniform1f(u('esp'), cv.width / 720 * (o.rastro ? 1.2 : 1.6)); gl.uniform1f(u('gan'), (o.forca || 1) * (o.rastro ? .5 : ac.voltas > 1 ? .6 : 1.25)); gl.uniform1f(u('cab'), (V * ac.f0 * o.t / ACORDE3D_LENTO) % U);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, N); gl.disable(gl.BLEND);
+    borra(al[0], al[1], al[2]); borra(al[2], al[3], al[4]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(PF.p);
+    [['T', 0], ['B1', 2], ['B2', 4]].forEach(([n, k], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, al[k].t); gl.uniform1i(PF.u(n), i); });
+    gl.uniform2f(PF.u('S'), cv.width, cv.height); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+}
