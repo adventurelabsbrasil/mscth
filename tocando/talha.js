@@ -5,7 +5,7 @@
 // Erro pequeno quase não gira (o ouvido também perdoa o temperamento do piano). A ferramenta tem espessura: LAMINA voltas.
 // Não há regra de bonito ou feio aqui dentro.
 const TAU = Math.PI * 2, K = 30, LAMINA = 2.2;
-export const FILAS = 300, COLS = 420, PE = 0.09, TOPO = 0.97;
+export const FILAS = 600, COLS = 420, PE = 0.09, TOPO = 0.97;
 export const bloco = a => { const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return 0.74 / (c ** 7 + s ** 7) ** (1 / 7); };   // bloco quadrado de quina gasta
 const envelope = (n, t) => t < n.t0 ? 0 : Math.min(1, (t - n.t0) / 0.03) * Math.exp(-(t - n.t0) / 2) * (t > n.t1 ? Math.exp(-(t - n.t1) / 0.2) : 1), hz = m => 440 * 2 ** ((m - 69) / 12);
 const alisa = (v, s) => { const r = Math.ceil(s * 2.5), g = []; for(let k = -r; k <= r; k++) g.push(Math.exp(-k * k / (2 * s * s))); return v.map((_, i) => { let a = 0, w = 0; for(let k = -r; k <= r; k++){ const q = v[i + k]; if(q !== undefined){ a += q * g[k + r]; w += g[k + r]; } } return a / w; }); };
