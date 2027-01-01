@@ -17,6 +17,10 @@ export default {
     g.fillStyle = 'rgba(232,226,212,.75)';
     for(let i = 0; i < 12; i++){ const [x, y] = ponto(5 * passo, ang(i)); g.beginPath(); g.arc(x, y, 1.8, 0, TAU); g.fill(); }
 
+    // horas: sempre com "h", cinza e fixas na borda. Número com cor, ou com qualidade (3M, 5J, 7m), é intervalo: nunca os dois iguais
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '11px ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif'; g.fillStyle = '#8b867c';
+    for(let i = 0; i < 12; i++){ const [x, y] = ponto(8.5 * passo, ang(i)); g.fillText(i + 1 + 'h', x, y); }
+
     // notas soando: um trecho do anel acende e o ponto brilha
     const classe = new Float32Array(12); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
     for(let m = P.LO; m <= P.HI; m++){ const b = B[m]; if(!b) continue;
