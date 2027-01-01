@@ -9,23 +9,20 @@
   #nomes div{position:fixed;z-index:1;left:-999px;padding:14px 18px;pointer-events:none;box-sizing:border-box} #nomes small{display:block;color:#b3a993;font-size:14px;max-width:34ch} #nomes b{font-weight:500;font-size:19px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-</head><body><header><button data-t="barro">Barro</button><button data-t="esmalte">Esmalte</button><button data-t="tinta">Tinta</button><button id="de-novo" style="margin-left:18px">esculpir de novo</button><button id="pronto">mostrar pronto</button></header><div id="nomes"></div>
+</head><body><header><button data-t="porcelana">Porcelana</button><button data-t="barro">Barro cru</button><button data-t="esmalte">Barro esmaltado</button><button id="de-novo" style="margin-left:18px">esculpir de novo</button><button id="pronto">mostrar pronto</button></header><div id="nomes"></div>
 <script src="../tunel/midi-parse.js?v=20261209"></script>
 <script type="module">
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { talha, desencontro, bloco, FILAS, COLS, PE, TOPO } from './talha.js';
-const TAU = Math.PI * 2, sorte = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };   // acaso repetível: a mesma peça toda vez
+const TAU = Math.PI * 2;
 async function le(u, ode){ const q = parseMidi(await (await fetch(u)).arrayBuffer()), seg = 60 / q.bpm, ns = q.notes.map(n => ({midi: n.m, vel: ode ? (n.tr === 1 ? 0.72 : 0.48) : 0.55, t0: n.s * seg, t1: (n.s + n.d * 0.96) * seg})).sort((a, b) => a.t0 - b.t0); return [ns, Math.max(...ns.map(n => n.t1))]; }
 const ate35 = ([ns]) => { const q = ns.filter(n => n.t0 < 34).map(n => ({...n, t1: Math.min(35, n.t1)})); return [q, 35]; };
-const [ode, fo] = ate35(await le('../midis/ode-alegria.mid', true)), [bach, fb] = ate35(await le('../midis/bach-preludio-do.mid', false)), a1 = sorte(7), a2 = sorte(11), a3 = sorte(5);
+const [ode, fo] = ate35(await le('../midis/ode-alegria.mid', true)), [bach, fb] = ate35(await le('../midis/bach-preludio-do.mid', false)), [elise, fe] = ate35(await le('../midis/fur-elise.mid', false));
 const PECAS = [
-  ['Uma nota só', 'a mesma nota, oito vezes', [...Array(8)].map((_, i) => ({midi: 60, vel: 0.7, t0: i * 2, t1: i * 2 + 1.7})), 16],
-  ['Ode à Alegria', 'melodia simples, poucos acordes', ode, fo],
-  ['Bach, prelúdio', 'cada acorde vira um andar', bach, fb],
-  ['Ode desafinada', 'as mesmas notas, cada uma fora do tom', ode.map(n => ({...n, midi: n.midi + (a1() - 0.5) * 1.4})), fo],
-  ['Notas ao acaso', 'o ritmo da Ode com notas sorteadas', ode.map(n => ({...n, midi: 43 + a2() * 41})), fo],
-  ['Ruído', 'a força da Ode, mas só chiado', ode, fo, a3],
+  ['Ode à Alegria', 'Beethoven, em Sol', ode, fo],
+  ['Prelúdio em Dó', 'Bach', bach, fb],
+  ['Für Elise', 'Beethoven, em Lá menor', elise, fe],
 ];
 // malha: pé cru, parte talhada, topo cru, tampa
 const EX = 14, LIN = FILAS + 2 * EX + 2, LC = COLS + 1;
@@ -39,33 +36,38 @@ const barro = new T.MeshStandardMaterial({vertexColors: true, roughness: 0.88, s
 barro.onBeforeCompile = h => { h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nattribute float brilho; varying float vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB = brilho;'); h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vB;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.88, 0.13, vB);'); };
 const C = x => new T.Color(x), mix = (a, b, k) => a.clone().lerp(b, Math.max(0, Math.min(1, k))), rampa = (x, a, b) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); }, BARRO = C('#c98f6b'), FINO = C('#a9693f'), MEDIO = C('#2f7f78'), FUNDO = C('#0b2b3c');
 // Regras da pintura, iguais para todas as peças:
-// 1. bloco que o som não tocou fica em barro cru, sem brilho
-// 2. esmalte: corte fundo acumula (escuro), quina afina (o barro aparece)   |   tinta: cor da fundamental do acorde, a mesma da nota no teclado; sem nota, cinza
-// 3. esmalte: harmonia = brilho; onde nada combina, fica fosco               |   tinta: sempre fosca
-function pinta(g, R, modo){ const n = LIN * LC, cor = new Float32Array(n * 3), br = new Float32Array(n);
-  for(let i = 0; i < LIN; i++){ const f = Math.min(FILAS - 1, i - EX), ok = R && f >= 0 && modo !== 'barro', toca = ok ? R.toca[f] : 0, lustro = ok && modo === 'esmalte' ? toca * (1 - rampa(R.erro[f], 0.22, 0.62)) : 0, tom = ok ? ((Math.round(69 + 12 * Math.log2(R.fund[f] / 440)) % 12) + 12) % 12 : 0, tampa = Math.max(0, i - EX - FILAS) / EX, TOM = ok && !R.fund[f] ? C('#8a8178') : C().setHSL(((120 + tom * 30) % 360) / 360, 0.5, 0.36);
-    for(let j = 0; j < LC; j++){ let c = BARRO; if(ok){ const J = j % COLS, r = R[f * COLS + J]; let m = 0; for(let u = -2; u <= 2; u++) for(let v = -2; v <= 2; v++) m += R[Math.max(0, Math.min(FILAS - 1, f + u * 7)) * COLS + (J + v * 14 + COLS) % COLS] / 25;
-        if(modo === 'esmalte'){ const fundo = (m - r) / 0.05 * Math.max(0, 1 - tampa * 2.5); c = mix(BARRO, fundo < 0 ? mix(MEDIO, FINO, -fundo * 1.1 - 0.15) : mix(MEDIO, FUNDO, fundo * 1.2), toca); } else c = mix(BARRO, TOM, toca * 0.92); }
+// 1. onde o som não tocou, material nu, branco e sem brilho
+// 2. a cor é a da nota que sustenta o acorde, a mesma do teclado; ruído não tem nota, então é cinza
+// 3. o pigmento é transparente e escorre: fino nas quinas (quase branco), grosso nos cortes (cor funda)
+// 4. harmonia = brilho; onde nada combina, fica fosco
+const BRANCO = C('#e9e5dc'), pigmento = pc => pc < 0 ? C('#9a958e') : C().setHSL(((120 + pc * 30) % 360) / 360, pc < 2 || pc === 11 ? 0.36 : 0.55, 0.42);
+function pinta(g, R, modo){ const n = LIN * LC, cor = new Float32Array(n * 3), br = new Float32Array(n), nu = modo === 'porcelana' ? BRANCO : BARRO;
+  const tons = R && Array.from({length: FILAS}, (_, f) => { const c = C('#000'); let w = 0; for(let k = -8; k <= 8; k++){ const e = Math.exp(-k * k / 18), q = pigmento(R.fund[Math.max(0, Math.min(FILAS - 1, f + k))]); c.r += q.r * e; c.g += q.g * e; c.b += q.b * e; w += e; } return c.multiplyScalar(1 / w); });   // na troca de acorde uma cor escorre para a outra
+  for(let i = 0; i < LIN; i++){ const f = Math.min(FILAS - 1, i - EX), ok = R && f >= 0 && modo !== 'barro', toca = ok ? R.toca[f] : 0, lustro = ok ? toca * (1 - rampa(R.erro[f], 0.22, 0.62)) : 0, tampa = Math.max(0, i - EX - FILAS) / EX;
+    for(let j = 0; j < LC; j++){ let c = nu; if(ok){ const J = j % COLS, r = R[f * COLS + J]; let m = 0; for(let u = -2; u <= 2; u++) for(let v = -2; v <= 2; v++) m += R[Math.max(0, Math.min(FILAS - 1, f + u * 7)) * COLS + (J + v * 14 + COLS) % COLS] / 25;
+        const fundo = (m - r) / 0.05 * Math.max(0, 1 - tampa * 2.5);
+        if(modo === 'esmalte') c = mix(nu, fundo < 0 ? mix(MEDIO, FINO, -fundo * 1.1 - 0.15) : mix(MEDIO, FUNDO, fundo * 1.2), toca);
+        else { const grosso = toca * (fundo < 0 ? 0.5 * Math.exp(fundo * 2.6) : 0.5 + 1.5 * Math.min(1, fundo)), t = tons[f]; c = C().setRGB(nu.r * t.r ** grosso, nu.g * t.g ** grosso, nu.b * t.b ** grosso); } }   // luz que sobra depois de atravessar a camada
       cor.set([c.r, c.g, c.b], (i * LC + j) * 3); br[i * LC + j] = lustro; } }
   g.setAttribute('color', new T.BufferAttribute(cor, 3)); g.setAttribute('brilho', new T.BufferAttribute(br, 1)); return g; }
-let tinta = (location.hash.match(/barro|tinta|esmalte/) || ['esmalte'])[0];
-const cru = pinta(malha(null), null, 'barro'), medidas = [];
-const cenas = PECAS.map(([nome, sub, ns, fim, ru]) => { const c = new T.Scene(); c.background = new T.Color('#15130f'); c.fog = new T.Fog('#15130f', 6.5, 11);
+let tinta = (location.hash.match(/barro|esmalte|porcelana/) || ['porcelana'])[0];
+const cru = pinta(malha(null), null, tinta), medidas = [];
+const cenas = PECAS.map(([nome, sub, ns, fim]) => { const c = new T.Scene(); c.background = new T.Color('#15130f'); c.fog = new T.Fog('#15130f', 6.5, 11);
   const k = new T.DirectionalLight('#fff0d8', 3.6); k.position.set(-3.4, 2.2, 1.3); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, {left: -1.8, right: 1.8, top: 1.8, bottom: -1.8}); k.shadow.bias = -0.001; k.shadow.normalBias = 0.012; const f = new T.DirectionalLight('#8fa6c8', 0.9); f.position.set(3, 1, -2); c.add(k, f, new T.HemisphereLight('#dfe3ec', '#5a4a38', 0.8));
   const chao = new T.Mesh(new T.CircleGeometry(20, 60).rotateX(-Math.PI / 2).translate(0, -1.052, 0), new T.MeshStandardMaterial({color: '#2a251d', roughness: 1})); chao.receiveShadow = true; c.add(chao);
-  const R = talha(ns, fim, ru); medidas.push(nome + ' ' + desencontro(R).toFixed(2)); console.log(nome + ' erro médio ' + (R.erro.reduce((a, b) => a + b, 0) / FILAS).toFixed(2)); const pronta = pinta(malha(R), R, tinta), viva = cru.clone(); for(const q in viva.attributes) viva.attributes[q].usage = T.DynamicDrawUsage; const m = new T.Mesh(viva, barro); m.castShadow = m.receiveShadow = true; c.add(m);
+  const R = talha(ns, fim); medidas.push(nome + ' ' + desencontro(R).toFixed(2)); const pronta = pinta(malha(R), R, tinta), viva = cru.clone(); for(const q in viva.attributes) viva.attributes[q].usage = T.DynamicDrawUsage; const m = new T.Mesh(viva, barro); m.castShadow = m.receiveShadow = true; c.add(m);
   const fio = new T.Mesh(new T.TorusGeometry(1.0, 0.006, 8, 90).rotateX(Math.PI / 2), new T.MeshBasicMaterial({color: '#e9c46a'})); c.add(fio);
   const d = document.createElement('div'); d.innerHTML = `<b>${nome}</b><small>${sub}</small>`; document.getElementById('nomes').append(d); return {c, m, R, pronta, viva, fio, d, feito: 0}; });
 console.log('desencontro: ' + medidas.join(' | '));
 function ate(x){ for(const s of cenas){ const alvo = Math.round(x * LIN), de = s.feito; if(alvo === de) continue; const fonte = alvo > de ? s.pronta : cru, a0 = Math.min(de, alvo) * LC, b0 = Math.max(de, alvo) * LC; for(const q of ['position', 'normal', 'color', 'brilho']){ const z = cru.attributes[q].itemSize, a = a0 * z, b = b0 * z; s.viva.attributes[q].array.set(fonte.attributes[q].array.subarray(a, b), a); s.viva.attributes[q].needsUpdate = true; } s.feito = alvo; s.fio.visible = alvo < LIN; s.fio.position.y = -1.05 + 2.1 * x; } }
 const cam = new T.PerspectiveCamera(30, 1, 0.1, 50); let fixo = /parado/.test(location.hash) || matchMedia('(prefers-reduced-motion: reduce)').matches, giro = 0.5, alto = 0.34, arrasta = null, ult = 0, meio = location.hash.match(/em=([\d.]+)/), x = meio ? +meio[1] : fixo ? 1 : 0; const TEMPO = 24;
-const bt = [...document.querySelectorAll('[data-t]')], marca = () => bt.forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tinta)); marca(); bt.forEach(b => { b.onclick = () => { tinta = b.dataset.t; marca(); ate(0); for(const s of cenas) pinta(s.pronta, s.R, tinta); }; });
+const bt = [...document.querySelectorAll('[data-t]')], marca = () => bt.forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tinta)); marca(); bt.forEach(b => { b.onclick = () => { tinta = b.dataset.t; marca(); pinta(cru, null, tinta); for(const s of cenas){ pinta(s.pronta, s.R, tinta); for(const q of ['color', 'brilho']){ s.viva.attributes[q].array.set(cru.attributes[q].array); s.viva.attributes[q].needsUpdate = true; } s.viva.attributes.position.array.set(cru.attributes.position.array); s.viva.attributes.normal.array.set(cru.attributes.normal.array); s.feito = 0; } }; });
 document.getElementById('de-novo').onclick = () => { meio = null; x = 0; }; document.getElementById('pronto').onclick = () => { meio = null; x = 1; };
 R3.domElement.onpointerdown = e => { arrasta = [e.clientX, e.clientY]; R3.domElement.setPointerCapture(e.pointerId); }; R3.domElement.onpointerup = () => { arrasta = null; };
 R3.domElement.onpointermove = e => { if(!arrasta) return; giro += (e.clientX - arrasta[0]) * 0.008; alto = Math.max(0.05, Math.min(1.35, alto + (e.clientY - arrasta[1]) * 0.006)); arrasta = [e.clientX, e.clientY]; };
 function quadro(t){ const dt = Math.min(50, t - ult) / 1000; ult = t; if(!meio) x = Math.min(1, x + dt / TEMPO); ate(x); if(!arrasta && !fixo) giro += dt * (x < 1 ? 1.1 : 0.22);   // gira mais rápido enquanto corta, como num torno
-  const W = innerWidth, H = innerHeight - 58, cols = W > H ? 3 : 2, w = W / cols, h = H / (6 / cols); R3.setPixelRatio(Math.min(2, devicePixelRatio)); R3.setSize(W, innerHeight, false);
-  cenas.forEach(({c, m, d}, i) => { const X = i % cols * w, y = Math.floor(i / cols) * h, by = innerHeight - y - h; d.style.cssText = `left:${X}px;top:${y}px;width:${w}px`; R3.setViewport(X, by, w, h); R3.setScissor(X, by, w, h); m.rotation.y = giro; const r = 5.7 * Math.max(1, 1.05 * h / w); cam.aspect = w / h; cam.position.set(0, Math.sin(alto) * r, Math.cos(alto) * r); cam.lookAt(0, 0.12, 0); cam.updateProjectionMatrix(); R3.render(c, cam); });
+  const W = innerWidth, H = innerHeight - 58, cols = W > H ? 3 : 1, w = W / cols, h = H / (3 / cols); R3.setPixelRatio(Math.min(2, devicePixelRatio)); R3.setSize(W, innerHeight, false);
+  cenas.forEach(({c, m, d}, i) => { const X = i % cols * w, y = Math.floor(i / cols) * h, by = innerHeight - y - h; d.style.cssText = `left:${X}px;top:${y}px;width:${w}px`; R3.setViewport(X, by, w, h); R3.setScissor(X, by, w, h); m.rotation.y = giro; const r = Math.max(5.3, 4.15 * h / w); c.fog.near = r + 0.8; c.fog.far = r + 5.5; cam.aspect = w / h; cam.position.set(0, Math.sin(alto) * r, Math.cos(alto) * r); cam.lookAt(0, 0.12, 0); cam.updateProjectionMatrix(); R3.render(c, cam); });
   requestAnimationFrame(quadro); }
 requestAnimationFrame(quadro);
 </script></body></html>
