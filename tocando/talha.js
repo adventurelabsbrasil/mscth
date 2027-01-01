@@ -10,23 +10,25 @@ export const bloco = a => { const c = Math.abs(Math.cos(a)), s = Math.abs(Math.s
 const envelope = (n, t) => t < n.t0 ? 0 : Math.min(1, (t - n.t0) / 0.03) * Math.exp(-(t - n.t0) / 2) * (t > n.t1 ? Math.exp(-(t - n.t1) / 0.2) : 1), hz = m => 440 * 2 ** ((m - 69) / 12);
 const alisa = (v, s) => { const r = Math.ceil(s * 2.5), g = []; for(let k = -r; k <= r; k++) g.push(Math.exp(-k * k / (2 * s * s))); return v.map((_, i) => { let a = 0, w = 0; for(let k = -r; k <= r; k++){ const q = v[i + k]; if(q !== undefined){ a += q * g[k + r]; w += g[k + r]; } } return a / w; }); };
 
+// nome = true: para dar nome (e cor) ao acorde, prefere uma fundamental que também seja uma das notas tocadas
 // melhor fundamental para {f, w}: uma oitava de candidatos (49 a 98 Hz), depois ajuste fino
-export function fundamental(sons, antes){ let m = 1e9, b = 65.4; const tot = sons.reduce((a, x) => a + x.w, 0) || 1;
-  for(let c = 0; c < 1200; c += 10){ const f0 = 49 * 2 ** (c / 1200); let e = 0; for(const {f, w} of sons){ const r = f / f0, d = r - Math.round(r); e += w * (d * d + 0.004 * Math.log2(r)); } e /= tot; if(antes && Math.abs(Math.log2(f0 / antes)) < 0.012) e -= 0.008; if(e < m){ m = e; b = f0; } }
+export function fundamental(sons, antes, nome = false){ let m = 1e9, b = 65.4; const tot = sons.reduce((a, x) => a + x.w, 0) || 1;
+  for(let c = 0; c < 1200; c += 10){ const f0 = 49 * 2 ** (c / 1200); let e = 0; for(const {f, w} of sons){ const r = f / f0, d = r - Math.round(r); e += w * (d * d + 0.004 * Math.log2(r) + (nome && !Number.isInteger(Math.log2(Math.max(1, Math.round(r)))) ? 0.012 : 0)); } e /= tot; if(antes && Math.abs(Math.log2(f0 / antes)) < 0.012) e -= 0.008; if(e < m){ m = e; b = f0; } }
   let n = 0, d = 0; for(const {f, w} of sons){ const k = Math.max(1, Math.round(f / b)); n += w * k * f; d += w * k * k; } return d ? n / d : b; }
 
 export function talha(ns, fim, ruido = null){
   const volta = fim / FILAS, alturas = [...new Set(ns.map(n => n.midi))], W = alturas.map(m => { const v = new Array(FILAS).fill(0); for(const n of ns) if(n.midi === m) for(let i = Math.max(0, Math.floor(n.t0 / volta)); i < Math.min(FILAS, (n.t1 + 1) / volta); i++) for(let q = 0; q < 6; q++) v[i] += n.vel * envelope(n, (i + (q + 0.5) / 6) * volta) / 6; return alisa(v, 7); });
-  const forca = Array.from({length: FILAS}, (_, i) => W.reduce((a, v) => a + v[i], 0)), mx = Math.max(...forca), lenta = alisa(forca, 9), fase = alturas.map(() => 0), R = new Float32Array(FILAS * COLS), RE = [], IM = []; let f0 = 0;
+  const forca = Array.from({length: FILAS}, (_, i) => W.reduce((a, v) => a + v[i], 0)), mx = Math.max(...forca), lenta = alisa(forca, 9), fase = alturas.map(() => 0), R = new Float32Array(FILAS * COLS), RE = [], IM = [], erros = new Array(FILAS).fill(0), fund = new Array(FILAS).fill(0); let f0 = 0, nomeF = 0;
   for(let i = 0; i < FILAS; i++){ const re = new Float32Array(K + 1), im = new Float32Array(K + 1), sons = []; alturas.forEach((m, a) => { if(W[a][i] > 0.004 * mx) sons.push({f: hz(m), w: W[a][i], a}); });
     if(sons.length) f0 = fundamental(sons, f0);
-    for(const {f, w, a} of sons){ const r = f / f0, k = Math.max(1, Math.min(K, Math.round(r))); const erro = r - k; fase[a] += TAU * Math.sign(erro) * Math.min(0.5, (Math.abs(erro) / 0.25) ** 2 * 0.3); const A = w / forca[i] * (4 / k) ** 0.5; re[k] += A * Math.cos(fase[a]); im[k] += A * Math.sin(fase[a]); }   // grave corta fundo e largo; agudo, raso e fino
+    for(const {f, w, a} of sons){ const r = f / f0, k = Math.max(1, Math.min(K, Math.round(r))); const erro = r - k; erros[i] += w / forca[i] * Math.min(1, Math.abs(erro) / 0.25); fase[a] += TAU * Math.sign(erro) * Math.min(0.5, (Math.abs(erro) / 0.25) ** 2 * 0.3); const A = w / forca[i] * (4 / k) ** 0.5; re[k] += A * Math.cos(fase[a]); im[k] += A * Math.sin(fase[a]); }   // grave corta fundo e largo; agudo, raso e fino
     if(ruido) for(let k = 1; k <= K; k++){ const A = 1.5 * ruido() / Math.sqrt(K), q = TAU * ruido(); re[k] = A * Math.cos(q); im[k] = A * Math.sin(q); }   // chiado: todas as ondas, sorteadas a cada volta
-    RE.push(re); IM.push(im); }
+    if(ruido) erros[i] = 1; fund[i] = ruido || !sons.length ? 0 : nomeF = fundamental(sons, nomeF, true); RE.push(re); IM.push(im); }
   const passa = Z => { const out = Z.map(() => new Float32Array(K + 1)); for(let k = 1; k <= K; k++) alisa(Z.map(v => v[k]), LAMINA).forEach((x, i) => { out[i][k] = x; }); return out; }, ZR = passa(RE), ZI = passa(IM);
   for(let i = 0; i < FILAS; i++){ const re = ZR[i], im = ZI[i], fo = forca[i] / mx, toca = 1 - Math.exp(-fo * 30);
     for(let j = 0; j < COLS; j++){ const a = j / COLS * TAU; let d = 0; for(let k = 1; k <= K; k++) if(re[k] || im[k]) d += re[k] * Math.cos(k * a) + im[k] * Math.sin(k * a);
       const fundo = 0.02 + 0.2 * (lenta[i] / mx) ** 1.5 + 0.21 * (0.45 + 0.55 * fo) * (1 + d), b = bloco(a); R[i * COLS + j] = b + (Math.min(b, 0.74 - 0.56 * Math.tanh(Math.max(0, fundo) / 0.56)) - b) * toca; } }
+  R.erro = alisa(erros, 4); R.fund = fund; R.toca = forca.map(f => 1 - Math.exp(-f / mx * 30));   // para a pintura: 0 = harmonia exata, 1 = nada combina
   return R;
 }
 // quanto um corte erra o da volta anterior, relativo ao tamanho dos cortes (0 = tudo alinhado)
