@@ -225,7 +225,30 @@
   /* lissajous */
   #lj-tabs button,#lj-tabs2 button{text-transform:none;letter-spacing:0.04em}
   .lj-wrap{border:1px solid var(--line);padding:14px 12px 14px;display:flex;flex-direction:column;align-items:center}
-  .cat-tabs#lj-actions{grid-template-columns:repeat(3,1fr)}
+  .cat-tabs#lj-actions,.cat-tabs#lj-tipo,.cat-tabs#lj3-actions{grid-template-columns:repeat(3,1fr)}
+  #lj3-linha button,#lj3-inv button{text-transform:none;letter-spacing:0.02em}
+  #lj3-linha button{border-right:1px solid var(--line)}
+  #lj3-inv button{border-bottom:none}
+  #lj3-inv button:not(:last-child){border-right:1px solid var(--line)}
+  #lj3-linha button:nth-child(7n),#lj3-linha button:last-child{border-right:none}
+  #lj3-linha button:nth-last-child(n+8){border-bottom:1px solid var(--line)}
+  #lj3-linha button small{display:block;font-size:9px;font-weight:500;letter-spacing:0}
+  #lj3-canvas{background:#050506;touch-action:pan-y;cursor:grab}
+  #lj3-canvas:active{cursor:grabbing}
+  .lj3-palco{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%}
+  .lj3-forma{position:relative;flex:0 1 480px;min-width:0}
+  .lj3-forma p{position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:12px;color:#9a9a94;pointer-events:none}
+  #lj3-conta{flex:1 1 260px;max-width:480px;min-width:0;height:480px;background:#050506;display:block}
+  @media(max-width:640px){#lj3-conta{flex-basis:100%;height:400px}}
+  .lj3-notas{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+  .lj3-notas button,.lj3-modos button{font-family:inherit;font-size:11px;font-weight:600;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:6px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+  .lj3-notas i{width:9px;height:9px;border-radius:50%;flex:none}
+  .lj3-notas button[aria-pressed="false"]{color:var(--mute);border-color:var(--soft);text-decoration:line-through}
+  .lj3-modos{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin-top:10px}
+  .lj3-modos div{display:flex}.lj3-modos button+button{border-left:none}
+  .lj3-modos button{color:var(--mute);background:var(--softer)}
+  .lj3-modos button[aria-pressed="true"]{color:var(--ink);background:var(--bg)}
+  #lj3 [hidden],[data-lj][hidden]{display:none}
   .lj-canvas{width:100%;max-width:480px;aspect-ratio:1;display:block}
   .lj-info{margin-top:10px;width:100%;text-align:center;font-size:12px;font-weight:600;color:var(--ink);line-height:1.5}
   .lj-info .k{font-size:9px;font-weight:500;letter-spacing:0.14em;text-transform:uppercase;color:var(--mute);margin-right:6px}
@@ -1147,7 +1170,13 @@
       <button class="help-btn" data-help="12" aria-label="ajuda">?</button>
     </div>
   </div>
-  <p class="sec-desc">duas notas soando juntas, uma no eixo horizontal e outra no vertical: o ponto desenha a <em>forma do intervalo</em>. razões simples (oitava 2:1, quinta 3:2) fecham figuras limpas; dissonâncias viram novelos. no temperamento igual a quinta não é exatamente 3:2 — a figura <em>gira</em>, e a velocidade do giro é o batimento que você ouve. troque para afinação justa e ela para. ouça de três jeitos: <em>juntas</em> (harmônico), <em>subindo</em> e <em>descendo</em> (melódico) — a figura é a mesma, porque a razão é a mesma; muda o que o ouvido acompanha. segure 2 notas no piano de baixo pra ver o intervalo que você está tocando.</p>
+  <p class="sec-desc">duas notas soando juntas, uma no eixo horizontal e outra no vertical: o ponto desenha a <em>forma do intervalo</em>. razões simples (oitava 2:1, quinta 3:2) fecham figuras limpas; dissonâncias viram novelos. no temperamento igual a quinta não é exatamente 3:2 — a figura <em>gira</em>, e a velocidade do giro é o batimento que você ouve. troque para afinação justa e ela para. ouça de três jeitos: <em>juntas</em> (harmônico), <em>subindo</em> e <em>descendo</em> (melódico) — a figura é a mesma, porque a razão é a mesma; muda o que o ouvido acompanha. segure 2 notas no piano de baixo pra ver o intervalo que você está tocando. com três ou quatro notas, na aba <em>acorde</em>, a figura vira um objeto em 3D.</p>
+  <div class="cat-tabs" id="lj-tipo" role="group" aria-label="o que desenhar">
+    <button data-ljtipo="iv" class="active" title="duas notas, uma em cada eixo">intervalo</button>
+    <button data-ljtipo="ac" title="três ou quatro notas: a figura ganha profundidade">acorde · 3D</button>
+    <button data-ljtipo="fib" title="acordes feitos com números vizinhos da sequência de Fibonacci">fibonacci · 3D</button>
+  </div>
+  <div data-lj="iv">
   <div class="cat-tabs" id="lj-tabs"></div>
   <div class="cat-tabs" id="lj-tabs2" title="intervalos compostos: simples + oitava"></div>
   <div class="lj-wrap">
@@ -1159,6 +1188,28 @@
       <button data-ljdir="down" title="intervalo melódico descendente: tônica, depois a nota de baixo">▶ descendo ↓</button>
     </div>
     <button class="cs-chip" data-cs-open="tune">afinação <b data-cs-show="tune">igual · 12-TET</b> · mudar no console do piano</button>
+  </div>
+  </div>
+  <div data-lj="3d" id="lj3" hidden>
+  <div class="cat-tabs rp-row" id="lj3-linha" role="group" aria-label="acorde"></div>
+  <div class="cat-tabs rp-row" id="lj3-inv" role="group" aria-label="posição do acorde"></div>
+  <div class="lj-wrap">
+    <div class="lj3-palco">
+      <div class="lj3-forma"><canvas class="lj-canvas" id="lj3-canvas" width="720" height="720" role="img" aria-label="Forma do acorde em 3D. Arraste para girar."></canvas><p id="lj3-espera">toque um acorde: a forma nasce com o som</p></div>
+      <canvas id="lj3-conta" role="img" aria-label="A conta do instante: a onda e o valor de cada nota, e para onde cada uma empurra o ponto."></canvas>
+    </div>
+    <div class="lj3-notas" id="lj3-notas" role="group" aria-label="ligar e desligar cada nota"></div>
+    <div class="lj-info" id="lj3-info"></div>
+    <div class="cat-tabs" id="lj3-actions" style="margin-top:10px;width:100%;--cols:3;--cols-m:3" role="group" aria-label="como ouvir">
+      <button data-lj3="junto">▶ juntas</button>
+      <button data-lj3="arpejo">▶ uma a uma</button>
+      <button data-lj3="seq" title="toca todos os desta linha, um depois do outro">▶ todos em sequência</button>
+    </div>
+    <div class="lj3-modos">
+      <div role="group" aria-label="afinação do acorde" id="lj3-afin"><button data-lj3afin="pura" title="as notas na razão exata: a forma fica parada">afinação pura</button><button data-lj3afin="app" title="a afinação escolhida no console do piano">a do console</button></div>
+      <div role="group" aria-label="quanto desenhar"><button data-lj3rastro="0">uma volta</button><button data-lj3rastro="1" title="0,37 s de som, com o volume caindo">som morrendo</button></div>
+    </div>
+  </div>
   </div>
 </section>
 <section data-section-id="orbits">
@@ -1356,6 +1407,8 @@
 </div>
 
 <script src="tunel/acorde.js?v=20261227a"></script>
+<script src="tunel/acorde3d.js?v=20270102b"></script>
+<script src="tunel/acorde3d-desenho.js?v=20270102b"></script>
 <script>
 const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']; // id interno (hash, parsing) — para exibir use pcName()
 
@@ -1800,6 +1853,11 @@ const MODAL_DOCS = {
 <p><b>ouvir o batimento</b> — o batimento de uma 5ª, 4ª, 3ª ou 8ª acontece entre <em>harmônicos</em> das duas notas (o 3º da grave com o 2º da aguda, na 5ª). o timbre sintetizado é triangular, só com harmônicos ímpares, então esse batimento quase não se ouve; com o <em>piano de cauda</em> ele aparece.</p>
 <p><b>do teclado</b> — segure duas notas no piano de baixo (ou no círculo) e a figura mostra o intervalo real que você está tocando, oitava incluída.</p>
 <p><b>compostos</b> — a segunda linha traz os intervalos maiores que a oitava: 9ª, 10ª, 11ª, 12ª, 13ª, 15ª. são as <em>extensões</em> dos acordes (add9, m11, 13). a razão justa de um composto é a do intervalo simples vezes 2: a 9ª maior é 9:4, a 11ª justa 8:3, a 13ª maior 10:3. a figura fica mais rendada (mais voltas) mas, se a razão é exata, continua fechada.</p>
+<p><b>acorde · 3D</b> — com três notas, cada uma empurra o ponto numa direção e o acorde vira um objeto. o maior é 4:5:6 e fecha em 4 vibrações da nota grave; o menor é 10:12:15 e precisa de 10. com quatro notas o objeto teria <em>quatro dimensões</em>, e a tela mostra a sombra dele. desligue as notas uma a uma e veja a forma voltar a ser figura plana, depois linha. segurar 3 ou 4 notas no piano de baixo também desenha.</p>
+<p><b>o ponto claro</b> — é o som naquele instante, 200 vezes mais lento: o lugar dele é a soma do empurrão de cada nota. uma volta inteira é o acorde se repetindo. ele só corre enquanto o acorde soa; no silêncio fica a forma, e só a câmera gira.</p>
+<p><b>a conta ao lado</b> — cada nota tem a sua onda, com o <em>agora</em> na borda direita e o valor de −1 a +1. em <em>orientação</em>, cada valor vira uma seta na direção daquela nota; as setas emendadas terminam no ponto claro. toque <em>uma a uma</em> para ver a forma nascer: linha, figura plana, objeto.</p>
+<p><b>de onde vem a razão do acorde</b> — é a proporção de números inteiros mais simples em que cada nota fica a até 20 cents do piano. a forma mostra se a razão é <em>simples</em>, não se o acorde é tenso: o diminuto sai 5:6:7, quase tão limpo quanto o maior, e mesmo assim o ouvido o sente instável.</p>
+<p><b>fibonacci · 3D</b> — 2:3:5 e 3:5:8 são o acorde maior em posições abertas. 5:8:13 e 8:13:21 já saem das teclas. no limite está a proporção 1:φ:φ², que não é razão de inteiros: o desenho <b>nunca fecha</b>. como em todos eles a nota de cima é a soma das duas de baixo, os cinco moram na mesma superfície, e cada passo cobre mais dela.</p>
 ` },
   '13': { title:'13 · órbitas · o intervalo como sistema solar', body:`
 <p><b>frequência = velocidade angular</b> — uma nota de 440 Hz é algo que dá 440 voltas por segundo. um planeta é algo que dá uma volta por ano. a matemática é a mesma; muda só a escala de tempo. aqui cada nota vira um planeta orbitando a tônica, e o giro é desacelerado até o olho acompanhar.</p>
@@ -1951,13 +2009,17 @@ function centsOff(interval){
 }
 
 function playPitchAt(intervalFromTonic, octaveOffset, absTime, dur, vol){
+  playHzAt(60 + tonic + intervalFromTonic + octaveOffset*12, pitchHz(intervalFromTonic, octaveOffset), absTime, dur, vol);
+}
+// midi escolhe a amostra do piano; hz é a altura que soa (pode cair fora das teclas)
+function playHzAt(midi, hz, absTime, dur, vol){
   if(!audioCtx) return;
   dur = dur || 0.55; vol = vol || 0.18;
-  if(pianoNote(60 + tonic + intervalFromTonic + octaveOffset*12, pitchHz(intervalFromTonic, octaveOffset), absTime, dur, vol)) return;
+  if(pianoNote(midi, hz, absTime, dur, vol)) return;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
   osc.type = 'triangle';
-  osc.frequency.value = pitchHz(intervalFromTonic, octaveOffset);
+  osc.frequency.value = hz;
   gain.gain.setValueAtTime(0, absTime);
   gain.gain.linearRampToValueAtTime(vol, absTime+0.018);
   gain.gain.exponentialRampToValueAtTime(0.001, absTime+dur);
@@ -5015,7 +5077,7 @@ function renderSpectrumStrip(){
   if(!cv) return;
   const sec = document.querySelector('section[data-section-id="radial-piano"]');
   if(sec && 'IntersectionObserver' in window){
-    new IntersectionObserver(function(es){ rp3dVisible = es[0].isIntersecting; }).observe(sec);
+    new IntersectionObserver(function(es){ rp3dVisible = es[es.length - 1].isIntersecting; }).observe(sec);
   } else rp3dVisible = true;
   // arrastar gira; clicar (sem arrastar) toca a tecla da frente
   let down = false, lastX = 0, moved = 0;
@@ -5188,8 +5250,169 @@ function ljDraw(now){
   }
 }
 
+// ---- acorde em 3D: a mesma ideia com 3 ou 4 notas. conta em tunel/acorde3d.js, desenho em tunel/acorde3d-desenho.js
+// [sufixo da cifra, letras acima da fundamental, semitons (só quando a posição não é a da lista de acordes)]
+const LJ3_ACORDES = [['',[0,2,4]],['m',[0,2,4]],['+',[0,2,4]],['°',[0,2,4]],['sus2',[0,1,4]],['sus4',[0,3,4]],['7M',[0,2,4,6]],
+  ['7',[0,2,4,6]],['m7',[0,2,4,6]],['m(7M)',[0,2,4,6]],['m7(♭5)',[0,2,4,6]],['°7',[0,2,4,6]],['6',[0,2,4,5]],['add9',[0,2,4,1],[0,4,7,14]]];
+const LJ3_ROTULO = {'': 'maior', 'm': 'menor', '+': 'aum.', '°': 'dim.'};
+const LJ3_POS = ['fundamental', '1ª inversão', '2ª inversão', '3ª inversão'];
+let ljTipo = 'iv', lj3Sel = 0, lj3Inv = 0, lj3Fib = 0, lj3Pura = true, lj3Rastro = false, lj3Mudas = new Set();
+let lj3Vivo = null;            // últimas 3 ou 4 notas seguradas juntas no piano; um botão da seção apaga
+let lj3Desenho, lj3Giro = 0.62, lj3Inclina = 0.42, lj3Ant = 0, lj3Tempo = REDUCED_MOTION ? 0.35 : 0, lj3Solta = 0, lj3Seq = null, lj3Toque = 0, lj3Soa = 0; // lj3Soa: até quando o acorde soa (ms)
+
+// o que está na tela: {midis, nomes, titulo, ac}
+function lj3Atual(){
+  const raiz = pcNote(tonic);
+  if(lj3Vivo){
+    const m = lj3Vivo, ch = identifyChord(Array.from(new Set(m.map(function(x){ return x % 12; }))), m[0] % 12);
+    return { midis: m, nomes: m.map(function(x){ return pcName(x); }), titulo: ch ? ch.displayName : 'sem cifra', vivo: true, ac: Acorde3D.porFrequencias(m, m.map(midiToFreq)) };
+  }
+  if(ljTipo === 'fib'){
+    const ac = Acorde3D.fibonacci(lj3Fib, tonicFreq()), exato = ac.f.map(function(f){ return 69 + 12 * Math.log2(f / a4Hz); });
+    return { midis: exato.map(Math.round), titulo: '', ac: ac, nomes: exato.map(function(x){ // fora do piano: tecla mais próxima e a distância
+      const c = Math.round((x - Math.round(x)) * 100); return pcName(Math.round(x)) + (Math.abs(c) > 20 ? ' ' + (c > 0 ? '+' : '−') + Math.abs(c) + '¢' : ''); }) };
+  }
+  const A = LJ3_ACORDES[lj3Sel], semis = A[2] || acordeDef(A[0])[1], v = Acorde3D.inverte(semis, lj3Inv);
+  const midis = v.map(function(x){ return 60 + tonic + x[0]; }), hz = v.map(function(x){ return pitchHz(x[0]); });
+  const nomes = v.map(function(x){ return noteAt(raiz.letter + A[1][x[1]], tonic + semis[x[1]]).name; });
+  return { midis: midis, nomes: nomes, titulo: raiz.name + A[0] + (lj3Inv ? '/' + nomes[0] : ''), ac: lj3Pura ? Acorde3D.porRazao(midis, hz[0]) : Acorde3D.porFrequencias(midis, hz) };
+}
+
+// a forma nasce com o som. lj3Pauta: qual acorde soou e quando cada nota entrou; lj3Nivel: quanto de cada nota já está no desenho
+let lj3Pauta = { chave: '', ini: [] }, lj3Nivel = new Map(), lj3Ecos = [];
+function lj3Chave(x){ return ljTipo + (x.vivo ? 'v' : '') + x.midis.join() + ':' + x.ac.p.join(); }
+function lj3Play(arpejo){
+  if(!ensureAudio()) return;
+  const x = lj3Atual(), t0 = audioCtx.currentTime + 0.03, passo = arpejo ? 0.9 : 0, soam = x.midis.length - lj3Mudas.size, fim = passo * Math.max(0, soam - 1) + 2;
+  const chave = lj3Chave(x), ini = []; let j = 0;
+  x.ac.f.forEach(function(f, i){ if(lj3Mudas.has(i)){ ini.push(Infinity); return; } const d = passo * j++; ini.push(performance.now() + 30 + d * 1000); playHzAt(x.midis[i], f, t0 + d, fim - d, 0.11); });
+  if(arpejo || chave !== lj3Pauta.chave){ lj3Nivel.clear(); if(!REDUCED_MOTION) lj3Tempo = 0; }
+  lj3Pauta = { chave: chave, ini: ini };
+  const teclas = x.midis.filter(function(_, i){ return !lj3Mudas.has(i); });
+  lj3Ecos.forEach(clearTimeout); lj3Ecos = [];
+  if(!arpejo) pianoEchoMidiList(teclas, fim * 800);
+  else teclas.forEach(function(_, k){ lj3Ecos.push(setTimeout(function(){ pianoEchoMidiList(teclas.slice(0, k + 1), k < teclas.length - 1 ? passo * 1000 + 60 : 1600); }, k * passo * 1000)); });
+  lj3Toque = performance.now(); lj3Soa = lj3Toque + fim * 1000;
+}
+function lj3ParaSeq(){ clearTimeout(lj3Seq); lj3Seq = null; }
+function lj3Escolhe(i){ lj3Vivo = null; lj3Mudas.clear(); if(ljTipo === 'fib') lj3Fib = i; else { lj3Sel = i; lj3Inv = Math.min(lj3Inv, LJ3_ACORDES[i][1].length - 1); } renderLj3(); }
+function lj3Sequencia(i){
+  if(i >= (ljTipo === 'fib' ? Acorde3D.FIBONACCI : LJ3_ACORDES).length){ lj3ParaSeq(); renderLj3(); return; }
+  lj3Seq = setTimeout(function(){ lj3Sequencia(i + 1); }, 2400);
+  lj3Escolhe(i); lj3Play();
+}
+
+function renderLj3(){
+  const sec = document.getElementById('lj3'), linha = document.getElementById('lj3-linha'), inv = document.getElementById('lj3-inv');
+  if(!sec) return;
+  document.querySelectorAll('[data-ljtipo]').forEach(function(b){ b.classList.toggle('active', b.dataset.ljtipo === ljTipo); });
+  sec.hidden = ljTipo === 'iv'; document.querySelector('[data-lj="iv"]').hidden = ljTipo !== 'iv';
+  if(ljTipo === 'iv') return;
+  const fib = ljTipo === 'fib', foco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.lj3k : null;
+  const botao = function(pai, k, txt, sub, on, fn){
+    const b = document.createElement('button'); b.dataset.lj3k = k; b.textContent = txt;
+    if(sub){ const s = document.createElement('small'); s.textContent = sub; b.appendChild(s); }
+    if(on) b.classList.add('active'); b.setAttribute('aria-pressed', !!on); b.addEventListener('click', fn); pai.appendChild(b);
+  };
+  linha.innerHTML = ''; inv.innerHTML = '';
+  linha.style.setProperty('--cols', fib ? 5 : 7); linha.style.setProperty('--cols-m', fib ? 5 : 7);
+  const raiz = pcNote(tonic).name;
+  if(fib) Acorde3D.FIBONACCI.forEach(function(F, i){ botao(linha, 'f' + i, i < 4 ? F.nome : 'ouro', i < 4 ? '' : F.nome, !lj3Vivo && i === lj3Fib, function(){ lj3ParaSeq(); lj3Escolhe(i); lj3Play(); }); });
+  else LJ3_ACORDES.forEach(function(A, i){ botao(linha, 'a' + i, LJ3_ROTULO[A[0]] || A[0], '', !lj3Vivo && i === lj3Sel, function(){ lj3ParaSeq(); lj3Escolhe(i); lj3Play(); }); linha.lastChild.title = raiz + A[0] + ' · ' + acordeDef(A[0])[3]; });
+  inv.hidden = fib;
+  if(!fib){
+    const n = LJ3_ACORDES[lj3Sel][1].length; inv.style.setProperty('--cols', n); inv.style.setProperty('--cols-m', n);
+    for(let k = 0; k < n; k++) botao(inv, 'i' + k, LJ3_POS[k], '', !lj3Vivo && k === lj3Inv, function(){ lj3ParaSeq(); lj3Inv = k; lj3Escolhe(lj3Sel); lj3Play(); });
+  }
+  document.getElementById('lj3-afin').hidden = fib || !!lj3Vivo;
+  sec.querySelectorAll('[data-lj3afin]').forEach(function(b){ b.setAttribute('aria-pressed', (b.dataset.lj3afin === 'pura') === lj3Pura); });
+  sec.querySelectorAll('[data-lj3rastro]').forEach(function(b){ b.setAttribute('aria-pressed', (b.dataset.lj3rastro === '1') === lj3Rastro); });
+  sec.querySelector('[data-lj3="seq"]').textContent = lj3Seq ? '■ parar' : '▶ todos em sequência';
+  const x = lj3Atual(), nt = document.getElementById('lj3-notas'); nt.innerHTML = '';
+  x.midis.forEach(function(m, i){
+    const b = document.createElement('button'), c = document.createElement('i'); c.style.background = specColor(m % 12);
+    b.dataset.lj3k = 'n' + i; b.append(c, x.nomes[i]); b.setAttribute('aria-pressed', !lj3Mudas.has(i));
+    b.addEventListener('click', function(){ if(lj3Mudas.has(i)) lj3Mudas.delete(i); else lj3Mudas.add(i); renderLj3(); lj3Play(); });
+    nt.appendChild(b);
+  });
+  if(foco){ const b = sec.querySelector('[data-lj3k="' + foco + '"]'); if(b) b.focus({ preventScroll: true }); }
+  lj3Texto(x);
+}
+
+function lj3Texto(x){
+  const ac = x.ac, n = x.midis.length, k = n - lj3Mudas.size, desafina = Math.max.apply(null, ac.desvio.map(Math.abs)) > 1e-6;
+  const k_ = function(t){ return '<span class="k">' + t + '</span>'; };
+  let h;
+  if(k === 0) h = 'sem nota, não há desenho';
+  else if(k === 1) h = k_('1 nota') + 'o ponto só vai e volta: uma linha';
+  else if(k === 2) h = k_('2 notas') + 'uma figura plana, a mesma da aba intervalo';
+  else if(ljTipo === 'fib' && !lj3Vivo){
+    h = ac.voltas > 1 ? k_('acorde de ouro') + '<b>1 : φ : φ²</b> · nunca fecha<br>φ ≈ 1,618 é o número mais difícil de alcançar com frações. aqui estão as primeiras ' + ac.voltas + ' vibrações da nota grave, sobre a mesma superfície dos outros quatro.'
+      : k_('fibonacci') + '<b>' + ac.p.join(' : ') + '</b> · fecha em ' + ac.p[0] + ' vibrações da nota grave<br>' + ac.p[0] + ' + ' + ac.p[1] + ' = ' + ac.p[2] + ': as duas notas de baixo somadas dão a de cima. ' + (lj3Fib < 2 ? 'soa como ' + pcName(tonic) + ' maior' + (lj3Fib ? ', com ' + x.nomes[0] + ' no baixo.' : ' aberto.') : 'já sai das teclas do piano.');
+  } else {
+    h = k_(x.vivo ? 'do piano' : 'acorde') + x.titulo + ' · ' + (desafina ? 'perto de ' : '') + '<b>' + ac.p.join(' : ') + '</b> · ' + (desafina ? 'fecharia' : 'fecha') + ' em ' + ac.p[0] + ' vibrações da nota grave';
+    if(desafina) h += '<br>as notas estão um pouco longe dessa razão, então a forma escorrega · <b>câmera lenta ×1/' + ACORDE3D_LENTO + '</b>';
+    if(n === 4 && k === 4) h += '<br>quatro notas pedem quatro dimensões: aqui você vê a sombra em 3D.';
+  }
+  document.getElementById('lj3-info').innerHTML = h;
+}
+
+// acorde do piano: 3 ou mais notas seguradas juntas assumem o desenho e ficam até o próximo botão
+function lj3OlhaPiano(){
+  const m = Array.from(kbActiveNotes.keys()).sort(function(a, b){ return a - b; }).slice(0, 4);
+  if(m.length < 3) { lj3Solta = 0; return; }
+  const chave = m.join();
+  if(chave === lj3Solta) return;
+  if(lj3Vivo && lj3Solta && m.length < lj3Vivo.length && m.every(function(x){ return lj3Vivo.indexOf(x) >= 0; })) return; // soltando: não troca de acorde a cada dedo
+  lj3Solta = chave; lj3ParaSeq(); lj3Vivo = m; lj3Mudas.clear(); lj3Toque = performance.now(); renderLj3();
+  Array.from(lj3Nivel.keys()).forEach(function(x){ if(m.indexOf(x) < 0) lj3Nivel.delete(x); });
+  lj3Pauta = { chave: lj3Chave(lj3Atual()), ini: m.map(function(x){ return lj3Nivel.has(x) ? 0 : lj3Toque; }) };
+}
+
+function lj3Draw(now){
+  const cv = document.getElementById('lj3-canvas');
+  if(lj3Desenho === undefined){
+    lj3Desenho = acorde3dDesenho(cv);
+    if(!lj3Desenho){ cv.hidden = true; const a = document.createElement('p'); a.className = 'lj-info'; a.textContent = 'este navegador não desenha em 3D (falta WebGL 2). o som e as razões continuam valendo.'; cv.after(a); }
+  }
+  lj3OlhaPiano();
+  const dt = Math.min(0.1, (now - lj3Ant) / 1000); lj3Ant = now;
+  // o tempo do desenho é o tempo do som: no silêncio o ponto some e a forma para de escorregar; só a câmera gira
+  if(lj3Vivo && lj3Vivo.some(function(m){ return kbActiveNotes.has(m); })) lj3Soa = Math.max(lj3Soa, now + 700);
+  const som = REDUCED_MOTION ? 0 : Math.max(0, Math.min(1, (lj3Soa - now) / 700));
+  if(som) lj3Tempo += dt;
+  if(!REDUCED_MOTION && !lj3Arrasta) lj3Giro += dt * 0.16;
+  const x = lj3Atual(), soou = lj3Chave(x) === lj3Pauta.chave; let entrou = lj3Toque;
+  const ligadas = x.midis.map(function(m, i){
+    const t = soou ? lj3Pauta.ini[i] : Infinity, alvo = t <= now && !lj3Mudas.has(i) ? 1 : 0, n = soou ? lj3Nivel.get(m) || 0 : 0;
+    if(alvo) entrou = Math.max(entrou, t);
+    const novo = REDUCED_MOTION ? alvo : n + (alvo - n) * (1 - Math.exp(-dt / 0.1)); if(soou) lj3Nivel.set(m, novo); return novo;
+  });
+  document.getElementById('lj3-espera').hidden = !lj3Desenho || ligadas.some(function(n){ return n > 0.01; }) || lj3Mudas.size === x.midis.length;
+  const o = { t: lj3Tempo, som: som, rastro: lj3Rastro, ligadas: ligadas, nomes: x.nomes, giro: lj3Giro, inclina: lj3Inclina,
+    cores: x.midis.map(function(m){ return specColor(m % 12).match(/\d+/g).map(function(v){ return v / 255; }); }),
+    forca: REDUCED_MOTION ? 0.9 : 0.8 + 1.5 * Math.exp(-Math.max(0, now - entrou) / 600) }; // o destaque na entrada do som
+  if(lj3Desenho) lj3Desenho(x.ac, o);
+  acorde3dPainel(document.getElementById('lj3-conta'), x.ac, o);
+}
+let lj3Arrasta = null;
+(function initLj3(){
+  const cv = document.getElementById('lj3-canvas'), sec = document.getElementById('lj3');
+  if(!cv) return;
+  document.querySelectorAll('[data-ljtipo]').forEach(function(b){ b.addEventListener('click', function(){ if(ljTipo === b.dataset.ljtipo) return; lj3ParaSeq(); lj3Vivo = null; lj3Mudas.clear(); ljTipo = b.dataset.ljtipo; renderLj3(); }); });
+  sec.querySelectorAll('[data-lj3]').forEach(function(b){ b.addEventListener('click', function(){
+    const era = lj3Seq; lj3ParaSeq();
+    if(b.dataset.lj3 !== 'seq') lj3Play(b.dataset.lj3 === 'arpejo'); else if(!era) { lj3Sequencia(0); return; }
+    renderLj3(); }); });
+  sec.querySelectorAll('[data-lj3afin]').forEach(function(b){ b.addEventListener('click', function(){ lj3Pura = b.dataset.lj3afin === 'pura'; renderLj3(); lj3Play(); }); });
+  sec.querySelectorAll('[data-lj3rastro]').forEach(function(b){ b.addEventListener('click', function(){ lj3Rastro = b.dataset.lj3rastro === '1'; renderLj3(); }); });
+  cv.addEventListener('pointerdown', function(e){ lj3Arrasta = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', function(e){ if(!lj3Arrasta) return; lj3Giro += (e.clientX - lj3Arrasta[0]) * 0.008; lj3Inclina = Math.max(-1.5, Math.min(1.5, lj3Inclina + (e.clientY - lj3Arrasta[1]) * 0.008)); lj3Arrasta = [e.clientX, e.clientY]; });
+  ['pointerup', 'pointercancel'].forEach(function(t){ cv.addEventListener(t, function(){ lj3Arrasta = null; }); });
+})();
+
 function ljLoop(now){
-  if(ljVisible) ljDraw(now);
+  if(ljVisible){ if(ljTipo === 'iv') ljDraw(now); else lj3Draw(now); }
   requestAnimationFrame(ljLoop);
 }
 
@@ -5219,7 +5442,7 @@ function renderLissajousRow(id, list){
   const sec = document.querySelector('section[data-section-id="lissajous"]');
   if(!sec) return;
   if('IntersectionObserver' in window){
-    new IntersectionObserver(function(es){ ljVisible = es[0].isIntersecting; }).observe(sec);
+    new IntersectionObserver(function(es){ ljVisible = es[es.length - 1].isIntersecting; if(!ljVisible && lj3Seq){ lj3ParaSeq(); renderLj3(); } }).observe(sec);
   } else ljVisible = true;
   document.querySelectorAll('#lj-actions [data-ljdir]').forEach(function(b){
     b.addEventListener('click', function(){
@@ -5405,7 +5628,7 @@ function renderOrbitTabs(){
   const sec = document.querySelector('section[data-section-id="orbits"]');
   if(!sec) return;
   if('IntersectionObserver' in window){
-    new IntersectionObserver(function(es){ orVisible = es[0].isIntersecting; }).observe(sec);
+    new IntersectionObserver(function(es){ orVisible = es[es.length - 1].isIntersecting; }).observe(sec);
   } else orVisible = true;
   renderOrbitTabs();
   requestAnimationFrame(orLoop);
@@ -5655,7 +5878,7 @@ function renderChladniTabs(){
   const sec = document.querySelector('section[data-section-id="chladni"]');
   if(!sec) return;
   if('IntersectionObserver' in window){
-    new IntersectionObserver(function(es){ chVisible = es[0].isIntersecting; if(!chVisible) chStopSweep(); }).observe(sec);
+    new IntersectionObserver(function(es){ chVisible = es[es.length - 1].isIntersecting; if(!chVisible) chStopSweep(); }).observe(sec);
   } else chVisible = true;
   sec.querySelectorAll('[data-chtab]').forEach(function(b){
     b.addEventListener('click', function(){ chStopSweep(); chTab = b.dataset.chtab; renderChladniTabs(); });
@@ -6161,6 +6384,7 @@ function renderAll(){
   renderPatternDisplay();
   renderRadialPiano();
   renderLissajousTabs();
+  renderLj3();
   renderOrbitTabs();
   renderChladniTabs();
   renderPatternTabs();
