@@ -13,8 +13,8 @@ async function roda(){
   try{
     [...document.querySelectorAll('#vistas button')].find(b => b.textContent === 'alvo')?.click();
     diz('1. Forma', 'a mesma forma, girando'); await espera(2.2);
-    for(const [n, f] of [['C', 60], ['F', 65], ['G', 67]]) await acorde(n, 'maior: o ponteiro do meio fica 4 horas depois do grosso', [f, f + 4, f + 7]);
-    for(const [n, f] of [['Am', 57], ['Dm', 62], ['Em', 64]]) await acorde(n, 'menor: o do meio chega 1 hora mais cedo', [f, f + 3, f + 7]);
+    for(const [n, f] of [['C', 60], ['F', 65], ['G', 67]]) await acorde(n, 'maior: o ponteiro do meio fica 4 semitons depois do grosso', [f, f + 4, f + 7]);
+    for(const [n, f] of [['Am', 57], ['Dm', 62], ['Em', 64]]) await acorde(n, 'menor: o do meio chega 1 semitom mais cedo', [f, f + 3, f + 7]);
     for(const [n, t] of [['C', 4], ['Cm', 3], ['C', 4], ['Cm', 3]]) await acorde(n, 'maior e menor lado a lado: só um ponteiro anda', [60, 60 + t, 67], 1.3);
     larga(); diz('2. Caminho', 'C F G C pulando com a mão'); await espera(2.4);
     for(const [n, f] of [['C', 60], ['F', 65], ['G', 67], ['C', 72]]) await acorde(n, 'pulando: a forma inteira muda de lugar e de anel', [f, f + 4, f + 7]);

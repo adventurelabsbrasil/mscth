@@ -1,9 +1,9 @@
-// alvo: 12 direções como um relógio (dó = 1 hora, si = 12 horas, no topo; um semitom por hora) × um anel por oitava.
+// alvo: 12 direções (dó no topo, um semitom por passo no sentido horário) × um anel por oitava.
 // O anel do meio é a oitava do dó central; grave mora para dentro, agudo para fora. Mesma nota em oitavas diferentes = mesmo raio.
 const NOMES = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'], TAU = Math.PI * 2;
 const DESLIZE = 0.3, MEMORIA = 0.7;   // segundos: viagem do ponteiro; quanto tempo a nota solta ainda pode "virar" a próxima
 const mod = d => ((d % TAU) + TAU) % TAU;
-const volta = d => { d = ((d % TAU) + TAU) % TAU; return d > Math.PI ? d - TAU : d; };   // menor caminho no relógio
+const volta = d => { d = ((d % TAU) + TAU) % TAU; return d > Math.PI ? d - TAU : d; };   // menor caminho no círculo
 
 // fundamental do que está soando, pela lista de acordes do mscth; o baixo tem preferência (C6 × Am7). null = não é acorde conhecido
 function fundamental(midis){
@@ -48,8 +48,8 @@ function ponteiros(P, ang, raio){
     for(const h of H) if(h.livre != null) origens.push({a: h.a, r: h.r, midi: h.midi, sai: h});
       else origens.push({a: h.a, r: h.r, midi: h.midi, fica: true});
     const alvos = [...grupo.map(h => h.midi), ...novas], pares = [];
-    for(const m of alvos) for(const o of origens){ const horas = Math.abs(volta(ang(m) - o.a)) / TAU * 12;
-      if(!o.fica || horas < 4.5) pares.push({m, o, custo: horas + Math.abs(m - o.midi) / 24 + (o.fica ? 3 : 0)}); }
+    for(const m of alvos) for(const o of origens){ const passos = Math.abs(volta(ang(m) - o.a)) / TAU * 12;
+      if(!o.fica || passos < 4.5) pares.push({m, o, custo: passos + Math.abs(m - o.midi) / 24 + (o.fica ? 3 : 0)}); }
     const dono = casa(alvos, pares), usadas = new Set(dono.values());
     for(const m of alvos){ const o = dono.get(m), de = o ? {a: o.a, r: o.r} : {a: ang(m), r: 0};   // sem de onde vir: cresce do centro
       H.push({midi: m, de, origem: o, t0: t, a: de.a, r: de.r, livre: null, grosso: 0}); }
@@ -64,7 +64,7 @@ export default {
     P.mem.feixeCurto = P.agora;   // pede ao teclado feixes baixos, para não cobrir o alvo
     const B = P.mem.brilho; if(!B) return;
     const cx = area.x + area.w / 2, cy = area.y + area.h / 2, R = Math.min(area.w, area.h) / 2 - 36, passo = R / 9;
-    const raio = m => (Math.floor(m / 12)) * passo, ang = m => (m % 12 + 1) / 12 * TAU - TAU / 4;   // oitava 0 → anel 1 … oitava 8 → anel 9
+    const raio = m => (Math.floor(m / 12)) * passo, ang = m => (m % 12) / 12 * TAU - TAU / 4;   // oitava 0 → anel 1 … oitava 8 → anel 9
     const ponto = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
 
     // anéis e marcas das 12 notas
@@ -87,10 +87,6 @@ export default {
       g.fillStyle = f; g.beginPath(); g.moveTo(cx, cy);
       for(let j = 0; j <= 32; j++){ const u = j / 32, e = u * u * (3 - 2 * u); g.lineTo(...ponto(d.r + (q.r - d.r) * e, d.a + abre * u)); }
       g.fill(); });
-
-    // horas: sempre com "h", cinza e fixas na borda. Número com cor, ou com qualidade (3M, 5J, 7m), é intervalo: nunca os dois iguais
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '11px ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif'; g.fillStyle = '#8b867c';
-    for(let i = 0; i < 12; i++){ const [x, y] = ponto(8.5 * passo, ang(i)); g.fillText(i + 1 + 'h', x, y); }
 
     // ponteiros: vão do centro ao anel da nota (baixo = o mais curto); o da fundamental é o grosso. Nota que saiu deixa uma sombra breve
     for(const h of ps){ const some = h.livre == null ? 1 : 1 - (P.agora - h.livre) / MEMORIA, b = h.livre == null ? Math.min(1, 0.35 + B[h.midi]) : 0.3 * some;
