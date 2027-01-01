@@ -37,7 +37,9 @@ function forca(n){
 
 // ---- camadas ligadas e desligadas ----
 let escolhas = {}; try{ escolhas = JSON.parse(localStorage.getItem('tocando.camadas')) || {}; } catch(e){}
-function ligada(arq, id){ return escolhas[`${arq}.${id}`] ?? mods[arq]?.camadas?.[id]?.[1] ?? true; }
+// #sem=saliencia,nomes no endereço desliga só nesta aba, sem mexer no que está guardado; clicar na caixinha volta a valer
+const semAgora = new Set((/[#&]sem=([\w,]+)/.exec(location.hash)?.[1] || '').split(','));
+function ligada(arq, id){ return semAgora.has(id) ? false : escolhas[`${arq}.${id}`] ?? mods[arq]?.camadas?.[id]?.[1] ?? true; }
 function guarda(){ localStorage.setItem('tocando.camadas', JSON.stringify(escolhas)); botoes(); }
 
 // ---- som ----
@@ -192,10 +194,10 @@ function botoes(){
   const cs = [atual, ...lista.base].filter(a => mods[a]?.camadas), marca = JSON.stringify([atual, lista.vistas.map(a => mods[a]?.nome), cs.map(a => mods[a].camadas), escolhas]);
   if(marca === pintado) return; pintado = marca;   // refazer à toa engoliria um clique no meio
   $('painel').replaceChildren(...cs.map(a => {
-    const f = document.createElement('fieldset'), muda = v => { Object.keys(mods[a].camadas).forEach(id => { escolhas[`${a}.${id}`] = v; }); guarda(); };
+    const f = document.createElement('fieldset'), muda = v => { Object.keys(mods[a].camadas).forEach(id => { semAgora.delete(id); escolhas[`${a}.${id}`] = v; }); guarda(); };
     f.append(Object.assign(document.createElement('legend'), {textContent: mods[a].nome}));
     for(const [id, [nome]] of Object.entries(mods[a].camadas)){ const l = document.createElement('label'), c = Object.assign(document.createElement('input'), {type: 'checkbox', checked: ligada(a, id)});
-      c.onchange = () => { escolhas[`${a}.${id}`] = c.checked; guarda(); }; l.append(c, nome); f.append(l); }
+      c.onchange = () => { semAgora.delete(id); escolhas[`${a}.${id}`] = c.checked; guarda(); }; l.append(c, nome); f.append(l); }
     for(const [t, v] of [['tudo', true], ['nada', false], ['padrão', undefined]]){ const b = document.createElement('button'); b.textContent = t; b.onclick = () => muda(v); f.append(b); }
     return f; }));
   $('vistas').replaceChildren(...(lista.vistas.length < 1 ? [] : lista.vistas.filter(a => mods[a]).concat('')).map(a => {
