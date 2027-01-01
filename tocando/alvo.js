@@ -1,4 +1,4 @@
-// alvo: 12 direções (dó no topo, semitom a semitom no sentido horário) × um anel por oitava.
+// alvo: 12 direções como um relógio (dó = 1 hora, si = 12 horas, no topo; um semitom por hora) × um anel por oitava.
 // O anel do meio é a oitava do dó central; grave mora para dentro, agudo para fora. Mesma nota em oitavas diferentes = mesmo raio.
 const NOMES = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'], TAU = Math.PI * 2;
 export default {
@@ -7,7 +7,7 @@ export default {
     P.mem.feixeCurto = P.agora;   // pede ao teclado feixes baixos, para não cobrir o alvo
     const B = P.mem.brilho; if(!B) return;
     const cx = area.x + area.w / 2, cy = area.y + area.h / 2, R = Math.min(area.w, area.h) / 2 - 36, passo = R / 9;
-    const raio = m => (Math.floor(m / 12)) * passo, ang = m => (m % 12) / 12 * TAU - TAU / 4;   // oitava 0 → anel 1 … oitava 8 → anel 9
+    const raio = m => (Math.floor(m / 12)) * passo, ang = m => (m % 12 + 1) / 12 * TAU - TAU / 4;   // oitava 0 → anel 1 … oitava 8 → anel 9
     const ponto = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
 
     // anéis e marcas das 12 notas
