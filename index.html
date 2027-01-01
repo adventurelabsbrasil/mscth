@@ -5067,7 +5067,7 @@ function renderSpectrumStrip(){
   if(!cv) return;
   const sec = document.querySelector('section[data-section-id="radial-piano"]');
   if(sec && 'IntersectionObserver' in window){
-    new IntersectionObserver(function(es){ rp3dVisible = es[0].isIntersecting; }).observe(sec);
+    new IntersectionObserver(function(es){ rp3dVisible = es[es.length - 1].isIntersecting; }).observe(sec);
   } else rp3dVisible = true;
   // arrastar gira; clicar (sem arrastar) toca a tecla da frente
   let down = false, lastX = 0, moved = 0;
@@ -5410,7 +5410,7 @@ function renderLissajousRow(id, list){
   const sec = document.querySelector('section[data-section-id="lissajous"]');
   if(!sec) return;
   if('IntersectionObserver' in window){
-    new IntersectionObserver(function(es){ ljVisible = es[0].isIntersecting; if(!ljVisible && lj3Seq){ lj3ParaSeq(); renderLj3(); } }).observe(sec);
+    new IntersectionObserver(function(es){ ljVisible = es[es.length - 1].isIntersecting; if(!ljVisible && lj3Seq){ lj3ParaSeq(); renderLj3(); } }).observe(sec);
   } else ljVisible = true;
   document.querySelectorAll('#lj-actions [data-ljdir]').forEach(function(b){
     b.addEventListener('click', function(){
@@ -5596,7 +5596,7 @@ function renderOrbitTabs(){
   const sec = document.querySelector('section[data-section-id="orbits"]');
   if(!sec) return;
   if('IntersectionObserver' in window){
-    new IntersectionObserver(function(es){ orVisible = es[0].isIntersecting; }).observe(sec);
+    new IntersectionObserver(function(es){ orVisible = es[es.length - 1].isIntersecting; }).observe(sec);
   } else orVisible = true;
   renderOrbitTabs();
   requestAnimationFrame(orLoop);
@@ -5846,7 +5846,7 @@ function renderChladniTabs(){
   const sec = document.querySelector('section[data-section-id="chladni"]');
   if(!sec) return;
   if('IntersectionObserver' in window){
-    new IntersectionObserver(function(es){ chVisible = es[0].isIntersecting; if(!chVisible) chStopSweep(); }).observe(sec);
+    new IntersectionObserver(function(es){ chVisible = es[es.length - 1].isIntersecting; if(!chVisible) chStopSweep(); }).observe(sec);
   } else chVisible = true;
   sec.querySelectorAll('[data-chtab]').forEach(function(b){
     b.addEventListener('click', function(){ chStopSweep(); chTab = b.dataset.chtab; renderChladniTabs(); });
