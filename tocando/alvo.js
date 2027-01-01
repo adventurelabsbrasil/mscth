@@ -1,7 +1,7 @@
 // alvo: 12 direções (dó no topo, um semitom por passo no sentido horário) × um anel por oitava.
 // O anel do meio é a oitava do dó central; grave mora para dentro, agudo para fora. Mesma nota em oitavas diferentes = mesmo raio.
 const NOMES = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'], TAU = Math.PI * 2;
-const VIAGEM = 0.3, SOMBRA = 0.7, RASTRO = 3.2, LEMBRA = 2.5;   // segundos: voo da bolinha; sombra da nota solta; vida do caminho; pausa máxima entre duas notas ligadas
+const VIAGEM = 0.3, SOMBRA = 0.7, RASTRO = 3.2, MEMORIA = 15, LEMBRA = 2.5;   // segundos: voo da bolinha; sombra da nota solta; vida do caminho sem e com memória; pausa máxima entre duas notas ligadas
 const mod = d => ((d % TAU) + TAU) % TAU;
 const volta = d => { d = ((d % TAU) + TAU) % TAU; return d > Math.PI ? d - TAU : d; };   // menor caminho no círculo
 
@@ -33,7 +33,7 @@ export function casa(alvos, pares){
 
 // viagens: cada toque liga a nota (ou o acorde) anterior ao novo. Melodia: sai da última nota, a não ser que outra voz recente esteja
 // bem mais perto (baixo e canto não se embaralham). Acorde → acorde: cada voz pelo menor caminho.
-function viagens(P, ang){
+function viagens(P, ang, vida){
   const M = P.mem, t = P.agora; M.visto ??= t; M.grupos ??= []; M.viagens ??= [];
   for(const reg of P.historia.slice(-40)){ if(reg.t0 <= M.visto) continue; M.visto = reg.t0;
     let g0 = M.grupos[0];
@@ -45,14 +45,14 @@ function viagens(P, ang){
     const dur = Math.min(VIAGEM, antes[0] ? 0.85 * (g0.t0 - antes[0].t0) : VIAGEM);   // passagem rápida: a bolinha chega antes da próxima nota
     M.viagens = M.viagens.filter(v => v.g !== g0);
     for(const [m, o] of casa([...new Set(g0.ms)], pares)) if(o.midi !== m){
-      M.viagens = M.viagens.filter(v => v.de !== o.midi || v.m !== m);   // caminho repetido se renova, não empilha
-      M.viagens.push({g: g0, de: o.midi, m, t0: g0.t0, dur}); } }
-  return M.viagens = M.viagens.filter(v => t - v.t0 < RASTRO);
+      if(vida === RASTRO) M.viagens = M.viagens.filter(v => v.de !== o.midi || v.m !== m);   // sem memória, caminho repetido se renova em vez de empilhar
+      M.viagens.push({salta: P.ve('saliencia'), g: g0, de: o.midi, m, t0: g0.t0, dur}); } }
+  return M.viagens = M.viagens.filter(v => t - v.t0 < vida).slice(-160);
 }
 // ponto do voo em u (0 a 1): gira pelo lado mais curto e salta um pouco para fora do anel
 function voo(v, u, ang, raio, passo){
   const a0 = ang(v.de), giro = volta(ang(v.m) - a0), r0 = raio(v.de);
-  return {a: a0 + giro * u, r: r0 + (raio(v.m) - r0) * u + Math.sin(Math.PI * u) * passo * (0.35 + 0.9 * Math.abs(giro) / Math.PI)};
+  return {a: a0 + giro * u, r: r0 + (raio(v.m) - r0) * u + (v.salta === false ? 0 : 1) * Math.sin(Math.PI * u) * passo * (0.35 + 0.9 * Math.abs(giro) / Math.PI)};
 }
 const suave = (P, v) => { const u = Math.min(1, (P.agora - v.t0) / v.dur); return 1 - (1 - u) ** 3; };
 
@@ -74,7 +74,7 @@ export default {
   camadas: {   // id: [nome no painel, ligada de fábrica]
     aneis: ['anéis das oitavas', true], meio: ['anel do meio', true], nomes: ['nomes das notas', true],
     pontos: ['pontos das notas', true], brilho: ['brilho ao tocar', true], ponteiros: ['ponteiros', true], fundamental: ['fundamental mais grossa', true],
-    mancha: ['mancha de cor', true], oitavas: ['mancha segue as oitavas', false], caminhos: ['caminhos', true], bolinha: ['bolinha voando', true], sombra: ['sombra da nota solta', true],
+    mancha: ['mancha de cor', true], oitavas: ['mancha segue as oitavas', false], caminhos: ['caminhos', true], saliencia: ['caminho salta para fora', true], memoria: ['caminhos ficam como memória', true], gira: ['memória gira', true], afasta: ['memória se afasta', true], bolinha: ['bolinha voando', true], sombra: ['sombra da nota solta', true],
   },
   desenha(g, P, area, dt){
     P.mem.feixeCurto = P.agora;   // pede ao teclado feixes baixos, para não cobrir o alvo
@@ -90,7 +90,7 @@ export default {
     g.fillStyle = 'rgba(232,226,212,.75)';
     if(P.ve('meio')) for(let i = 0; i < 12; i++){ const [x, y] = ponto(5 * passo, ang(i)); g.beginPath(); g.arc(x, y, 1.8, 0, TAU); g.fill(); }
 
-    const F = fundamental([...P.notas.keys()]), V = viagens(P, ang), ps = ponteiros(P, V, ang, raio, passo), vivos = ps.filter(h => h.livre == null).sort((x, y) => mod(x.a) - mod(y.a));
+    const F = fundamental([...P.notas.keys()]), vidaV = P.ve('memoria') ? MEMORIA : RASTRO, V = viagens(P, ang, vidaV), ps = ponteiros(P, V, ang, raio, passo), vivos = ps.filter(h => h.livre == null).sort((x, y) => mod(x.a) - mod(y.a));
 
     // mancha: redonda, no anel do meio (mesmo acorde = mesma figura); com 'oitavas', a borda vai até a ponta de cada nota.
     // a abertura entre vizinhas é o intervalo. Oitavas da mesma nota contam como uma direção só
@@ -115,13 +115,15 @@ export default {
       if(h.livre == null && P.ve('pontos')){ g.fillStyle = P.cor(h.midi, 1, 18); g.beginPath(); g.arc(x, y, 2.5 + passo * 0.16 * B[h.midi] + 1.5 * h.grosso, 0, TAU); g.fill(); } }
     if(P.ve('ponteiros')){ g.fillStyle = '#e8e2d4'; g.beginPath(); g.arc(cx, cy, 2.2, 0, TAU); g.fill(); }
 
-    // caminhos: a curva que a bolinha fez fica desenhada e se apaga; começa na cor de onde saiu e termina na de onde chegou
-    g.lineCap = 'butt';   // ponta redonda somaria luz em cada emenda
-    if(P.ve('caminhos')) for(const v of V){ const ate = suave(P, v), vida = 1 - (P.agora - v.t0) / RASTRO, N = 28;
-      for(let j = 0; j < N; j++){ const u = j / N; if(u >= ate) break;
-        const p = voo(v, u, ang, raio, passo), q = voo(v, Math.min(ate, (j + 1) / N), ang, raio, passo);
-        g.lineWidth = 1 + 2.4 * vida * (0.35 + 0.65 * u); g.beginPath(); g.moveTo(...ponto(p.r, p.a)); g.lineTo(...ponto(q.r, q.a));
-        g.strokeStyle = P.cor(v.de, 0.9 * vida * (1 - u), 10); g.stroke(); g.strokeStyle = P.cor(v.m, 0.9 * vida * u, 10); g.stroke(); } }
+    // caminhos: a curva que a bolinha fez, da cor de onde saiu à cor de onde chegou. As notas ficam paradas; o passado é que
+    // gira no sentido horário e se afasta, então quanto mais longe do alvo, mais antigo
+    if(P.ve('caminhos')) for(const v of V){ const ate = suave(P, v), idade = P.agora - v.t0, vida = 1 - idade / vidaV, solto = P.ve('memoria') ? Math.max(0, idade - 0.8) : 0;
+      const gira = P.ve('gira') ? solto * TAU / 48 : 0, longe = P.ve('afasta') ? 1 + solto * 0.075 : 1, N = Math.max(2, Math.ceil(26 * ate));
+      const em = u => { const q = voo(v, u, ang, raio, passo); return ponto(q.r * longe, q.a + gira); }, [x0, y0] = em(0), [x1, y1] = em(1);
+      const novo = Math.max(0, 1 - idade / 2.5), a = vida * (0.42 + 0.5 * novo), f = g.createLinearGradient(x0, y0, x1, y1);
+      f.addColorStop(0, P.cor(v.de, a * (0.25 + 0.5 * (1 - novo)), 10)); f.addColorStop(1, P.cor(v.m, a, 10));
+      g.strokeStyle = f; g.lineWidth = 1 + 2 * novo; g.beginPath(); g.moveTo(x0, y0);
+      for(let j = 1; j <= N; j++) g.lineTo(...em(ate * j / N)); g.stroke(); }
 
     // notas soando: um trecho do anel acende no instante do toque, antes de o ponteiro chegar
     g.lineCap = 'round';
