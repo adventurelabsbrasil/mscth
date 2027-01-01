@@ -9,8 +9,9 @@ function acorde3dDesenho(cv){
 uniform vec4 taxa,fase,lig;uniform vec3 dir[4],cn[4];uniform float U,N,morre,esp,gan,cab;uniform vec2 rot,px;out vec3 cor;out float lado;
 vec3 P(float u){vec4 v=lig*sin(taxa*u+fase)*exp(-morre*u/U);return dir[0]*v.x+dir[1]*v.y+dir[2]*v.z+dir[3]*v.w;}
 vec4 tela(vec3 p){float a=cos(rot.x),b=sin(rot.x),c=cos(rot.y),d=sin(rot.y);p=vec3(a*p.x+b*p.z,p.y,-b*p.x+a*p.z);p=vec3(p.x,c*p.y-d*p.z,d*p.y+c*p.z);return vec4(p.xy*2.3,0.,4.6-p.z);}
-void main(){int q=gl_VertexID;float i=float(gl_InstanceID),e=(q==1||q==2||q==4)?1.:0.,l=(q==2||q==4||q==5)?1.:-1.,ua=i/N*U,ub=(i+1.)/N*U,u=mix(ua,ub,e);
- vec4 a=tela(P(ua)),b=tela(P(ub)),m=mix(a,b,e);vec2 s=(b.xy/b.w-a.xy/a.w)*px;float L=length(s);s=L>1e-4?s/L:vec2(1,0);
+void main(){int q=gl_VertexID;float i=float(gl_InstanceID),e=(q==1||q==2||q==4)?1.:0.,l=(q==2||q==4||q==5)?1.:-1.,u=(i+e)/N*U,h=.5*U/N;
+ // direção medida no próprio ponto: trechos vizinhos dividem a mesma borda e a curva não serrilha nem fica com furos de um pixel
+ vec4 a=tela(P(u-h)),b=tela(P(u+h)),m=tela(P(u));vec2 s=(b.xy/b.w-a.xy/a.w)*px;float L=length(s);s=L>1e-4?s/L:vec2(1,0);
  gl_Position=vec4(m.xy/m.w+vec2(-s.y,s.x)*l*esp*4.6/m.w*5./px,0,1);lado=l*2.5;
  // cor: a nota que mais move o ponto naquele instante
  vec4 v=abs(cos(taxa*u+fase))*lig;v=v*v+1e-4*lig;cor=(cn[0]*v.x+cn[1]*v.y+cn[2]*v.z+cn[3]*v.w)/(v.x+v.y+v.z+v.w+1e-5);

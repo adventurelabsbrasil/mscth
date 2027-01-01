@@ -228,6 +228,8 @@
   .cat-tabs#lj-actions,.cat-tabs#lj-tipo,.cat-tabs#lj3-actions{grid-template-columns:repeat(3,1fr)}
   #lj3-linha button,#lj3-inv button{text-transform:none;letter-spacing:0.02em}
   #lj3-linha button{border-right:1px solid var(--line)}
+  #lj3-inv button{border-bottom:none}
+  #lj3-inv button:not(:last-child){border-right:1px solid var(--line)}
   #lj3-linha button:nth-child(7n),#lj3-linha button:last-child{border-right:none}
   #lj3-linha button:nth-last-child(n+8){border-bottom:1px solid var(--line)}
   #lj3-linha button small{display:block;font-size:9px;font-weight:500;letter-spacing:0}
