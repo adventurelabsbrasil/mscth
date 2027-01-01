@@ -71,6 +71,11 @@ function ponteiros(P, V, ang, raio, passo){
 
 export default {
   nome: 'alvo',
+  camadas: {   // id: [nome no painel, ligada de fábrica]
+    aneis: ['anéis das oitavas', true], meio: ['anel do meio', true], nomes: ['nomes das notas', true],
+    pontos: ['pontos das notas', true], brilho: ['brilho ao tocar', true], ponteiros: ['ponteiros', true], fundamental: ['fundamental mais grossa', true],
+    mancha: ['mancha de cor', true], oitavas: ['mancha segue as oitavas', false], caminhos: ['caminhos', true], bolinha: ['bolinha voando', true], sombra: ['sombra da nota solta', true],
+  },
   desenha(g, P, area, dt){
     P.mem.feixeCurto = P.agora;   // pede ao teclado feixes baixos, para não cobrir o alvo
     const B = P.mem.brilho; if(!B) return;
@@ -79,19 +84,21 @@ export default {
     const ponto = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
 
     // anéis e marcas das 12 notas
-    for(let o = 1; o <= 9; o++){ const meio = o === 5;
+    for(let o = 1; o <= 9; o++){ const meio = o === 5; if(!P.ve(meio ? 'meio' : 'aneis')) continue;
       g.strokeStyle = meio ? 'rgba(232,226,212,.6)' : 'rgba(232,226,212,.13)'; g.lineWidth = meio ? 1.2 : 0.8;
       g.beginPath(); g.arc(cx, cy, o * passo, 0, TAU); g.stroke(); }
     g.fillStyle = 'rgba(232,226,212,.75)';
-    for(let i = 0; i < 12; i++){ const [x, y] = ponto(5 * passo, ang(i)); g.beginPath(); g.arc(x, y, 1.8, 0, TAU); g.fill(); }
+    if(P.ve('meio')) for(let i = 0; i < 12; i++){ const [x, y] = ponto(5 * passo, ang(i)); g.beginPath(); g.arc(x, y, 1.8, 0, TAU); g.fill(); }
 
     const F = fundamental([...P.notas.keys()]), V = viagens(P, ang), ps = ponteiros(P, V, ang, raio, passo), vivos = ps.filter(h => h.livre == null).sort((x, y) => mod(x.a) - mod(y.a));
 
-    // fatias: a abertura entre vizinhas é o intervalo. Oitavas da mesma nota contam como uma direção só
+    // mancha: redonda, no anel do meio (mesmo acorde = mesma figura); com 'oitavas', a borda vai até a ponta de cada nota.
+    // a abertura entre vizinhas é o intervalo. Oitavas da mesma nota contam como uma direção só
     const dir = [];
     for(const h of vivos){ const u = dir[dir.length - 1]; if(u && Math.abs(volta(h.a - u.a)) < 0.03){ if(h.r > u.r) u.r = h.r; u.b = Math.max(u.b, B[h.midi]); } else dir.push({a: h.a, r: h.r, b: B[h.midi], m: h.midi}); }
     if(dir.length > 1 && Math.abs(volta(dir[0].a - dir[dir.length - 1].a)) < 0.03){ const u = dir.pop(); dir[0].r = Math.max(dir[0].r, u.r); }
-    if(dir.length > 1) dir.forEach((d, i) => { const q = dir[(i + 1) % dir.length], abre = mod(q.a - d.a);
+    if(!P.ve('oitavas')) for(const d of dir) d.r = 5 * passo;
+    if(P.ve('mancha') && dir.length > 1) dir.forEach((d, i) => { const q = dir[(i + 1) % dir.length], abre = mod(q.a - d.a);
       if(dir.length === 2 && (abre > Math.PI + 1e-3 || (abre > Math.PI - 1e-3 && i))) return;   // duas notas: só o lado menor
       const alfa = 0.12 + 0.3 * Math.min(1, Math.min(d.b, q.b)), f = g.createConicGradient(d.a, cx, cy);
       f.addColorStop(0, P.cor(d.m, alfa)); f.addColorStop(Math.min(1, abre / TAU), P.cor(q.m, alfa));
@@ -100,17 +107,17 @@ export default {
       g.fill(); });
 
     // ponteiros: vão do centro ao anel da nota (baixo = o mais curto); o da fundamental é o grosso. Nota que saiu deixa uma sombra breve
-    for(const h of ps){ const some = h.livre == null ? 1 : 1 - (P.agora - h.livre) / SOMBRA, b = h.livre == null ? Math.min(1, 0.35 + B[h.midi]) : 0.3 * some;
-      h.grosso += ((h.livre == null && h.midi % 12 === F ? 1 : 0) - h.grosso) * Math.min(1, dt * 12);
+    for(const h of ps){ if(h.livre != null && !P.ve('sombra')) continue; const some = h.livre == null ? 1 : 1 - (P.agora - h.livre) / SOMBRA, b = h.livre == null ? Math.min(1, 0.35 + B[h.midi]) : 0.3 * some;
+      h.grosso += ((h.livre == null && h.midi % 12 === F && P.ve('fundamental') ? 1 : 0) - h.grosso) * Math.min(1, dt * 12);
       const lg = 0.9 + 2.6 * h.grosso, [x, y] = ponto(h.r, h.a), nx = -Math.sin(h.a), ny = Math.cos(h.a), f = g.createLinearGradient(cx, cy, x, y);
       f.addColorStop(0, P.cor(h.midi, 0.35 * b)); f.addColorStop(1, P.cor(h.midi, b, 8)); g.fillStyle = f;
-      g.beginPath(); g.moveTo(cx - nx * lg * 0.5, cy - ny * lg * 0.5); g.lineTo(x - nx * lg, y - ny * lg); g.lineTo(x + nx * lg, y + ny * lg); g.lineTo(cx + nx * lg * 0.5, cy + ny * lg * 0.5); g.fill();
-      if(h.livre == null){ g.fillStyle = P.cor(h.midi, 1, 18); g.beginPath(); g.arc(x, y, 2.5 + passo * 0.16 * B[h.midi] + 1.5 * h.grosso, 0, TAU); g.fill(); } }
-    g.fillStyle = '#e8e2d4'; g.beginPath(); g.arc(cx, cy, 2.2, 0, TAU); g.fill();
+      if(P.ve('ponteiros')){ g.beginPath(); g.moveTo(cx - nx * lg * 0.5, cy - ny * lg * 0.5); g.lineTo(x - nx * lg, y - ny * lg); g.lineTo(x + nx * lg, y + ny * lg); g.lineTo(cx + nx * lg * 0.5, cy + ny * lg * 0.5); g.fill(); }
+      if(h.livre == null && P.ve('pontos')){ g.fillStyle = P.cor(h.midi, 1, 18); g.beginPath(); g.arc(x, y, 2.5 + passo * 0.16 * B[h.midi] + 1.5 * h.grosso, 0, TAU); g.fill(); } }
+    if(P.ve('ponteiros')){ g.fillStyle = '#e8e2d4'; g.beginPath(); g.arc(cx, cy, 2.2, 0, TAU); g.fill(); }
 
     // caminhos: a curva que a bolinha fez fica desenhada e se apaga; começa na cor de onde saiu e termina na de onde chegou
     g.lineCap = 'butt';   // ponta redonda somaria luz em cada emenda
-    for(const v of V){ const ate = suave(P, v), vida = 1 - (P.agora - v.t0) / RASTRO, N = 28;
+    if(P.ve('caminhos')) for(const v of V){ const ate = suave(P, v), vida = 1 - (P.agora - v.t0) / RASTRO, N = 28;
       for(let j = 0; j < N; j++){ const u = j / N; if(u >= ate) break;
         const p = voo(v, u, ang, raio, passo), q = voo(v, Math.min(ate, (j + 1) / N), ang, raio, passo);
         g.lineWidth = 1 + 2.4 * vida * (0.35 + 0.65 * u); g.beginPath(); g.moveTo(...ponto(p.r, p.a)); g.lineTo(...ponto(q.r, q.a));
@@ -121,6 +128,7 @@ export default {
     const classe = new Float32Array(12); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
     for(let m = P.LO; m <= P.HI; m++){ const b = B[m]; if(!b) continue;
       classe[m % 12] = Math.max(classe[m % 12], b);
+      if(!P.ve('brilho')) continue;
       const r = raio(m), a = ang(m), [x, y] = ponto(r, a), halo = passo * (0.7 + 1.1 * b);
       const f = g.createRadialGradient(x, y, 0, x, y, halo); f.addColorStop(0, P.cor(m, 0.6 * b)); f.addColorStop(1, P.cor(m, 0));
       g.fillStyle = f; g.fillRect(x - halo, y - halo, 2 * halo, 2 * halo);
@@ -130,14 +138,14 @@ export default {
     g.globalCompositeOperation = 'source-over';
 
     // a bolinha em voo, por cima de tudo
-    for(const v of V){ const f = P.agora - v.t0 - v.dur; if(f > 0.18) continue;
+    if(P.ve('bolinha')) for(const v of V){ const f = P.agora - v.t0 - v.dur; if(f > 0.18) continue;
       const q = voo(v, suave(P, v), ang, raio, passo), [x, y] = ponto(q.r, q.a), b = f > 0 ? 1 - f / 0.18 : 1, h = passo * 0.9, l = g.createRadialGradient(x, y, 0, x, y, h);
       l.addColorStop(0, `rgba(255,250,235,${0.75 * b})`); l.addColorStop(0.35, P.cor(v.m, 0.5 * b, 10)); l.addColorStop(1, P.cor(v.m, 0));
       g.fillStyle = l; g.fillRect(x - h, y - h, 2 * h, 2 * h); g.fillStyle = `rgba(255,252,244,${b})`; g.beginPath(); g.arc(x, y, 4.5, 0, TAU); g.fill(); }
 
     // nomes em volta: apagados, acendem com a nota em qualquer oitava
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '15px ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif';
-    for(let i = 0; i < 12; i++){ const [x, y] = ponto(R + 19, ang(i)), b = classe[i];
+    if(P.ve('nomes')) for(let i = 0; i < 12; i++){ const [x, y] = ponto(R + 19, ang(i)), b = classe[i];
       g.fillStyle = '#8b867c'; g.fillText(NOMES[i], x, y);
       if(b){ g.fillStyle = P.cor(i, Math.min(1, 0.3 + b), 12); g.fillText(NOMES[i], x, y); } }
   },

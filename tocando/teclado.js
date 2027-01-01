@@ -2,6 +2,7 @@
 // solta mas presa no pedal = acesa, mais fraca. O apagar é suave, nunca um corte.
 export default {
   nome: 'teclado',
+  camadas: { teclas: ['teclado', true], feixes: ['feixes de luz', true], vaza: ['luz nas teclas vizinhas', true], cores: ['uma cor por nota', true] },
   desenha(g, P, area, dt){
     const B = P.mem.brilho || (P.mem.brilho = new Float32Array(128)), Y = P.tecladoY, H = area.h, ms = [];
     for(let m = P.LO; m <= P.HI; m++){
@@ -11,10 +12,12 @@ export default {
     }
     const acesas = ms.filter(m => B[m]), desce = m => P.notas.get(m)?.apertada ? 3 : 0;
 
+    if(!P.ve('teclas')) return;   // escondido: o brilho de cada nota continua calculado, as vistas leem daqui
+
     // feixe que sobe da tecla
     const curto = P.agora - (P.mem.feixeCurto ?? -9) < 0.3 ? 0.2 : 1;   // a vista de cima pediu espaço
     g.globalCompositeOperation = 'lighter';
-    for(const m of acesas){
+    if(P.ve('feixes')) for(const m of acesas){
       const k = P.tecla(m), c = k.x + k.w / 2, alt = Y * (0.35 + 0.5 * B[m]) * curto;
       for(let i = 1; i <= 7; i++){   // camadas da mais estreita à mais larga: borda macia, sem recorte
         const u = i / 7, b = k.w * (0.15 + 0.5 * u), t = k.w * (0.3 + 1.9 * u), f = g.createLinearGradient(0, Y, 0, Y - alt);
@@ -30,7 +33,7 @@ export default {
       g.fillStyle = f; g.beginPath(); g.roundRect(k.x + 0.6, Y + d, k.w - 1.2, k.h - 3, [0, 0, 4, 4]); g.fill();
       if(B[m]) acende(g, P, m, k, d, B[m]);
     }
-    derrama(g, P, acesas.filter(m => !P.preta(m)), B, Y, H);
+    if(P.ve('vaza')) derrama(g, P, acesas.filter(m => !P.preta(m)), B, Y, H);
 
     // pretas
     for(const m of ms){ if(!P.preta(m)) continue;
@@ -39,7 +42,7 @@ export default {
       g.fillStyle = '#17171a'; g.beginPath(); g.roundRect(k.x + 1, Y + d, k.w - 2, k.h - 4, [0, 0, 3, 3]); g.fill();
       if(B[m]) acende(g, P, m, {...k, x: k.x + 1, w: k.w - 2}, d, B[m]);
     }
-    derrama(g, P, acesas.filter(P.preta), B, Y, H);
+    if(P.ve('vaza')) derrama(g, P, acesas.filter(P.preta), B, Y, H);
 
     // friso do fundo das teclas, que recebe a luz
     g.fillStyle = '#000'; g.fillRect(0, Y - 3, area.w, 3);

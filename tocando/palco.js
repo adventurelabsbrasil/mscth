@@ -2,9 +2,11 @@
 // O que aparece na tela mora em arquivos listados em vistas.json. Em localhost eles entram e se
 // atualizam SEM recarregar a página: dá pra mudar o desenho enquanto alguém toca.
 //
-// vista = export default { nome, desenha(g, P, area, dt) }   area = {x, y, w, h} acima do teclado
+// vista = export default { nome, camadas: {id: ['nome no painel', ligada?]}, desenha(g, P, area, dt) }; P.ve('id') diz se a camada está ligada
+//   area = {x, y, w, h} acima do teclado
 // base  = mesmo formato, sempre desenhada por cima (o teclado); area = a tela inteira
 
+const mods = {};   // arquivo → vista carregada
 const $ = id => document.getElementById(id), tela = $('tela'), g = tela.getContext('2d');
 
 // ---- estado que as vistas leem ----
@@ -18,10 +20,12 @@ export const P = {
   tecla: null,              // midi → {x, y, w, h, preta}; preenchido pelo layout
   tecladoY: 0,
   cor, forca,
+  ve: () => true,           // camada ligada? (da vista que está sendo desenhada)
   mem: {},                  // gaveta livre: sobrevive à troca de versão de uma vista
 };
 // cores do mscth: 12 notas em 12 matizes, dó = verde (mesma conta do tunel.html)
 function cor(midi, a = 1, luz = 0){
+  if(!ligada('teclado.js', 'cores')) return `hsla(42,45%,${72 + luz * 0.6}%,${a})`;
   const h = (120 + (midi % 12) * 30) % 360, l = (h >= 200 && h <= 280 ? 62 : 55) + luz;
   return `hsla(${h},95%,${l}%,${a})`;
 }
@@ -30,6 +34,11 @@ function forca(n){
   const t = P.agora - n.t0, queda = 1.6 + (108 - n.midi) / 20;
   return (0.35 + 0.65 * n.vel) * (0.25 + 0.75 * Math.exp(-t / queda)) * (n.apertada ? 1 : 0.55);
 }
+
+// ---- camadas ligadas e desligadas ----
+let escolhas = {}; try{ escolhas = JSON.parse(localStorage.getItem('tocando.camadas')) || {}; } catch(e){}
+function ligada(arq, id){ return escolhas[`${arq}.${id}`] ?? mods[arq]?.camadas?.[id]?.[1] ?? true; }
+function guarda(){ localStorage.setItem('tocando.camadas', JSON.stringify(escolhas)); botoes(); }
 
 // ---- som ----
 let ac = null, saida = null, comSom = localStorage.getItem('tocando.som') !== '0';
@@ -112,7 +121,7 @@ const letras = t => [...t].map(l => 'Key' + l), LETRAS = [...[...'1234567890'].m
 const PASSOS = [0,2,4,5,7,9,11], seguras = {}; let pedalLetra = false;
 addEventListener('keydown', e => {
   if(e.metaKey || e.ctrlKey || e.altKey) return;
-  const noBotao = e.target.tagName === 'BUTTON';
+  const noBotao = /BUTTON|INPUT/.test(e.target.tagName);
   if(e.code === 'Space' && !noBotao){ e.preventDefault(); if(!e.repeat){ pedalLetra = true; pedal(true); } return; }
   const i = LETRAS.indexOf(e.code); if(i < 0) return; e.preventDefault(); if(e.repeat || seguras[e.code] != null) return;
   const j = i + 5; let m = 24 + Math.floor(j / 7) * 12 + PASSOS[j % 7];   // j conta brancas a partir de C1
@@ -128,7 +137,7 @@ addEventListener('blur', () => { Object.keys(seguras).forEach(c => { solta(segur
 // mouse e toque: arrastar desliza pelas teclas
 const dedos = new Map();
 function teclaEm(x, y){
-  if(y < P.tecladoY) return null;
+  if(y < P.tecladoY || !ligada('teclado.js', 'teclas')) return null;
   let achou = null;
   for(let m = P.LO; m <= P.HI; m++){ const k = P.tecla(m); if(x >= k.x && x < k.x + k.w && y < k.y + k.h && (k.preta || achou == null)) achou = m; }
   return achou;
@@ -141,10 +150,12 @@ tela.addEventListener('pointerup', tira); tela.addEventListener('pointercancel',
 
 // ---- barra: some quando o mouse para ----
 let quieto; const acorda = () => { $('barra').classList.remove('some'); document.body.style.cursor = ''; clearTimeout(quieto);
-  quieto = setTimeout(() => { $('barra').classList.add('some'); document.body.style.cursor = 'none'; }, 3500); };
+  quieto = setTimeout(() => { if(!$('painel').hidden) return; $('barra').classList.add('some'); document.body.style.cursor = 'none'; }, 3500); };
 addEventListener('pointermove', acorda); acorda();
 const pintaSom = () => $('som').setAttribute('aria-pressed', comSom);
 $('som').onclick = () => { comSom = !comSom; localStorage.setItem('tocando.som', comSom ? '1' : '0'); if(comSom) ligaSom(); else [...vozes.keys()].forEach(m => cala(m)); pintaSom(); avisa(); $('som').blur(); };
+$('mostrar').onclick = () => { const p = $('painel'); p.hidden = !p.hidden; $('mostrar').setAttribute('aria-expanded', !p.hidden); $('mostrar').blur(); acorda(); };
+$('painel').addEventListener('click', e => { if(e.detail) setTimeout(() => document.activeElement.blur()); });   // com o mouse, devolve as letras e o espaço ao piano
 $('cheia').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); $('cheia').blur(); };
 pintaSom(); avisa();
 // tocando no MIDI ninguém mexe no mouse: sem isto a tela apaga no meio da música
@@ -166,7 +177,7 @@ function mede(){
 addEventListener('resize', mede); mede();
 
 // ---- vistas: carregam e se atualizam com a página no ar ----
-const mods = {}, textos = {}; let lista = {base: [], vistas: []}, atual = localStorage.getItem('tocando.vista') || '';
+const textos = {}; let lista = {base: [], vistas: []}, atual = localStorage.getItem('tocando.vista') || '';
 async function carrega(arq){
   const r = await fetch(`tocando/${arq}`, {cache: 'no-store'}); if(!r.ok) throw new Error(`${arq}: ${r.status}`);
   const t = await r.text(); if(textos[arq] === t) return false;
@@ -175,7 +186,18 @@ async function carrega(arq){
   mods[arq] = m; return true;
 }
 function escolhe(arq){ atual = arq; localStorage.setItem('tocando.vista', arq); botoes(); }
+// camadas: o painel "mostrar" liga e desliga cada elemento; a escolha fica guardada neste navegador
+let pintado = '';
 function botoes(){
+  const cs = [atual, ...lista.base].filter(a => mods[a]?.camadas), marca = JSON.stringify([atual, lista.vistas.map(a => mods[a]?.nome), cs.map(a => mods[a].camadas), escolhas]);
+  if(marca === pintado) return; pintado = marca;   // refazer à toa engoliria um clique no meio
+  $('painel').replaceChildren(...cs.map(a => {
+    const f = document.createElement('fieldset'), muda = v => { Object.keys(mods[a].camadas).forEach(id => { escolhas[`${a}.${id}`] = v; }); guarda(); };
+    f.append(Object.assign(document.createElement('legend'), {textContent: mods[a].nome}));
+    for(const [id, [nome]] of Object.entries(mods[a].camadas)){ const l = document.createElement('label'), c = Object.assign(document.createElement('input'), {type: 'checkbox', checked: ligada(a, id)});
+      c.onchange = () => { escolhas[`${a}.${id}`] = c.checked; guarda(); }; l.append(c, nome); f.append(l); }
+    for(const [t, v] of [['tudo', true], ['nada', false], ['padrão', undefined]]){ const b = document.createElement('button'); b.textContent = t; b.onclick = () => muda(v); f.append(b); }
+    return f; }));
   $('vistas').replaceChildren(...(lista.vistas.length < 1 ? [] : lista.vistas.filter(a => mods[a]).concat('')).map(a => {
     const b = document.createElement('button'); b.textContent = a ? mods[a].nome : 'só o teclado'; b.setAttribute('aria-pressed', a === atual);
     b.onclick = () => { escolhe(a); b.blur(); }; return b; }));
@@ -199,13 +221,14 @@ if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) (async () => { for(;;){
 const falhas = new Set();
 function pinta(arq, area, dt){
   const v = mods[arq]; if(!v) return;
+  P.ve = id => ligada(arq, id);
   g.save(); try{ v.desenha(g, P, area, dt); } catch(e){ if(!falhas.has(v)){ falhas.add(v); console.error('vista', arq, e); } } g.restore();
 }
 let ult = relogio();
 (function quadro(){
   P.agora = relogio(); const dt = Math.min(0.1, P.agora - ult); ult = P.agora;
   g.fillStyle = '#07070a'; g.fillRect(0, 0, W, H);
-  if(atual) pinta(atual, {x: 0, y: 0, w: W, h: P.tecladoY}, dt);
+  if(atual) pinta(atual, {x: 0, y: 0, w: W, h: ligada('teclado.js', 'teclas') ? P.tecladoY : H}, dt);
   lista.base.forEach(a => pinta(a, {x: 0, y: 0, w: W, h: H}, dt));
   requestAnimationFrame(quadro);
 })();

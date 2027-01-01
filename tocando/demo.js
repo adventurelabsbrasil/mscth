@@ -1,5 +1,5 @@
 // demonstração: toca as três rodadas sozinha (forma, caminho, música), com legenda ao lado do alvo
-import './palco.js?v=3';   // mesma URL da página: é a mesma instância, e garante que o palco já terminou de carregar
+import './palco.js?v=4';   // mesma URL da página: é a mesma instância, e garante que o palco já terminou de carregar
 const { toca, solta, pedal, ligaSom } = window.palco, leg = document.getElementById('legenda'), bot = document.getElementById('demo'), bach = document.getElementById('bach');
 let vez = 0;
 const diz = (t, s = '') => { leg.hidden = !t; leg.replaceChildren(t, Object.assign(document.createElement('small'), {textContent: s})); };
