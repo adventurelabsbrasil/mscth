@@ -85,6 +85,7 @@ export function encontros(notas){   // [{midi, b}]
 export default {
   nome: 'alvo',
   camadas: {   // id: [nome no painel, ligada de fábrica]
+    recua1: ['teclas pretas recuadas 1 eixo', true], recua2: ['teclas pretas recuadas 2 eixos', false],
     aneis: ['anéis das oitavas', true], meio: ['anel do meio', true], nomes: ['nomes das notas', true],
     pontos: ['pontos das notas', true], brilho: ['brilho ao tocar', true], ponteiros: ['ponteiros', true], fundamental: ['fundamental mais grossa', true],
     mancha: ['mancha de cor', true], oitavas: ['mancha segue as oitavas', false], caminhos: ['caminhos', true], saliencia: ['caminho salta para fora', true], memoria: ['caminhos ficam como memória', true], gira: ['memória gira', true], afasta: ['memória se afasta', true], bolinha: ['bolinha voando', true], sombra: ['sombra da nota solta', true],
@@ -94,15 +95,17 @@ export default {
     P.mem.feixeCurto = P.agora;   // pede ao teclado feixes baixos, para não cobrir o alvo
     const B = P.mem.brilho; if(!B) return;
     const cx = area.x + area.w / 2, cy = area.y + area.h / 2, R = Math.min(area.w, area.h) / 2 - 36, passo = R / 9;
-    const raio = m => (Math.floor(m / 12)) * passo, ang = m => (m % 12) / 12 * TAU - TAU / 4;   // oitava 0 → anel 1 … oitava 8 → anel 9
+    // entre dois anéis cabem 3 eixos: as brancas ficam no anel, as pretas recuam 1 ou 2 para dentro, sem chegar na oitava de baixo
+    const recuo = P.ve('recua2') ? 2 / 3 : P.ve('recua1') ? 1 / 3 : 0, raio = m => (Math.floor(m / 12) - (P.preta(m) ? recuo : 0)) * passo, ang = m => (m % 12) / 12 * TAU - TAU / 4;   // oitava 0 → anel 1 … oitava 8 → anel 9
     const ponto = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
 
     // anéis e marcas das 12 notas
     for(let o = 1; o <= 9; o++){ const meio = o === 5; if(!P.ve(meio ? 'meio' : 'aneis')) continue;
       g.strokeStyle = meio ? 'rgba(232,226,212,.6)' : 'rgba(232,226,212,.13)'; g.lineWidth = meio ? 1.2 : 0.8;
       g.beginPath(); g.arc(cx, cy, o * passo, 0, TAU); g.stroke(); }
+    if(recuo && P.ve('meio')){ g.strokeStyle = 'rgba(232,226,212,.3)'; g.lineWidth = 0.8; g.setLineDash([2, 5]); g.beginPath(); g.arc(cx, cy, raio(61), 0, TAU); g.stroke(); g.setLineDash([]); }
     g.fillStyle = 'rgba(232,226,212,.75)';
-    if(P.ve('meio')) for(let i = 0; i < 12; i++){ const [x, y] = ponto(5 * passo, ang(i)); g.beginPath(); g.arc(x, y, 1.8, 0, TAU); g.fill(); }
+    if(P.ve('meio')) for(let i = 0; i < 12; i++){ const [x, y] = ponto(raio(60 + i), ang(i)); g.beginPath(); g.arc(x, y, 1.8, 0, TAU); g.fill(); }
 
     const F = fundamental([...P.notas.keys()]), vidaV = P.ve('memoria') ? MEMORIA : RASTRO, V = viagens(P, ang, vidaV), ps = ponteiros(P, V, ang, raio, passo), vivos = ps.filter(h => h.livre == null).sort((x, y) => mod(x.a) - mod(y.a));
 
@@ -155,7 +158,7 @@ export default {
 
     // harmônicos: saem da nota e pousam na direção e na oitava deles. Faísca = duas notas dividindo o mesmo harmônico;
     // se o encontro não é exato ela pulsa (sempre abaixo de 3 vezes por segundo, para não piscar forte na vista)
-    const lugar = f => [Math.floor(Math.round(f) / 12) * passo, ang(f)], soam = [...P.notas.values()].map(n => ({midi: n.midi, b: Math.sqrt(B[n.midi]), t0: n.t0}));
+    const lugar = f => [raio(Math.round(f)), ang(f)], soam = [...P.notas.values()].map(n => ({midi: n.midi, b: Math.sqrt(B[n.midi]), t0: n.t0}));
     if(P.ve('harmonicos')) for(const n of soam) for(let k = 2; k <= HARM; k++){ const f = harm(n.midi, k), [r1, a1] = lugar(f); if(r1 > R + 1) break;
       const u = Math.min(1, Math.max(0, (P.agora - n.t0 - 0.03 * k) / 0.35)), e = 1 - (1 - u) ** 3; if(!u) continue;
       const a0 = ang(n.midi), r0 = raio(n.midi), b = Math.min(1, n.b * peso(k) * 2.4), [x, y] = ponto(r0 + (r1 - r0) * e, a0 + volta(a1 - a0) * e);
