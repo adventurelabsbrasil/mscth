@@ -12,9 +12,10 @@ export default {
     const acesas = ms.filter(m => B[m]), desce = m => P.notas.get(m)?.apertada ? 3 : 0;
 
     // feixe que sobe da tecla
+    const curto = P.agora - (P.mem.feixeCurto ?? -9) < 0.3 ? 0.2 : 1;   // a vista de cima pediu espaço
     g.globalCompositeOperation = 'lighter';
     for(const m of acesas){
-      const k = P.tecla(m), c = k.x + k.w / 2, alt = Y * (0.35 + 0.5 * B[m]);
+      const k = P.tecla(m), c = k.x + k.w / 2, alt = Y * (0.35 + 0.5 * B[m]) * curto;
       for(let i = 1; i <= 7; i++){   // camadas da mais estreita à mais larga: borda macia, sem recorte
         const u = i / 7, b = k.w * (0.15 + 0.5 * u), t = k.w * (0.3 + 1.9 * u), f = g.createLinearGradient(0, Y, 0, Y - alt);
         f.addColorStop(0, P.cor(m, 0.13 * B[m])); f.addColorStop(0.35, P.cor(m, 0.04 * B[m])); f.addColorStop(1, P.cor(m, 0));
