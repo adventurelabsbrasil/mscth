@@ -35,6 +35,19 @@ const Acorde3D = (() => {
   const direcoes = n => n < 4 ? [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]] : [[K, K, K], [K, -K, -K], [-K, K, -K], [-K, -K, K]];
   const ponto = (p, u) => { const d = direcoes(p.length); return [0, 1, 2].map(e => p.reduce((s, n, i) => s + d[i][e] * Math.sin(n * u), 0)); };
 
-  return {TOLERANCIA, FIBONACCI, proporcao, porRazao, porFrequencias, inverte, fibonacci, direcoes, ponto};
+  // o instante t (s de tela) em câmera lenta. u: onde o ponto está na curva, de 0 a U; morre: quanto o som cai até U.
+  // o desenho, o painel e os testes usam esta mesma conta
+  const LENTO = 200, DUR = .37, V = 2 * Math.PI; // DUR: segundos de som no modo "som morrendo", iguais para todo acorde
+  const instante = (ac, t, rastro) => { const U = rastro ? V * ac.f0 * DUR : V * ac.voltas;
+    return {U, u: (V * ac.f0 * t / LENTO) % U, morre: rastro ? 2.2 : 0, taxa: rastro ? ac.f.map(f => f / ac.f0) : ac.p,
+      fase: ac.desvio.map(d => rastro ? 0 : V * ((d * t / LENTO) % 1)), ms: 1000 * t / LENTO % (1000 * U / (V * ac.f0)), voltaMs: 1000 * U / (V * ac.f0)}; };
+  // quanto cada nota empurra naquele ponto da curva, de -1 a 1, e a soma dos empurrões
+  const empurra = (q, u) => q.taxa.map((n, i) => Math.sin(n * u + q.fase[i]) * Math.exp(-q.morre * u / q.U));
+  const soma = v => { const d = direcoes(v.length); return [0, 1, 2].map(e => v.reduce((s, x, i) => s + x * d[i][e], 0)); };
+  // a câmera: a mesma conta da função tela() do desenho
+  const projeta = ([x, y, z], giro, inclina) => { const a = Math.cos(giro), b = Math.sin(giro), c = Math.cos(inclina), d = Math.sin(inclina);
+    const X = a * x + b * z, Z = a * z - b * x, w = 4.6 - (d * y + c * Z); return [X * 2.3 / w, (c * y - d * Z) * 2.3 / w]; };
+
+  return {TOLERANCIA, FIBONACCI, LENTO, instante, empurra, soma, projeta, proporcao, porRazao, porFrequencias, inverte, fibonacci, direcoes, ponto};
 })();
 if(typeof module !== 'undefined') module.exports = Acorde3D;

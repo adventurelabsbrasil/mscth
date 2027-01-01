@@ -44,3 +44,11 @@ test('fibonacci: todos moram na mesma superfície, e o de ouro não fecha em nen
   assert.ok([.3, .7, 1.9].some(u => Math.abs(resto(A.ponto([4, 5, 6], u))) > .01)); // o maior fechado mora em outra
   const o = A.FIBONACCI[4]; for(let n = 1; n <= o.voltas; n++) assert.ok([.37, 1.1, 2.3].some(u => dist(A.ponto(o.p, u), A.ponto(o.p, u + n * V)) > .01), 'fecha em ' + n);
 });
+test('o instante do painel é o mesmo ponto da curva, e a volta dura o que o som dura', () => {
+  const ac = A.porRazao([60, 64, 67], 261.63), q = A.instante(ac, 1.3, false);
+  perto(dist(A.soma(A.empurra(q, q.u)), A.ponto(ac.p, q.u)), 0, 1e-12);
+  perto(q.voltaMs, 1000 * 4 / 261.63, 1e-9); perto(q.ms, 1000 * 1.3 / A.LENTO, 1e-9);
+  // com temperamento, cada nota segue a frequência dela de verdade, mesmo depois de muitas voltas
+  const t = A.porFrequencias([60, 64, 67], [0, 4, 7].map(s => 261.63 * Math.pow(2, s / 12))), r = A.instante(t, 47.9, false), v = A.empurra(r, r.u);
+  t.f.forEach((f, i) => perto(v[i], Math.sin(V * f * 47.9 / A.LENTO), 1e-6));
+});

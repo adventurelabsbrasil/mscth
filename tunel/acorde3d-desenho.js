@@ -1,11 +1,12 @@
 // desenho do acorde em 3D (WebGL 2): a curva é calculada na placa de vídeo, com brilho somado. a conta mora em acorde3d.js
 // uso: const d = acorde3dDesenho(canvas); se não for null, d(acorde, {t, rastro, ligadas, cores, giro, inclina, forca, som}) a cada quadro
+// ligadas: 0 a 1 por nota; entre os dois a forma está nascendo (linha, figura plana, objeto)
 // som: 0 a 1, quanto o acorde está soando; em 0 o ponto que corre some
-const ACORDE3D_LENTO = 200; // o ponto que corre e a forma que escorrega usam o mesmo fator
+const ACORDE3D_LENTO = Acorde3D.LENTO; // o ponto que corre e a forma que escorrega usam o mesmo fator
 function acorde3dDesenho(cv){
   const gl = cv.getContext('webgl2', {antialias: false, alpha: false});
   if(!gl || !gl.getExtension('EXT_color_buffer_float')) return null;
-  const DUR = .37, V = 2 * Math.PI; // DUR: segundos de som no modo "som morrendo", iguais para todo acorde
+  const V = 2 * Math.PI;
   const LINHA = `#version 300 es
 uniform vec4 taxa,fase,lig;uniform vec3 dir[4],cn[4];uniform float U,N,morre,esp,gan,cab,som;uniform vec2 rot,px;out vec3 cor;out float lado;
 vec3 P(float u){vec4 v=lig*sin(taxa*u+fase)*exp(-morre*u/U);return dir[0]*v.x+dir[1]*v.y+dir[2]*v.z+dir[3]*v.w;}
@@ -43,15 +44,56 @@ precision highp float;uniform sampler2D T,B1,B2;uniform vec2 S;out vec4 o;void m
   return (ac, o) => {
     if(gl.isContextLost()) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, al[0].f); gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-    const U = o.rastro ? V * ac.f0 * DUR : V * ac.voltas, taxa = o.rastro ? ac.f.map(f => f / ac.f0) : ac.p, N = Math.ceil(taxa[taxa.length - 1] * U / V * 72), u = PL.u;
-    gl.useProgram(PL.p); gl.uniform4fv(u('taxa'), q4(taxa)); gl.uniform4fv(u('fase'), q4(ac.desvio.map(d => V * ((d * o.t / ACORDE3D_LENTO) % 1)))); gl.uniform4fv(u('lig'), q4(ac.p.map((_, i) => o.ligadas[i] ? 1 : 0)));
+    const q = Acorde3D.instante(ac, o.t, o.rastro), U = q.U, taxa = q.taxa, N = Math.ceil(taxa[taxa.length - 1] * U / V * 72), u = PL.u;
+    gl.useProgram(PL.p); gl.uniform4fv(u('taxa'), q4(taxa)); gl.uniform4fv(u('fase'), q4(q.fase)); gl.uniform4fv(u('lig'), q4(ac.p.map((_, i) => +o.ligadas[i])));
     gl.uniform3fv(u('dir'), Acorde3D.direcoes(ac.p.length).flat()); gl.uniform3fv(u('cn'), [0, 1, 2, 3].flatMap(i => o.cores[i] ? o.cores[i].map(x => Math.pow(x, 2.1)) : [0, 0, 0]));
-    gl.uniform1f(u('U'), U); gl.uniform1f(u('N'), N); gl.uniform1f(u('morre'), o.rastro ? 2.2 : 0); gl.uniform2f(u('px'), cv.width, cv.height); gl.uniform2f(u('rot'), o.giro, o.inclina);
-    gl.uniform1f(u('esp'), cv.width / 720 * (o.rastro ? 1.2 : 1.6)); gl.uniform1f(u('gan'), (o.forca || 1) * (o.rastro ? .5 : ac.voltas > 1 ? .6 : 1.25)); gl.uniform1f(u('cab'), (V * ac.f0 * o.t / ACORDE3D_LENTO) % U); gl.uniform1f(u('som'), o.som === undefined ? 1 : o.som);
+    gl.uniform1f(u('U'), U); gl.uniform1f(u('N'), N); gl.uniform1f(u('morre'), q.morre); gl.uniform2f(u('px'), cv.width, cv.height); gl.uniform2f(u('rot'), o.giro, o.inclina);
+    gl.uniform1f(u('esp'), cv.width / 720 * (o.rastro ? 1.2 : 1.6)); gl.uniform1f(u('gan'), (o.forca || 1) * (o.rastro ? .5 : ac.voltas > 1 ? .6 : 1.25)); gl.uniform1f(u('cab'), q.u); gl.uniform1f(u('som'), o.som === undefined ? 1 : o.som);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, N); gl.disable(gl.BLEND);
     borra(al[0], al[1], al[2]); borra(al[2], al[3], al[4]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(PF.p);
     [['T', 0], ['B1', 2], ['B2', 4]].forEach(([n, k], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, al[k].t); gl.uniform1i(PF.u(n), i); });
     gl.uniform2f(PF.u('S'), cv.width, cv.height); gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
+}
+
+// a conta do instante em 2D: a orientação (o empurrão de cada nota, um emendado no outro, até o ponto claro) e a onda de cada nota
+// acorde3dPainel(canvas, acorde, {t, rastro, ligadas, cores, nomes, giro, inclina, som})
+function acorde3dPainel(cv, ac, o){
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if(!W || !H) return;
+  if(cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.fonte = getComputedStyle(cv).fontFamily; }
+  const g = cv.getContext('2d'), n = ac.p.length, q = Acorde3D.instante(ac, o.t, o.rastro), lig = o.ligadas, v = Acorde3D.empurra(q, q.u).map((x, i) => x * lig[i]);
+  const num = (x, c) => (x < 0 ? '−' : '+') + Math.abs(x).toFixed(c).replace('.', ','), br = (x, c) => x.toFixed(c).replace('.', ',');
+  const cor = (i, a) => 'rgba(' + o.cores[i].map(x => Math.round(255 * (.3 + .7 * x))).join() + ',' + a + ')', vivo = .5 + .5 * o.som;
+  const txt = (s, x, y, c, al, tam) => { g.font = '600 ' + (tam || 11) + 'px ' + cv.fonte; g.fillStyle = c; g.textAlign = al || 'left'; g.fillText(s, x, y); };
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#050506'; g.fillRect(0, 0, W, H); g.textBaseline = 'middle'; g.lineCap = g.lineJoin = 'round';
+  const CINZA = '#9a9a94', CLARO = '#e9e8e2', rodape = 40, linha = Math.min(52, (H - rodape) * .13), topo = H - rodape - linha * n, cx = W / 2, cy = 24 + (topo - 24) / 2, R = Math.min(W / 2 - 30, (topo - 24) / 2) * 1.25;
+  txt('orientação', 10, 14, CINZA); txt('o empurrão de cada nota', W - 10, 14, CINZA, 'right', 10);
+  const D = Acorde3D.direcoes(n), tela = p => { const s = Acorde3D.projeta(p, o.giro, o.inclina); return [cx + s[0] * R, cy - s[1] * R]; }, traco = (a, b) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
+  for(let i = 0; i < n; i++){ // o trilho de cada nota
+    g.strokeStyle = cor(i, .12 + .25 * lig[i]); g.lineWidth = 1; traco(tela(D[i].map(x => -x)), tela(D[i]));
+    const t = tela(D[i].map(x => x * 1.17)); txt(o.nomes[i].split(' ')[0], t[0], t[1], cor(i, .35 + .65 * lig[i]), 'center');
+  }
+  let p = [0, 0, 0];
+  for(let i = 0; i < n; i++) if(lig[i] > .01){ // os empurrões emendados
+    const a = tela(p); p = p.map((x, e) => x + v[i] * D[i][e]); const b = tela(p), L = Math.hypot(b[0] - a[0], b[1] - a[1]); g.strokeStyle = g.fillStyle = cor(i, vivo); g.lineWidth = 2.5; traco(a, b);
+    if(L > 9){ const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(b[0] - ux * 8 - uy * 4, b[1] - uy * 8 + ux * 4); g.lineTo(b[0] - ux * 8 + uy * 4, b[1] - uy * 8 - ux * 4); g.fill(); }
+  }
+  const soou = lig.some(x => x > .01), fim = tela(p);
+  if(soou){ g.fillStyle = 'rgba(255,255,255,' + .22 * o.som + ')'; g.beginPath(); g.arc(fim[0], fim[1], 9, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,' + vivo + ')'; g.beginPath(); g.arc(fim[0], fim[1], 3.5, 0, 7); g.fill(); }
+  const x0 = 76, x1 = W - 58, janela = 4 * Math.PI / ac.p[0]; // as últimas duas vibrações da nota grave; "agora" é a borda direita
+  for(let i = 0; i < n; i++){
+    const y = topo + linha * (i + .5), a = linha * .36, quase = .35 + .65 * lig[i];
+    g.strokeStyle = '#26262a'; g.lineWidth = 1; traco([x0, y], [x1, y]);
+    g.fillStyle = cor(i, quase); g.beginPath(); g.arc(13, y - 7, 4, 0, 7); g.fill(); txt(o.nomes[i].split(' ')[0], 23, y - 7, lig[i] > .5 ? CLARO : CINZA, 'left', 12); txt(br(ac.f[i], 1) + ' Hz', 9, y + 9, CINZA, 'left', 10);
+    if(lig[i] > .01){
+      g.strokeStyle = cor(i, vivo); g.lineWidth = 1.6; g.beginPath();
+      for(let x = x0; x <= x1; x++){ const u = q.u - janela * (x1 - x) / (x1 - x0), s = Acorde3D.empurra(q, u)[i] * lig[i]; g.lineTo(x, y - s * a); }
+      g.stroke(); g.fillStyle = 'rgba(255,255,255,' + vivo + ')'; g.beginPath(); g.arc(x1, y - v[i] * a, 3, 0, 7); g.fill();
+    }
+    txt(lig[i] > .01 ? num(v[i], 2) : '·', W - 9, y, lig[i] > .5 ? CLARO : CINZA, 'right', 12);
+  }
+  const s = Acorde3D.soma(v), yr = H - rodape; g.strokeStyle = '#26262a'; g.lineWidth = 1; traco([8, yr], [W - 8, yr]);
+  txt('soma', 9, yr + 12, CINZA); txt(soou ? s.map((x, e) => 'xyz'[e] + ' ' + num(x, 2)).join('  ') : '·', W - 9, yr + 12, CLARO, 'right');
+  txt('instante', 9, yr + 28, CINZA); txt(soou ? br(q.ms, 1) + ' de ' + br(q.voltaMs, 1) + ' ms' : '·', W - 9, yr + 28, CLARO, 'right');
 }
