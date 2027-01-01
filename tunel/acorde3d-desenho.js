@@ -1,12 +1,13 @@
 // desenho do acorde em 3D (WebGL 2): a curva é calculada na placa de vídeo, com brilho somado. a conta mora em acorde3d.js
-// uso: const d = acorde3dDesenho(canvas); se não for null, d(acorde, {t, rastro, ligadas, cores, giro, inclina, forca}) a cada quadro
+// uso: const d = acorde3dDesenho(canvas); se não for null, d(acorde, {t, rastro, ligadas, cores, giro, inclina, forca, som}) a cada quadro
+// som: 0 a 1, quanto o acorde está soando; em 0 o ponto que corre some
 const ACORDE3D_LENTO = 200; // o ponto que corre e a forma que escorrega usam o mesmo fator
 function acorde3dDesenho(cv){
   const gl = cv.getContext('webgl2', {antialias: false, alpha: false});
   if(!gl || !gl.getExtension('EXT_color_buffer_float')) return null;
   const DUR = .37, V = 2 * Math.PI; // DUR: segundos de som no modo "som morrendo", iguais para todo acorde
   const LINHA = `#version 300 es
-uniform vec4 taxa,fase,lig;uniform vec3 dir[4],cn[4];uniform float U,N,morre,esp,gan,cab;uniform vec2 rot,px;out vec3 cor;out float lado;
+uniform vec4 taxa,fase,lig;uniform vec3 dir[4],cn[4];uniform float U,N,morre,esp,gan,cab,som;uniform vec2 rot,px;out vec3 cor;out float lado;
 vec3 P(float u){vec4 v=lig*sin(taxa*u+fase)*exp(-morre*u/U);return dir[0]*v.x+dir[1]*v.y+dir[2]*v.z+dir[3]*v.w;}
 vec4 tela(vec3 p){float a=cos(rot.x),b=sin(rot.x),c=cos(rot.y),d=sin(rot.y);p=vec3(a*p.x+b*p.z,p.y,-b*p.x+a*p.z);p=vec3(p.x,c*p.y-d*p.z,d*p.y+c*p.z);return vec4(p.xy*2.3,0.,4.6-p.z);}
 void main(){int q=gl_VertexID;float i=float(gl_InstanceID),e=(q==1||q==2||q==4)?1.:0.,l=(q==2||q==4||q==5)?1.:-1.,u=(i+e)/N*U,h=.5*U/N;
@@ -15,7 +16,7 @@ void main(){int q=gl_VertexID;float i=float(gl_InstanceID),e=(q==1||q==2||q==4)?
  gl_Position=vec4(m.xy/m.w+vec2(-s.y,s.x)*l*esp*4.6/m.w*5./px,0,1);lado=l*2.5;
  // cor: a nota que mais move o ponto naquele instante
  vec4 v=abs(cos(taxa*u+fase))*lig;v=v*v+1e-4*lig;cor=(cn[0]*v.x+cn[1]*v.y+cn[2]*v.z+cn[3]*v.w)/(v.x+v.y+v.z+v.w+1e-5);
- cor*=gan*pow(4.6/m.w,3.)*(1.+5.*exp(-mod(cab-u,U)*taxa.x*.55));}`, // mais perto = mais claro; o clarão é o ponto que corre
+ cor*=gan*pow(4.6/m.w,3.)*(1.+5.*som*exp(-mod(cab-u,U)*taxa.x*.55));}`, // mais perto = mais claro; o clarão é o ponto que corre, e só existe com som
   LUZ = `#version 300 es
 precision highp float;in vec3 cor;in float lado;out vec4 o;void main(){o=vec4(cor*exp(-lado*lado*1.1),1);}`,
   QUADRO = `#version 300 es
@@ -46,7 +47,7 @@ precision highp float;uniform sampler2D T,B1,B2;uniform vec2 S;out vec4 o;void m
     gl.useProgram(PL.p); gl.uniform4fv(u('taxa'), q4(taxa)); gl.uniform4fv(u('fase'), q4(ac.desvio.map(d => V * ((d * o.t / ACORDE3D_LENTO) % 1)))); gl.uniform4fv(u('lig'), q4(ac.p.map((_, i) => o.ligadas[i] ? 1 : 0)));
     gl.uniform3fv(u('dir'), Acorde3D.direcoes(ac.p.length).flat()); gl.uniform3fv(u('cn'), [0, 1, 2, 3].flatMap(i => o.cores[i] ? o.cores[i].map(x => Math.pow(x, 2.1)) : [0, 0, 0]));
     gl.uniform1f(u('U'), U); gl.uniform1f(u('N'), N); gl.uniform1f(u('morre'), o.rastro ? 2.2 : 0); gl.uniform2f(u('px'), cv.width, cv.height); gl.uniform2f(u('rot'), o.giro, o.inclina);
-    gl.uniform1f(u('esp'), cv.width / 720 * (o.rastro ? 1.2 : 1.6)); gl.uniform1f(u('gan'), (o.forca || 1) * (o.rastro ? .5 : ac.voltas > 1 ? .6 : 1.25)); gl.uniform1f(u('cab'), (V * ac.f0 * o.t / ACORDE3D_LENTO) % U);
+    gl.uniform1f(u('esp'), cv.width / 720 * (o.rastro ? 1.2 : 1.6)); gl.uniform1f(u('gan'), (o.forca || 1) * (o.rastro ? .5 : ac.voltas > 1 ? .6 : 1.25)); gl.uniform1f(u('cab'), (V * ac.f0 * o.t / ACORDE3D_LENTO) % U); gl.uniform1f(u('som'), o.som === undefined ? 1 : o.som);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, N); gl.disable(gl.BLEND);
     borra(al[0], al[1], al[2]); borra(al[2], al[3], al[4]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(PF.p);

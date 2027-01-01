@@ -1400,7 +1400,7 @@
 
 <script src="tunel/acorde.js?v=20261227a"></script>
 <script src="tunel/acorde3d.js?v=20270101a"></script>
-<script src="tunel/acorde3d-desenho.js?v=20270101a"></script>
+<script src="tunel/acorde3d-desenho.js?v=20270102a"></script>
 <script>
 const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']; // id interno (hash, parsing) — para exibir use pcName()
 
@@ -1846,6 +1846,7 @@ const MODAL_DOCS = {
 <p><b>do teclado</b> — segure duas notas no piano de baixo (ou no círculo) e a figura mostra o intervalo real que você está tocando, oitava incluída.</p>
 <p><b>compostos</b> — a segunda linha traz os intervalos maiores que a oitava: 9ª, 10ª, 11ª, 12ª, 13ª, 15ª. são as <em>extensões</em> dos acordes (add9, m11, 13). a razão justa de um composto é a do intervalo simples vezes 2: a 9ª maior é 9:4, a 11ª justa 8:3, a 13ª maior 10:3. a figura fica mais rendada (mais voltas) mas, se a razão é exata, continua fechada.</p>
 <p><b>acorde · 3D</b> — com três notas, cada uma empurra o ponto numa direção e o acorde vira um objeto. o maior é 4:5:6 e fecha em 4 vibrações da nota grave; o menor é 10:12:15 e precisa de 10. com quatro notas o objeto teria <em>quatro dimensões</em>, e a tela mostra a sombra dele. desligue as notas uma a uma e veja a forma voltar a ser figura plana, depois linha. segurar 3 ou 4 notas no piano de baixo também desenha.</p>
+<p><b>o ponto claro</b> — é o som naquele instante, 200 vezes mais lento: o lugar dele é a soma do empurrão de cada nota. uma volta inteira é o acorde se repetindo. ele só corre enquanto o acorde soa; no silêncio fica a forma, e só a câmera gira.</p>
 <p><b>de onde vem a razão do acorde</b> — é a proporção de números inteiros mais simples em que cada nota fica a até 20 cents do piano. a forma mostra se a razão é <em>simples</em>, não se o acorde é tenso: o diminuto sai 5:6:7, quase tão limpo quanto o maior, e mesmo assim o ouvido o sente instável.</p>
 <p><b>fibonacci · 3D</b> — 2:3:5 e 3:5:8 são o acorde maior em posições abertas. 5:8:13 e 8:13:21 já saem das teclas. no limite está a proporção 1:φ:φ², que não é razão de inteiros: o desenho <b>nunca fecha</b>. como em todos eles a nota de cima é a soma das duas de baixo, os cinco moram na mesma superfície, e cada passo cobre mais dela.</p>
 ` },
@@ -5248,7 +5249,7 @@ const LJ3_ROTULO = {'': 'maior', 'm': 'menor', '+': 'aum.', '°': 'dim.'};
 const LJ3_POS = ['fundamental', '1ª inversão', '2ª inversão', '3ª inversão'];
 let ljTipo = 'iv', lj3Sel = 0, lj3Inv = 0, lj3Fib = 0, lj3Pura = true, lj3Rastro = false, lj3Mudas = new Set();
 let lj3Vivo = null;            // últimas 3 ou 4 notas seguradas juntas no piano; um botão da seção apaga
-let lj3Desenho, lj3Giro = 0.62, lj3Inclina = 0.42, lj3Ant = 0, lj3Tempo = 0, lj3Solta = 0, lj3Chave = '', lj3Seq = null, lj3Toque = 0;
+let lj3Desenho, lj3Giro = 0.62, lj3Inclina = 0.42, lj3Ant = 0, lj3Tempo = 0, lj3Solta = 0, lj3Chave = '', lj3Seq = null, lj3Toque = 0, lj3Soa = 0; // lj3Soa: até quando o acorde soa (ms)
 
 // o que está na tela: {midis, nomes, titulo, ac}
 function lj3Atual(){
@@ -5273,7 +5274,7 @@ function lj3Play(arpejo){
   const x = lj3Atual(), t0 = audioCtx.currentTime + 0.03, passo = arpejo ? 0.5 : 0, fim = passo * x.midis.length + 2;
   x.ac.f.forEach(function(f, i){ if(!lj3Mudas.has(i)) playHzAt(x.midis[i], f, t0 + i * passo, fim - i * passo, 0.11); });
   pianoEchoMidiList(x.midis.filter(function(_, i){ return !lj3Mudas.has(i); }), fim * 800);
-  lj3Toque = performance.now();
+  lj3Toque = performance.now(); lj3Soa = lj3Toque + fim * 1000;
 }
 function lj3ParaSeq(){ clearTimeout(lj3Seq); lj3Seq = null; }
 function lj3Escolhe(i){ lj3Vivo = null; lj3Mudas.clear(); if(ljTipo === 'fib') lj3Fib = i; else { lj3Sel = i; lj3Inv = Math.min(lj3Inv, LJ3_ACORDES[i][1].length - 1); } renderLj3(); }
@@ -5357,9 +5358,13 @@ function lj3Draw(now){
   lj3OlhaPiano();
   const dt = Math.min(0.1, (now - lj3Ant) / 1000); lj3Ant = now;
   if(!lj3Desenho) return;
-  if(!REDUCED_MOTION){ lj3Tempo += dt; if(!lj3Arrasta) lj3Giro += dt * 0.16; }
+  // o tempo do desenho é o tempo do som: no silêncio o ponto some e a forma para de escorregar; só a câmera gira
+  if(lj3Vivo && lj3Vivo.some(function(m){ return kbActiveNotes.has(m); })) lj3Soa = Math.max(lj3Soa, now + 700);
+  const som = REDUCED_MOTION ? 0 : Math.max(0, Math.min(1, (lj3Soa - now) / 700));
+  if(som) lj3Tempo += dt;
+  if(!REDUCED_MOTION && !lj3Arrasta) lj3Giro += dt * 0.16;
   const x = lj3Atual();
-  lj3Desenho(x.ac, { t: lj3Tempo, rastro: lj3Rastro, ligadas: x.midis.map(function(_, i){ return !lj3Mudas.has(i); }), giro: lj3Giro, inclina: lj3Inclina,
+  lj3Desenho(x.ac, { t: lj3Tempo, som: som, rastro: lj3Rastro, ligadas: x.midis.map(function(_, i){ return !lj3Mudas.has(i); }), giro: lj3Giro, inclina: lj3Inclina,
     cores: x.midis.map(function(m){ return specColor(m % 12).match(/\d+/g).map(function(v){ return v / 255; }); }),
     forca: REDUCED_MOTION ? 0.9 : 0.8 + 0.9 * Math.exp(-(performance.now() - lj3Toque) / 900) });
 }
