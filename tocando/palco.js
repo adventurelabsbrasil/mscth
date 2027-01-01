@@ -57,9 +57,9 @@ function soa(m, vel){
   if(amostras[base]){ f = ac.createBufferSource(); f.buffer = amostras[base]; f.playbackRate.value = 2 ** ((m - base) / 12); }
   else {   // sem rede, ou amostra ainda chegando
     f = ac.createOscillator(); f.type = 'triangle'; f.frequency.value = 440 * 2 ** ((m - 69) / 12);
-    ganho.gain.setValueAtTime(0.35 * vel, t); ganho.gain.setTargetAtTime(0, t, 0.9); f.stop(t + 6);
+    ganho.gain.setValueAtTime(0.35 * vel, t); ganho.gain.setTargetAtTime(0, t, 0.9);
   }
-  f.connect(ganho).connect(saida); f.start();
+  f.connect(ganho).connect(saida); f.start(); if(!f.buffer) f.stop(t + 6);
   const v = {f, ganho}; vozes.set(m, v); f.onended = () => { ganho.disconnect(); if(vozes.get(m) === v) vozes.delete(m); };
 }
 function cala(m, tau = 0.09){
@@ -209,4 +209,4 @@ let ult = relogio();
   lista.base.forEach(a => pinta(a, {x: 0, y: 0, w: W, h: H}, dt));
   requestAnimationFrame(quadro);
 })();
-window.palco = {P, toca, solta, pedal};   // para testar pelo console
+window.palco = {P, toca, solta, pedal, ligaSom, get som(){ return ac && ac.state; }};   // para testar pelo console

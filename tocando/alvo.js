@@ -14,6 +14,21 @@ function fundamental(midis){
   return null;
 }
 
+// quem vira quem, pelo menor caminho somado. Origem que ficou soando (o.fica) pode se dividir; a que saiu só serve a um destino
+export function casa(alvos, pares){
+  const gasta = [...new Set(pares.filter(p => !p.o.fica).map(p => p.o))].slice(-12), memo = new Map();
+  const vai = (i, usadas) => {
+    if(i === alvos.length) return {custo: 0};
+    const k = i * 4096 + usadas; if(memo.has(k)) return memo.get(k);
+    let best = {custo: 99 + vai(i + 1, usadas).custo, o: null, prox: usadas};
+    for(const p of pares){ if(p.m !== alvos[i]) continue; const j = p.o.fica ? -1 : gasta.indexOf(p.o); if(!p.o.fica && (j < 0 || usadas >> j & 1)) continue;
+      const u = j < 0 ? usadas : usadas | 1 << j, c = p.custo + vai(i + 1, u).custo; if(c < best.custo) best = {custo: c, o: p.o, prox: u}; }
+    memo.set(k, best); return best; };
+  const dono = new Map(); let u = 0;
+  alvos.forEach((m, i) => { const r = vai(i, u); if(r.o) dono.set(m, r.o); u = r.prox; });
+  return dono;
+}
+
 // ponteiros: um por nota. Nota nova nasce de onde estava a mais próxima que acabou de sair (ou se abre de uma vizinha que ficou)
 function ponteiros(P, ang, raio){
   const t = P.agora, dur = P.mem.deslize || DESLIZE; let H = P.mem.ponteiros || [];
@@ -30,19 +45,12 @@ function ponteiros(P, ang, raio){
     const grupo = H.filter(h => h.livre == null && t - h.t0 < 0.08), origens = [];
     for(const h of grupo) if(h.origem) origens.push(h.origem);
     H = H.filter(h => !grupo.includes(h));
-    for(const h of H) if(h.livre != null) origens.push({a: h.a, r: h.r, sai: h});
-      else origens.push({a: h.a, r: h.r, fica: true});
+    for(const h of H) if(h.livre != null) origens.push({a: h.a, r: h.r, midi: h.midi, sai: h});
+      else origens.push({a: h.a, r: h.r, midi: h.midi, fica: true});
     const alvos = [...grupo.map(h => h.midi), ...novas], pares = [];
     for(const m of alvos) for(const o of origens){ const horas = Math.abs(volta(ang(m) - o.a)) / TAU * 12;
-      if(!o.fica || horas < 4.5) pares.push({m, o, custo: horas + Math.abs(raio(m) - o.r) / raio(24) + (o.fica ? 3 : 0)}); }
-    pares.sort((x, y) => x.custo - y.custo);
-    const dono = new Map(), usadas = new Set();
-    for(const {m, o} of pares) if(!dono.has(m) && (o.fica || !usadas.has(o))){ dono.set(m, o); usadas.add(o); }
-    // o par mais próximo primeiro pode deixar uma voz com um salto enorme: troca destinos enquanto o caminho total encurtar
-    const custo = (m, o) => pares.find(x => x.m === m && x.o === o)?.custo ?? 99, ds = [...dono.keys()];
-    for(let mudou = true, n = 0; mudou && n < 20; n++){ mudou = false;
-      for(let i = 0; i < ds.length; i++) for(let j = i + 1; j < ds.length; j++){ const [x, y] = [ds[i], ds[j]], [ox, oy] = [dono.get(x), dono.get(y)];
-        if(custo(x, oy) + custo(y, ox) < custo(x, ox) + custo(y, oy) - 1e-6){ dono.set(x, oy); dono.set(y, ox); mudou = true; } } }
+      if(!o.fica || horas < 4.5) pares.push({m, o, custo: horas + Math.abs(m - o.midi) / 24 + (o.fica ? 3 : 0)}); }
+    const dono = casa(alvos, pares), usadas = new Set(dono.values());
     for(const m of alvos){ const o = dono.get(m), de = o ? {a: o.a, r: o.r} : {a: ang(m), r: 0};   // sem de onde vir: cresce do centro
       H.push({midi: m, de, origem: o, t0: t, a: de.a, r: de.r, livre: null, grosso: 0}); }
     H = H.filter(h => ![...usadas].some(o => o.sai === h));

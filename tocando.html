@@ -20,6 +20,8 @@
   #aviso{position:fixed;left:0;right:0;top:38%;text-align:center;color:#d8d3c8;pointer-events:none;
     font:20px/1.5 ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif}
   #aviso small{display:block;font-size:15px;color:#a9a49a}
+  #legenda{position:fixed;left:32px;top:24%;max-width:24vw;color:#e8e2d4;pointer-events:none;font:34px/1.2 ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif}
+  #legenda small{display:block;margin-top:8px;font-size:17px;line-height:1.4;color:#a9a49a}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -28,11 +30,14 @@
 <div id="barra">
   <span id="estado" role="status">procurando teclado MIDI…</span>
   <span id="vistas" style="display:flex;gap:6px"></span>
+  <button id="demo">demonstração</button>
   <button id="som" aria-pressed="true" title="desligue se o seu teclado já tem som próprio">som do computador</button>
   <button id="cheia">tela cheia</button>
 </div>
+<div id="legenda" role="status" hidden></div>
 <div id="aviso">clique em qualquer lugar para ligar o som<small>toque no teclado MIDI, no mouse ou nas letras do computador · espaço é o pedal</small></div>
 <script src="tunel/acorde.js?v=20261227a"></script>
-<script type="module" src="tocando/palco.js?v=2"></script>
+<script type="module" src="tocando/palco.js?v=3"></script>
+<script type="module" src="tocando/demo.js?v=2"></script>
 </body>
 </html>
