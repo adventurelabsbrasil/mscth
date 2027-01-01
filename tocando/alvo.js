@@ -1,7 +1,7 @@
 // alvo: 12 direções (dó no topo, um semitom por passo no sentido horário) × um anel por oitava.
 // O anel do meio é a oitava do dó central; grave mora para dentro, agudo para fora. Mesma nota em oitavas diferentes = mesmo raio.
 const NOMES = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'], TAU = Math.PI * 2;
-const DESLIZE = 0.3, MEMORIA = 0.7;   // segundos: viagem do ponteiro; quanto tempo a nota solta ainda pode "virar" a próxima
+const VIAGEM = 0.3, SOMBRA = 0.7, RASTRO = 3.2, LEMBRA = 2.5;   // segundos: voo da bolinha; sombra da nota solta; vida do caminho; pausa máxima entre duas notas ligadas
 const mod = d => ((d % TAU) + TAU) % TAU;
 const volta = d => { d = ((d % TAU) + TAU) % TAU; return d > Math.PI ? d - TAU : d; };   // menor caminho no círculo
 
@@ -16,12 +16,14 @@ function fundamental(midis){
 
 // quem vira quem, pelo menor caminho somado. Origem que ficou soando (o.fica) pode se dividir; a que saiu só serve a um destino
 export function casa(alvos, pares){
-  const gasta = [...new Set(pares.filter(p => !p.o.fica).map(p => p.o))].slice(-12), memo = new Map();
+  const gasta = [...new Set(pares.filter(p => !p.o.fica).map(p => p.o))].slice(0, 12), memo = new Map();   // as mais recentes vêm primeiro
+  const op = alvos.map(m => pares.filter(p => p.m === m).map(p => ({o: p.o, custo: p.custo, j: p.o.fica ? -1 : gasta.indexOf(p.o)}))
+    .filter(p => p.o.fica || p.j >= 0).sort((a, b) => a.custo - b.custo).slice(0, 5));   // cada nota só olha as 5 origens mais perto
   const vai = (i, usadas) => {
     if(i === alvos.length) return {custo: 0};
     const k = i * 4096 + usadas; if(memo.has(k)) return memo.get(k);
     let best = {custo: 99 + vai(i + 1, usadas).custo, o: null, prox: usadas};
-    for(const p of pares){ if(p.m !== alvos[i]) continue; const j = p.o.fica ? -1 : gasta.indexOf(p.o); if(!p.o.fica && (j < 0 || usadas >> j & 1)) continue;
+    for(const p of op[i]){ const j = p.j; if(j >= 0 && usadas >> j & 1) continue;
       const u = j < 0 ? usadas : usadas | 1 << j, c = p.custo + vai(i + 1, u).custo; if(c < best.custo) best = {custo: c, o: p.o, prox: u}; }
     memo.set(k, best); return best; };
   const dono = new Map(); let u = 0;
@@ -29,33 +31,42 @@ export function casa(alvos, pares){
   return dono;
 }
 
-// ponteiros: um por nota. Nota nova nasce de onde estava a mais próxima que acabou de sair (ou se abre de uma vizinha que ficou)
-function ponteiros(P, ang, raio){
-  const t = P.agora, dur = P.mem.deslize || DESLIZE; let H = P.mem.ponteiros || [];
-  for(const h of H){
-    const u = Math.min(1, (t - h.t0) / dur), e = 1 - (1 - u) ** 3;
-    h.a = h.de.a + volta(ang(h.midi) - h.de.a) * e; h.r = h.de.r + (raio(h.midi) - h.de.r) * e;
-    if(h.livre == null && !P.notas.has(h.midi)) h.livre = t;
-  }
-  H = H.filter(h => h.livre == null || t - h.livre < MEMORIA);
-  let novas = [...P.notas.keys()].filter(m => !H.some(h => h.livre == null && h.midi === m));
-  novas = novas.filter(m => { const h = H.find(h => h.livre != null && h.midi === m); if(h) h.livre = null; return !h; });   // mesma nota de novo: fica onde está
-  if(novas.length){
-    // as notas de um acorde nunca caem no mesmo instante: quem chegou há menos de 80 ms entra de novo na divisão
-    const grupo = H.filter(h => h.livre == null && t - h.t0 < 0.08), origens = [];
-    for(const h of grupo) if(h.origem) origens.push(h.origem);
-    H = H.filter(h => !grupo.includes(h));
-    for(const h of H) if(h.livre != null) origens.push({a: h.a, r: h.r, midi: h.midi, sai: h});
-      else origens.push({a: h.a, r: h.r, midi: h.midi, fica: true});
-    const alvos = [...grupo.map(h => h.midi), ...novas], pares = [];
-    for(const m of alvos) for(const o of origens){ const passos = Math.abs(volta(ang(m) - o.a)) / TAU * 12;
-      if(!o.fica || passos < 4.5) pares.push({m, o, custo: passos + Math.abs(m - o.midi) / 24 + (o.fica ? 3 : 0)}); }
-    const dono = casa(alvos, pares), usadas = new Set(dono.values());
-    for(const m of alvos){ const o = dono.get(m), de = o ? {a: o.a, r: o.r} : {a: ang(m), r: 0};   // sem de onde vir: cresce do centro
-      H.push({midi: m, de, origem: o, t0: t, a: de.a, r: de.r, livre: null, grosso: 0}); }
-    H = H.filter(h => ![...usadas].some(o => o.sai === h));
-  }
-  return P.mem.ponteiros = H;
+// viagens: cada toque liga a nota (ou o acorde) anterior ao novo. Melodia: sai da última nota, a não ser que outra voz recente esteja
+// bem mais perto (baixo e canto não se embaralham). Acorde → acorde: cada voz pelo menor caminho.
+function viagens(P, ang){
+  const M = P.mem, t = P.agora; M.visto ??= t; M.grupos ??= []; M.viagens ??= [];
+  for(const reg of P.historia.slice(-40)){ if(reg.t0 <= M.visto) continue; M.visto = reg.t0;
+    let g0 = M.grupos[0];
+    if(g0 && reg.t0 - g0.t0 < 0.06) g0.ms.push(reg.midi);   // notas do mesmo acorde nunca caem no mesmo instante
+    else { g0 = {t0: reg.t0, ms: [reg.midi]}; M.grupos.unshift(g0); M.grupos.length = Math.min(M.grupos.length, 5); }
+    const antes = M.grupos.slice(1).filter(x => g0.t0 - x.t0 < LEMBRA || x.ms.some(m => P.notas.has(m))), blocos = g0.ms.length > 1 && antes[0]?.ms.length > 1, pares = [];
+    antes.forEach((x, k) => x.ms.forEach(de => { const o = {midi: de};
+      for(const m of g0.ms) pares.push({m, o, custo: (blocos ? Math.abs(volta(ang(m) - ang(de))) / TAU * 12 + Math.abs(m - de) / 24 : Math.abs(m - de)) + 12 * k}); }));
+    const dur = Math.min(VIAGEM, antes[0] ? 0.85 * (g0.t0 - antes[0].t0) : VIAGEM);   // passagem rápida: a bolinha chega antes da próxima nota
+    M.viagens = M.viagens.filter(v => v.g !== g0);
+    for(const [m, o] of casa([...new Set(g0.ms)], pares)) if(o.midi !== m){
+      M.viagens = M.viagens.filter(v => v.de !== o.midi || v.m !== m);   // caminho repetido se renova, não empilha
+      M.viagens.push({g: g0, de: o.midi, m, t0: g0.t0, dur}); } }
+  return M.viagens = M.viagens.filter(v => t - v.t0 < RASTRO);
+}
+// ponto do voo em u (0 a 1): gira pelo lado mais curto e salta um pouco para fora do anel
+function voo(v, u, ang, raio, passo){
+  const a0 = ang(v.de), giro = volta(ang(v.m) - a0), r0 = raio(v.de);
+  return {a: a0 + giro * u, r: r0 + (raio(v.m) - r0) * u + Math.sin(Math.PI * u) * passo * (0.35 + 0.9 * Math.abs(giro) / Math.PI)};
+}
+const suave = (P, v) => { const u = Math.min(1, (P.agora - v.t0) / v.dur); return 1 - (1 - u) ** 3; };
+
+// ponteiros: um por nota soando; o da nota nova vem na ponta da bolinha
+function ponteiros(P, V, ang, raio, passo){
+  const t = P.agora; let H = P.mem.ponteiros2 || [];
+  for(const h of H) if(h.livre == null && !P.notas.has(h.midi)) h.livre = t;
+  H = H.filter(h => (h.livre == null || t - h.livre < SOMBRA) && !(h.livre != null && P.notas.has(h.midi)));
+  for(const m of P.notas.keys()) if(!H.some(h => h.midi === m)) H.push({midi: m, t0: t, livre: null, grosso: 0});
+  for(const h of H){ const v = V.find(v => v.m === h.midi && Math.abs(v.t0 - h.t0) < 0.1), u = v ? suave(P, v) : 1;
+    const q = v ? voo(v, u, ang, raio, passo) : {a: ang(h.midi), r: raio(h.midi) * (1 - (1 - Math.min(1, (t - h.t0) / 0.15)) ** 3)};
+    h.a = q.a; h.r = q.r;
+    if(v && u < 1) H.forEach(x => { if(x.livre != null && x.midi === v.de) x.some = true; }); }   // a nota saiu dali: não deixa cópia para trás
+  return P.mem.ponteiros2 = H.filter(h => !h.some);
 }
 
 export default {
@@ -74,7 +85,7 @@ export default {
     g.fillStyle = 'rgba(232,226,212,.75)';
     for(let i = 0; i < 12; i++){ const [x, y] = ponto(5 * passo, ang(i)); g.beginPath(); g.arc(x, y, 1.8, 0, TAU); g.fill(); }
 
-    const F = fundamental([...P.notas.keys()]), ps = ponteiros(P, ang, raio), vivos = ps.filter(h => h.livre == null).sort((x, y) => mod(x.a) - mod(y.a));
+    const F = fundamental([...P.notas.keys()]), V = viagens(P, ang), ps = ponteiros(P, V, ang, raio, passo), vivos = ps.filter(h => h.livre == null).sort((x, y) => mod(x.a) - mod(y.a));
 
     // fatias: a abertura entre vizinhas é o intervalo. Oitavas da mesma nota contam como uma direção só
     const dir = [];
@@ -89,7 +100,7 @@ export default {
       g.fill(); });
 
     // ponteiros: vão do centro ao anel da nota (baixo = o mais curto); o da fundamental é o grosso. Nota que saiu deixa uma sombra breve
-    for(const h of ps){ const some = h.livre == null ? 1 : 1 - (P.agora - h.livre) / MEMORIA, b = h.livre == null ? Math.min(1, 0.35 + B[h.midi]) : 0.3 * some;
+    for(const h of ps){ const some = h.livre == null ? 1 : 1 - (P.agora - h.livre) / SOMBRA, b = h.livre == null ? Math.min(1, 0.35 + B[h.midi]) : 0.3 * some;
       h.grosso += ((h.livre == null && h.midi % 12 === F ? 1 : 0) - h.grosso) * Math.min(1, dt * 12);
       const lg = 0.9 + 2.6 * h.grosso, [x, y] = ponto(h.r, h.a), nx = -Math.sin(h.a), ny = Math.cos(h.a), f = g.createLinearGradient(cx, cy, x, y);
       f.addColorStop(0, P.cor(h.midi, 0.35 * b)); f.addColorStop(1, P.cor(h.midi, b, 8)); g.fillStyle = f;
@@ -97,7 +108,16 @@ export default {
       if(h.livre == null){ g.fillStyle = P.cor(h.midi, 1, 18); g.beginPath(); g.arc(x, y, 2.5 + passo * 0.16 * B[h.midi] + 1.5 * h.grosso, 0, TAU); g.fill(); } }
     g.fillStyle = '#e8e2d4'; g.beginPath(); g.arc(cx, cy, 2.2, 0, TAU); g.fill();
 
+    // caminhos: a curva que a bolinha fez fica desenhada e se apaga; começa na cor de onde saiu e termina na de onde chegou
+    g.lineCap = 'butt';   // ponta redonda somaria luz em cada emenda
+    for(const v of V){ const ate = suave(P, v), vida = 1 - (P.agora - v.t0) / RASTRO, N = 28;
+      for(let j = 0; j < N; j++){ const u = j / N; if(u >= ate) break;
+        const p = voo(v, u, ang, raio, passo), q = voo(v, Math.min(ate, (j + 1) / N), ang, raio, passo);
+        g.lineWidth = 1 + 2.4 * vida * (0.35 + 0.65 * u); g.beginPath(); g.moveTo(...ponto(p.r, p.a)); g.lineTo(...ponto(q.r, q.a));
+        g.strokeStyle = P.cor(v.de, 0.9 * vida * (1 - u), 10); g.stroke(); g.strokeStyle = P.cor(v.m, 0.9 * vida * u, 10); g.stroke(); } }
+
     // notas soando: um trecho do anel acende no instante do toque, antes de o ponteiro chegar
+    g.lineCap = 'round';
     const classe = new Float32Array(12); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
     for(let m = P.LO; m <= P.HI; m++){ const b = B[m]; if(!b) continue;
       classe[m % 12] = Math.max(classe[m % 12], b);
@@ -108,6 +128,12 @@ export default {
       g.beginPath(); g.arc(cx, cy, r, a - abre, a + abre); g.stroke();
     }
     g.globalCompositeOperation = 'source-over';
+
+    // a bolinha em voo, por cima de tudo
+    for(const v of V){ const f = P.agora - v.t0 - v.dur; if(f > 0.18) continue;
+      const q = voo(v, suave(P, v), ang, raio, passo), [x, y] = ponto(q.r, q.a), b = f > 0 ? 1 - f / 0.18 : 1, h = passo * 0.9, l = g.createRadialGradient(x, y, 0, x, y, h);
+      l.addColorStop(0, `rgba(255,250,235,${0.75 * b})`); l.addColorStop(0.35, P.cor(v.m, 0.5 * b, 10)); l.addColorStop(1, P.cor(v.m, 0));
+      g.fillStyle = l; g.fillRect(x - h, y - h, 2 * h, 2 * h); g.fillStyle = `rgba(255,252,244,${b})`; g.beginPath(); g.arc(x, y, 4.5, 0, TAU); g.fill(); }
 
     // nomes em volta: apagados, acendem com a nota em qualquer oitava
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '15px ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif';
