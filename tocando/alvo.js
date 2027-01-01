@@ -86,6 +86,7 @@ export default {
   nome: 'alvo',
   camadas: {   // id: [nome no painel, ligada de fábrica]
     recua1: ['teclas pretas recuadas 1 eixo', true], recua2: ['teclas pretas recuadas 2 eixos', false],
+    onda: ['anéis ondulam pelas pretas', true], ponte: ['ponte mi-fá e si-dó', true],
     aneis: ['anéis das oitavas', true], meio: ['anel do meio', true], nomes: ['nomes das notas', true],
     pontos: ['pontos das notas', true], brilho: ['brilho ao tocar', true], ponteiros: ['ponteiros', true], fundamental: ['fundamental mais grossa', true],
     mancha: ['mancha de cor', true], oitavas: ['mancha segue as oitavas', false], caminhos: ['caminhos', true], saliencia: ['caminho salta para fora', true], memoria: ['caminhos ficam como memória', true], gira: ['memória gira', true], afasta: ['memória se afasta', true], bolinha: ['bolinha voando', true], sombra: ['sombra da nota solta', true],
@@ -99,11 +100,15 @@ export default {
     const recuo = P.ve('recua2') ? 2 / 3 : P.ve('recua1') ? 1 / 3 : 0, raio = m => (Math.floor(m / 12) - (P.preta(m) ? recuo : 0)) * passo, ang = m => (m % 12) / 12 * TAU - TAU / 4;   // oitava 0 → anel 1 … oitava 8 → anel 9
     const ponto = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
 
+    // raio do anel da oitava o (1 a 9) em qualquer ângulo: mergulha em cada preta e fica liso onde duas brancas se encostam (mi-fá, si-dó)
+    const ondula = recuo && P.ve('onda'), fundo = i => P.preta(((i % 12) + 12) % 12) ? recuo : 0;
+    const anel = (o, a) => { if(!ondula) return o * passo; const x = mod(a + TAU / 4) / TAU * 12, i = Math.floor(x), u = x - i, e = u * u * (3 - 2 * u); return (o - fundo(i) * (1 - e) - fundo(i + 1) * e) * passo; };
+    const traco = (o, de, ate, n) => { g.beginPath(); for(let j = 0; j <= n; j++){ const a = de + (ate - de) * j / n; g.lineTo(...ponto(anel(o, a), a)); } };
+
     // anéis e marcas das 12 notas
     for(let o = 1; o <= 9; o++){ const meio = o === 5; if(!P.ve(meio ? 'meio' : 'aneis')) continue;
-      g.strokeStyle = meio ? 'rgba(232,226,212,.6)' : 'rgba(232,226,212,.13)'; g.lineWidth = meio ? 1.2 : 0.8;
-      g.beginPath(); g.arc(cx, cy, o * passo, 0, TAU); g.stroke(); }
-    if(recuo && P.ve('meio')){ g.strokeStyle = 'rgba(232,226,212,.3)'; g.lineWidth = 0.8; g.setLineDash([2, 5]); g.beginPath(); g.arc(cx, cy, raio(61), 0, TAU); g.stroke(); g.setLineDash([]); }
+      g.strokeStyle = meio ? 'rgba(232,226,212,.6)' : 'rgba(232,226,212,.13)'; g.lineWidth = meio ? 1.2 : 0.8; traco(o, 0, TAU, 144); g.stroke(); }
+    if(recuo && !ondula && P.ve('meio')){ g.strokeStyle = 'rgba(232,226,212,.3)'; g.lineWidth = 0.8; g.setLineDash([2, 5]); g.beginPath(); g.arc(cx, cy, raio(61), 0, TAU); g.stroke(); g.setLineDash([]); }
     g.fillStyle = 'rgba(232,226,212,.75)';
     if(P.ve('meio')) for(let i = 0; i < 12; i++){ const [x, y] = ponto(raio(60 + i), ang(i)); g.beginPath(); g.arc(x, y, 1.8, 0, TAU); g.fill(); }
 
@@ -114,13 +119,13 @@ export default {
     const dir = [];
     for(const h of vivos){ const u = dir[dir.length - 1]; if(u && Math.abs(volta(h.a - u.a)) < 0.03){ if(h.r > u.r) u.r = h.r; u.b = Math.max(u.b, B[h.midi]); } else dir.push({a: h.a, r: h.r, b: B[h.midi], m: h.midi}); }
     if(dir.length > 1 && Math.abs(volta(dir[0].a - dir[dir.length - 1].a)) < 0.03){ const u = dir.pop(); dir[0].r = Math.max(dir[0].r, u.r); }
-    if(!P.ve('oitavas')) for(const d of dir) d.r = 5 * passo;
+    const segue = P.ve('oitavas'); if(!segue) for(const d of dir) d.r = 5 * passo;
     if(P.ve('mancha') && dir.length > 1) dir.forEach((d, i) => { const q = dir[(i + 1) % dir.length], abre = mod(q.a - d.a);
       if(dir.length === 2 && (abre > Math.PI + 1e-3 || (abre > Math.PI - 1e-3 && i))) return;   // duas notas: só o lado menor
       const alfa = 0.12 + 0.3 * Math.min(1, Math.min(d.b, q.b)), f = g.createConicGradient(d.a, cx, cy);
       f.addColorStop(0, P.cor(d.m, alfa)); f.addColorStop(Math.min(1, abre / TAU), P.cor(q.m, alfa));
       g.fillStyle = f; g.beginPath(); g.moveTo(cx, cy);
-      for(let j = 0; j <= 32; j++){ const u = j / 32, e = u * u * (3 - 2 * u); g.lineTo(...ponto(d.r + (q.r - d.r) * e, d.a + abre * u)); }
+      for(let j = 0; j <= 32; j++){ const u = j / 32, e = u * u * (3 - 2 * u); const a = d.a + abre * u; g.lineTo(...ponto(segue ? d.r + (q.r - d.r) * e : anel(5, a), a)); }
       g.fill(); });
 
     // ponteiros: vão do centro ao anel da nota (baixo = o mais curto); o da fundamental é o grosso. Nota que saiu deixa uma sombra breve
@@ -155,6 +160,14 @@ export default {
       g.beginPath(); g.arc(cx, cy, r, a - abre, a + abre); g.stroke();
     }
     g.globalCompositeOperation = 'source-over';
+
+    // pontes: os dois semitons entre brancas. Em repouso, um traço firme no anel; acendem com as duas notas juntas ou quando a melodia atravessa
+    if(P.ve('ponte')) for(const [x, y] of [[4, 5], [11, 0]]){
+      const par = Math.min(classe[x], classe[y]), v = V.filter(v => (v.de % 12 === x && v.m % 12 === y) || (v.de % 12 === y && v.m % 12 === x)).pop();
+      const luz = Math.min(1, Math.max(Math.sqrt(par), v ? Math.max(0, 1 - (P.agora - v.t0) / 1.6) : 0)), a0 = ang(x), a1 = a0 + TAU / 12, [x0, y0] = ponto(5 * passo, a0), [x1, y1] = ponto(5 * passo, a1);
+      const f = g.createLinearGradient(x0, y0, x1, y1); f.addColorStop(0, P.cor(x, luz, 14)); f.addColorStop(1, P.cor(y, luz, 14));
+      traco(5, a0, a1, 12); g.strokeStyle = 'rgba(232,226,212,.5)'; g.lineWidth = 2.4; g.stroke();
+      if(luz){ g.strokeStyle = f; g.globalAlpha = 0.25; g.lineWidth = 4 + 16 * luz; g.stroke(); g.globalAlpha = 1; g.lineWidth = 2.4 + 3 * luz; g.stroke(); } }
 
     // harmônicos: saem da nota e pousam na direção e na oitava deles. Faísca = duas notas dividindo o mesmo harmônico;
     // se o encontro não é exato ela pulsa (sempre abaixo de 3 vezes por segundo, para não piscar forte na vista)
