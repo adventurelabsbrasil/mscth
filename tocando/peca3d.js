@@ -1,30 +1,26 @@
-// A peça em 3D: malha do bloco talhado, material e pintura. Usado por talha.html e execucao.html.
+// A peça em 3D: parede de porcelana, pintura, estúdio e a construção camada por camada. Usado por vasos.html e execucao.html.
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { bloco, FILAS, COLS, PE, TOPO } from './talha.js';
-const TAU = Math.PI * 2;
-// malha: pé cru, parte talhada, topo cru, tampa
-export const EX = 14, LIN = FILAS + 2 * EX + 2, LC = COLS + 1;
-export function malha(R){ const p = new Float32Array(LIN * LC * 3), ix = []; for(let i = 0; i < LIN; i++) for(let j = 0; j < LC; j++){ const jj = j % COLS, a = jj / COLS * TAU, f = i - EX; let r, t;
-    if(i === LIN - 1){ r = 0.0005; t = 1; } else if(f < 0){ r = R && f === -1 ? R[jj] * 1.002 : bloco(a); t = PE * Math.min(1, i / (EX - 2)); } else if(f >= FILAS){ const q = Math.min(1, (f - FILAS) / EX); r = (R ? R[(FILAS - 1) * COLS + jj] : bloco(a)) * (R ? Math.sqrt(1 - q * q * 0.9) : 1); t = TOPO + (1 - TOPO) * q; } else { r = R ? R[f * COLS + jj] : bloco(a); t = PE + (TOPO - PE) * f / FILAS; }
-    p.set([r * Math.cos(a), -1.05 + 2.1 * t, r * Math.sin(a)], (i * LC + j) * 3); }
-  for(let i = 0; i < LIN - 1; i++) for(let j = 0; j < COLS; j++){ const a = i * LC + j, b = a + LC; ix.push(a, b, a + 1, b, b + 1, a + 1); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); const n = g.attributes.normal; for(let i = 0; i < LIN; i++){ const a = i * LC, b = a + COLS, v = new T.Vector3(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize(); n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z); } return g; }
-export function material(R3){ const barro = new T.MeshStandardMaterial({vertexColors: true, roughness: 0.88, side: T.DoubleSide, envMap: new T.PMREMGenerator(R3).fromScene(new RoomEnvironment(), 0.04).texture, envMapIntensity: 0.4});
-barro.onBeforeCompile = h => { h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nattribute float brilho; varying float vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB = brilho;'); h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vB;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.88, 0.13, vB);'); };
-return barro; }
-const C = x => new T.Color(x), mix = (a, b, k) => a.clone().lerp(b, Math.max(0, Math.min(1, k))), rampa = (x, a, b) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-// Regras da pintura, iguais para todas as peças:
-// 1. onde o som não tocou, material nu, branco e sem brilho
-// 2. a cor é a da nota que sustenta o acorde, a mesma do teclado; ruído não tem nota, então é cinza
-// 3. o pigmento é transparente e escorre: fino nas quinas (quase branco), grosso nos cortes (cor funda)
-// 4. harmonia = brilho; onde nada combina, fica fosco
-const BRANCO = C('#e9e5dc'), pigmento = pc => pc < 0 ? C('#9a958e') : C().setHSL(((120 + pc * 30) % 360) / 360, pc < 2 || pc === 11 ? 0.36 : 0.55, 0.42);
-export function pinta(g, R){ const n = LIN * LC, cor = new Float32Array(n * 3), br = new Float32Array(n), nu = BRANCO;
-  const tons = R && Array.from({length: FILAS}, (_, f) => { const c = C('#000'); let w = 0; for(let k = -8; k <= 8; k++){ const e = Math.exp(-k * k / 18), q = pigmento(R.fund[Math.max(0, Math.min(FILAS - 1, f + k))]); c.r += q.r * e; c.g += q.g * e; c.b += q.b * e; w += e; } return c.multiplyScalar(1 / w); });   // na troca de acorde uma cor escorre para a outra
-  for(let i = 0; i < LIN; i++){ const f = Math.min(FILAS - 1, i - EX), ok = R && f >= 0, toca = ok ? R.toca[f] : 0, lustro = ok ? toca * (1 - rampa(R.erro[f], 0.22, 0.62)) : 0, tampa = Math.max(0, i - EX - FILAS) / EX;
-    for(let j = 0; j < LC; j++){ let c = nu; if(ok){ const J = j % COLS, r = R[f * COLS + J]; let m = 0; for(let u = -2; u <= 2; u++) for(let v = -2; v <= 2; v++) m += R[Math.max(0, Math.min(FILAS - 1, f + u * 7)) * COLS + (J + v * 14 + COLS) % COLS] / 25;
-        const fundo = (m - r) / 0.05 * Math.max(0, 1 - tampa * 2.5);
-        const grosso = toca * (fundo < 0 ? 0.5 * Math.exp(fundo * 2.6) : 0.5 + 1.5 * Math.min(1, fundo)), t = tons[f]; c = C().setRGB(nu.r * t.r ** grosso, nu.g * t.g ** grosso, nu.b * t.b ** grosso); }   // luz que sobra depois de atravessar a camada
-      cor.set([c.r, c.g, c.b], (i * LC + j) * 3); br[i * LC + j] = lustro; } }
-  g.setAttribute('color', new T.BufferAttribute(cor, 3)); g.setAttribute('brilho', new T.BufferAttribute(br, 1)); return g; }
+import { COLS, N, ALTURA, subida, vaso } from './vaso.js';
+const TAU = Math.PI * 2, LC = COLS + 1, PAREDE = 0.038, C = x => new T.Color(x), rampa = (x, a, b) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+// Regras da pintura, iguais para todas: 1. sem som, branco; 2. cor = nota que sustenta o acorde; 3. o pigmento escorre: quase some na crista, fica fundo no vão; 4. harmonia = mais brilho
+const BRANCO = C('#eeebe4'), pigmento = pc => pc < 0 ? C('#9a958e') : C().setHSL(((120 + pc * 30) % 360) / 360, pc < 2 || pc === 11 ? 0.34 : 0.5, 0.42);
+function tubo(f, normal){ const p = new Float32Array(N * LC * 3), ix = []; for(let i = 0; i < N; i++) for(let j = 0; j < LC; j++){ const a = (j % COLS) / COLS * TAU, [r, y] = f(i, j % COLS); p.set([r * Math.cos(a), y, r * Math.sin(a)], (i * LC + j) * 3); }
+  for(let i = 0; i < N - 1; i++) for(let j = 0; j < COLS; j++){ const a = i * LC + j, b = a + LC; normal ? ix.push(a, b, a + 1, b, b + 1, a + 1) : ix.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); const n = g.attributes.normal, v = new T.Vector3(); for(let i = 0; i < N; i++){ const a = i * LC, b = a + COLS; v.set(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize(); n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z); } return g; }
+const alt = i => (subida(i) - 0.5) * ALTURA;
+export function estudio(R3){ R3.localClippingEnabled = true; const c = new T.Scene(); c.background = C('#9b978f'); c.environment = new T.PMREMGenerator(R3).fromScene(new RoomEnvironment(), 0.03).texture;
+  const k = new T.DirectionalLight('#fff4e2', 2.7); k.position.set(-1.9, 4.4, 3.6); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); k.shadow.radius = 9; Object.assign(k.shadow.camera, {left: -2, right: 2, top: 2, bottom: -2}); k.shadow.bias = -0.0008; k.shadow.normalBias = 0.015; const f = new T.DirectionalLight('#a9bbd6', 0.7); f.position.set(3, 1, -2); c.add(k, f, new T.HemisphereLight('#ffffff', '#b8ada0', 0.75));
+  const chao = new T.Mesh(new T.CircleGeometry(30, 60).rotateX(-Math.PI / 2).translate(0, -ALTURA / 2 - 0.001, 0), new T.ShadowMaterial({opacity: 0.34})); chao.receiveShadow = true; c.add(chao); return c; }
+export function criaPeca(ns, fim, V = vaso(ns, fim)){ const g = tubo((i, j) => [V.raio[i * COLS + j], alt(i) - V.cai[i] * V.crista[i * COLS + j] * rampa(i, 0, 26)], true), F = V.fund.length;
+  const n = N * LC, cor = new Float32Array(n * 3), br = new Float32Array(n), fila = new Float32Array(n), tons = Array.from({length: N}, (_, i) => { const c = C('#000'); let w = 0; for(let k = -10; k <= 10; k++){ const e = Math.exp(-k * k / 30), q = pigmento(V.fund[Math.max(0, Math.min(F - 1, i + k))]); c.r += q.r * e; c.g += q.g * e; c.b += q.b * e; w += e; } return c.multiplyScalar(1 / w); });
+  for(let i = 0; i < N; i++){ const gola = 1 - rampa(subida(i), 0.78, 0.9), b = 0.5 + 0.5 * (1 - rampa(V.erro[Math.min(F - 1, i)], 0.22, 0.62)), t = tons[i]; for(let j = 0; j < LC; j++){ const c = V.crista[i * COLS + j % COLS], o = i * LC + j, grosso = gola * 1.9 * (1 - c) ** 1.25; cor.set([BRANCO.r * t.r ** grosso, BRANCO.g * t.g ** grosso, BRANCO.b * t.b ** grosso], o * 3); br[o] = b * gola + 0.9 * (1 - gola); } }
+  g.setAttribute('color', new T.BufferAttribute(cor, 3)); g.setAttribute('brilho', new T.BufferAttribute(br, 1)); const corte = new T.Plane(new T.Vector3(0, -1, 0), 0), opc = {clippingPlanes: [corte], clipShadows: true, envMapIntensity: 0.55}, mat = new T.MeshStandardMaterial({vertexColors: true, ...opc});
+  mat.onBeforeCompile = h => { h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nattribute float brilho; varying float vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB = brilho;'); h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vB;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.75, 0.1, vB);'); };
+  const pos = g.attributes.position, Y = (i, j) => pos.getY(i * LC + j), branco = new T.MeshStandardMaterial({color: BRANCO, roughness: 0.3, ...opc}), dentro = tubo((i, j) => [Math.max(0.03, V.raio[i * COLS + j] - PAREDE), Y(i, j)], false), fora = new T.Mesh(g, mat), oco = new T.Mesh(dentro, branco), fundo = new T.Mesh(new T.CircleGeometry(0.33, 80).rotateX(-Math.PI / 2).translate(0, -ALTURA / 2 + 0.012, 0), new T.MeshStandardMaterial({color: BRANCO, roughness: 0.4})), grupo = new T.Group();
+  // borda da última camada: o contorno exato do vaso naquela altura
+  const bp = new Float32Array(LC * 2 * 3), bn = new Float32Array(LC * 2 * 3), bi = []; for(let j = 0; j < LC; j++){ bn[j * 6 + 1] = bn[j * 6 + 4] = 1; if(j < COLS) bi.push(j * 2, j * 2 + 1, j * 2 + 2, j * 2 + 1, j * 2 + 3, j * 2 + 2); } const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.BufferAttribute(bp, 3)); bg.setAttribute('normal', new T.BufferAttribute(bn, 3)); bg.setIndex(bi); const borda = new T.Mesh(bg, new T.MeshStandardMaterial({color: BRANCO, roughness: 0.45, envMapIntensity: 0.55, side: T.DoubleSide})); borda.frustumCulled = false;
+  for(const m of [fora, oco]) m.castShadow = m.receiveShadow = true; grupo.add(fora, oco, borda, fundo);
+  return {V, grupo, ate(x){   // x: camada atual, 0 a N
+    const c = Math.max(1, Math.min(N - 1, x)), i0 = Math.floor(c), y = alt(c); corte.constant = y + (x >= N ? 1 : 0);
+    for(let j = 0; j < LC; j++){ const q = j % COLS, a = q / COLS * TAU; let i = Math.min(N - 2, i0 + 30); while(i > 0 && Y(i, q) > y) i--; const y0 = Y(i, q), y1 = Y(i + 1, q), e = Math.max(0, Math.min(1, (y - y0) / (y1 - y0 || 1))), ro = V.raio[i * COLS + q] * (1 - e) + V.raio[(i + 1) * COLS + q] * e, ri = ro - PAREDE, yy = Math.min(y, y0 + (y1 - y0) * e); bp.set([ro * Math.cos(a), yy, ro * Math.sin(a), ri * Math.cos(a), yy, ri * Math.sin(a)], j * 6); } bg.attributes.position.needsUpdate = true; }}; }
