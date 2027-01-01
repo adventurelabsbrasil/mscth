@@ -158,6 +158,7 @@ const pintaSom = () => $('som').setAttribute('aria-pressed', comSom);
 $('som').onclick = () => { comSom = !comSom; localStorage.setItem('tocando.som', comSom ? '1' : '0'); if(comSom) ligaSom(); else [...vozes.keys()].forEach(m => cala(m)); pintaSom(); avisa(); $('som').blur(); };
 $('mostrar').onclick = () => { const p = $('painel'); p.hidden = !p.hidden; $('mostrar').setAttribute('aria-expanded', !p.hidden); $('mostrar').blur(); acorda(); };
 $('painel').addEventListener('click', e => { if(e.detail) setTimeout(() => document.activeElement.blur()); });   // com o mouse, devolve as letras e o espaço ao piano
+$('limpar').onclick = () => { P.mem = {brilho: P.mem.brilho, limpou: relogio()}; $('limpar').blur(); };   // folha em branco: memória do alvo e terreno
 $('cheia').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); $('cheia').blur(); };
 pintaSom(); avisa();
 // tocando no MIDI ninguém mexe no mouse: sem isto a tela apaga no meio da música
@@ -180,6 +181,7 @@ addEventListener('resize', mede); mede();
 
 // ---- vistas: carregam e se atualizam com a página no ar ----
 const textos = {}; let lista = {base: [], vistas: []}, atual = localStorage.getItem('tocando.vista') || '';
+const pedida = /[#&]vista=(\w+)/.exec(location.hash)?.[1]; if(pedida) atual = pedida + '.js';   // #vista=relevo abre nela
 async function carrega(arq){
   const r = await fetch(`tocando/${arq}`, {cache: 'no-store'}); if(!r.ok) throw new Error(`${arq}: ${r.status}`);
   const t = await r.text(); if(textos[arq] === t) return false;

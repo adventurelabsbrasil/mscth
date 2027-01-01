@@ -1,1 +1,1 @@
-{"base": ["teclado.js"], "vistas": ["alvo.js"]}
+{"base": ["teclado.js"], "vistas": ["alvo.js", "relevo.js"]}

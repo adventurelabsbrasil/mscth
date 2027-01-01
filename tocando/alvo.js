@@ -35,7 +35,8 @@ export function casa(alvos, pares){
 // bem mais perto (baixo e canto não se embaralham). Acorde → acorde: cada voz pelo menor caminho.
 function viagens(P, ang, vida){
   const M = P.mem, t = P.agora; M.visto ??= t; M.grupos ??= []; M.viagens ??= [];
-  for(const reg of P.historia.slice(-40)){ if(reg.t0 <= M.visto) continue; M.visto = reg.t0;
+  const corte = M.visto;   // fixo durante a volta: notas de um acorde podem ter exatamente o mesmo instante
+  for(const reg of P.historia.slice(-40)){ if(reg.t0 <= corte) continue; M.visto = reg.t0;
     let g0 = M.grupos[0];
     if(g0 && reg.t0 - g0.t0 < 0.06) g0.ms.push(reg.midi);   // notas do mesmo acorde nunca caem no mesmo instante
     else { g0 = {t0: reg.t0, ms: [reg.midi]}; M.grupos.unshift(g0); M.grupos.length = Math.min(M.grupos.length, 5); }
