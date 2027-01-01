@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-br"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mscth · afinador de violão</title><link rel="icon" href="favicon.svg">
+<style>
+  :root{--fundo:#14130f;--tinta:#ece5d6;--fraca:#a39b8b;--grade:#37332a;--certo:#62c87c}
+  *{box-sizing:border-box} html,body{height:100%} body{margin:0;min-height:520px;background:var(--fundo);color:var(--tinta);font:16px/1.35 ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif;display:grid;grid-template-rows:auto 1fr auto;font-variant-numeric:tabular-nums}
+  button{font:inherit;color:inherit;background:none;border:1px solid var(--grade);border-radius:8px;cursor:pointer} button:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+  #topo{text-align:center;padding:5vh 16px 0} #nota{font-size:clamp(72px,17vh,168px);line-height:1;font-weight:500;min-height:1em} #diz{font-size:clamp(20px,3.4vh,30px);margin-top:10px;min-height:1.35em} #num{color:var(--fraca);min-height:1.35em}
+  #palco{position:relative;min-height:0} canvas{position:absolute;inset:0;width:100%;height:100%} #liga{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--tinta);color:var(--fundo);border:0;padding:14px 26px;font-size:19px}
+  #pe{padding:0 16px 24px;max-width:860px;width:100%;margin:auto} #cordas{display:grid;grid-template-columns:repeat(6,1fr);gap:8px} #cordas button{padding:10px 4px 8px;min-height:72px} #cordas b{display:block;font-size:23px;font-weight:500} small{color:var(--fraca);font-size:13px}
+  #cordas .certa{border-color:var(--certo)} #cordas .certa small{color:var(--certo)} #cordas [aria-pressed=true]{background:var(--tinta);color:var(--fundo)} #cordas [aria-pressed=true] small{color:var(--fundo)}
+  #acoes{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;min-height:40px} #acoes button{padding:8px 14px;white-space:nowrap}
+</style></head><body>
+<div id="topo"><div id="nota"></div><div id="diz" aria-live="polite">Toque uma corda de cada vez</div><div id="num"></div></div>
+<div id="palco"><canvas id="c"></canvas><button id="liga">Ligar o microfone</button></div>
+<div id="pe"><div id="cordas"></div><div id="acoes"><small id="dica">A corda é reconhecida sozinha. Clique em uma para fixar.</small><button id="ouvir">Ouvir a corda</button></div></div>
+<script src="afinador.js"></script>
+<script>
+const {CORDAS, hz, altura, corda} = Afinador, $ = id => document.getElementById(id), CERTO = 5, br = (x, d = 0) => x.toLocaleString('pt-BR', {minimumFractionDigits: d, maximumFractionDigits: d});
+let ac, an, mic, buf, travada = null, ultimas = [], le = null, x = 0, firme = 0, mudo = 0, afinadas = new Set(), nivel = 0, antes = 0;
+$('cordas').append(...CORDAS.map((c, i) => { const b = document.createElement('button'); b.onclick = () => { travada = travada === i ? null : i; ultimas = []; le = null; firme = 0; botoes(); }; return b; }));
+function botoes(){ [...$('cordas').children].forEach((b, i) => { const c = CORDAS[i]; b.innerHTML = `<b>${c.nome}</b><small>${afinadas.has(i) ? 'afinada' : c.n + 'ª corda'}</small>`; b.className = afinadas.has(i) ? 'certa' : ''; b.setAttribute('aria-pressed', travada === i); }); $('dica').textContent = travada == null ? 'A corda é reconhecida sozinha. Clique em uma para fixar.' : `Fixada na ${CORDAS[travada].n}ª corda. Clique de novo para soltar.`; }
+botoes();
+async function liga(){ $('liga').textContent = 'Permita o microfone…'; try { ac ??= new AudioContext(); await ac.resume(); const s = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}}); an = ac.createAnalyser(); an.fftSize = 8192; buf = new Float32Array(8192); mic = ac.createMediaStreamSource(s); mic.connect(an); $('liga').remove(); } catch { $('liga').textContent = 'Tentar de novo'; $('diz').textContent = 'Sem acesso ao microfone. Libere no cadeado, ao lado do endereço.'; } }
+$('liga').onclick = liga;
+$('ouvir').onclick = async () => { ac ??= new AudioContext(); await ac.resume(); const i = travada ?? le?.i ?? 0, t = ac.currentTime, f = hz(CORDAS[i].midi); mudo = performance.now() + 2600; ultimas = []; for(let k = 1; k <= 6; k++){ const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22 / k, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + 2.3 / Math.sqrt(k)); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 2.4); } $('diz').textContent = `Este é o som da ${CORDAS[i].n}ª corda, ${CORDAS[i].nome}`; };
+// enquanto o som de referência toca, o microfone não lê
+function ouve(agora){ if(!an || agora < mudo) return; an.getFloatTimeDomainData(buf); const a = altura(buf, ac.sampleRate); nivel = a.rms; if(a.clareza > 0.9 && a.rms > 0.0015){ const ant = ultimas.at(-1); if(ant && Math.abs(1200 * Math.log2(a.f / ant.f)) > 80) ultimas = []; ultimas.push({f: a.f, t: agora}); if(ultimas.length > 7) ultimas.shift(); }
+  if(ultimas.length < 4 || agora - ultimas.at(-1).t > 250){ firme = 0; if(le && agora - le.t > 2500){ le = null; } return; }
+  const f = ultimas.map(u => u.f).sort((p, q) => p - q)[ultimas.length >> 1], c = corda(f, 440, travada); le = {...c, f, t: agora}; const ok = Math.abs(c.cents) <= CERTO; firme = ok ? firme || agora : 0; if(ok && agora - firme > 500 && !afinadas.has(c.i)){ afinadas.add(c.i); botoes(); } if(Math.abs(c.cents) > 20 && afinadas.delete(c.i)) botoes(); }
+function escreve(agora){ if(agora < mudo) return; const k = travada != null ? CORDAS[travada] : le && CORDAS[le.i]; $('nota').textContent = k ? k.nome : ''; if(!le){ $('diz').textContent = an && afinadas.size === 6 ? 'As seis cordas estão afinadas' : travada != null ? `Toque a ${k.n}ª corda` : 'Toque uma corda de cada vez'; $('num').textContent = ''; return; }
+  const c = le.cents, a = Math.abs(c); $('diz').textContent = a <= CERTO ? 'Afinada' : a > 250 ? `Muito ${c < 0 ? 'baixa: aperte' : 'alta: afrouxe'}. Fixe a corda abaixo se não for esta` : `${a < 15 ? 'Quase: ' : ''}${c < 0 ? 'aperte' : 'afrouxe'}${a < 15 ? ' um pouquinho' : ''}`; $('num').textContent = `${k.n}ª corda, ${br(le.f, 1)} Hz, alvo ${br(hz(k.midi), 1)} Hz`; }
+// a linha parada é o alvo; a corda desliza até encaixar nela
+function desenha(agora, dt){ const cv = $('c'), w = cv.clientWidth, h = cv.clientHeight, d = Math.min(2, devicePixelRatio), g = cv.getContext('2d'); if(cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)){ cv.width = Math.round(w * d); cv.height = Math.round(h * d); } g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); if(!an) return;
+  const m = w / 2, L = Math.min(w / 2 - 30, 400), y0 = h * 0.1, y1 = h * 0.82, px = c => Math.sign(c) * Math.min(1, Math.abs(c) / 100) ** 0.6 * L; g.strokeStyle = '#37332a'; g.lineWidth = 1; for(const c of [-100, -50, -25, -10, 10, 25, 50, 100]){ g.beginPath(); g.moveTo(m + px(c), y1 - 12); g.lineTo(m + px(c), y1); g.stroke(); }
+  g.fillStyle = '#a39b8b'; g.font = '14px -apple-system,"Helvetica Neue",sans-serif'; g.textAlign = 'left'; g.fillText('baixa', m - L, y1 + 20); g.textAlign = 'right'; g.fillText('alta', m + L, y1 + 20);
+  const ok = le && Math.abs(le.cents) <= CERTO; g.fillStyle = ok ? 'rgba(98,200,124,.28)' : 'rgba(236,229,214,.07)'; g.fillRect(m - px(CERTO), y0, 2 * px(CERTO), y1 - y0); g.strokeStyle = ok ? '#62c87c' : '#a39b8b'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(m, y0); g.lineTo(m, y1); g.stroke();
+  if(le){ x += (px(le.cents) - x) * (1 - Math.exp(-dt * 12)); const viva = agora - le.t < 250, amp = viva && !matchMedia('(prefers-reduced-motion: reduce)').matches ? Math.min(7, 1.5 + nivel * 90) : 0; g.globalAlpha = viva ? 1 : 0.4; g.strokeStyle = ok ? '#62c87c' : '#e0a860'; g.lineWidth = 2 + (CORDAS[le.i].n - 1) * 0.7; g.beginPath(); for(let y = y0; y <= y1; y += 4) g.lineTo(m + x + Math.sin((y - y0) / (y1 - y0) * Math.PI) * Math.sin(agora * 0.05) * amp, y); g.stroke(); g.globalAlpha = 1; } }
+function quadro(agora){ const dt = Math.min(0.05, (agora - antes) / 1000); antes = agora; ouve(agora); if(an) escreve(agora); desenha(agora, dt); requestAnimationFrame(quadro); }
+requestAnimationFrame(quadro);
+</script></body></html>
