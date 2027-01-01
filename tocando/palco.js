@@ -104,15 +104,18 @@ if(navigator.requestMIDIAccess) navigator.requestMIDIAccess().then(acc => {
 }).catch(() => { $('estado').textContent = 'o navegador bloqueou o MIDI: libere no cadeado ao lado do endereço'; });
 else $('estado').textContent = 'este navegador não lê MIDI: abra no Chrome';
 
-// letras do computador: mesmo mapa do app e do túnel (1 = C2, t = dó central, m = C7; Shift = a preta à direita)
-const LETRAS = [...'1234567890'].map(d => 'Digit' + d).concat([...'QWERTYUIOPASDFGHJKLZXCVBNM'].map(l => 'Key' + l));
+// letras do computador: as quatro fileiras inteiras, em sequência (1 = A1, t = dó central, . = C8; Shift = a preta à direita).
+// Difere do app e do túnel, que param nas letras: aqui entram - = [ ] \ ; ' , . /   Só a fileira q…p fica igual nos dois.
+const letras = t => [...t].map(l => 'Key' + l), LETRAS = [...[...'1234567890'].map(d => 'Digit' + d), 'Minus', 'Equal',
+  ...letras('QWERTYUIOP'), 'BracketLeft', 'BracketRight', 'Backslash', ...letras('ASDFGHJKL'), 'Semicolon', 'Quote',
+  ...letras('ZXCVBNM'), 'Comma', 'Period', 'Slash'];
 const PASSOS = [0,2,4,5,7,9,11], seguras = {}; let pedalLetra = false;
 addEventListener('keydown', e => {
   if(e.metaKey || e.ctrlKey || e.altKey) return;
   const noBotao = e.target.tagName === 'BUTTON';
   if(e.code === 'Space' && !noBotao){ e.preventDefault(); if(!e.repeat){ pedalLetra = true; pedal(true); } return; }
-  const i = LETRAS.indexOf(e.code); if(i < 0 || e.repeat || seguras[e.code] != null) return;
-  let m = 36 + Math.floor(i / 7) * 12 + PASSOS[i % 7];
+  const i = LETRAS.indexOf(e.code); if(i < 0) return; e.preventDefault(); if(e.repeat || seguras[e.code] != null) return;
+  const j = i + 5; let m = 24 + Math.floor(j / 7) * 12 + PASSOS[j % 7];   // j conta brancas a partir de C1
   if(e.shiftKey || e.getModifierState('CapsLock')){ if([4, 11].includes(m % 12)) return; m++; }
   ligaSom(); seguras[e.code] = m; toca(m, 0.7);
 });
