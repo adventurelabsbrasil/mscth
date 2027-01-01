@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="pt-br"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mscth · violão pela câmera</title><link rel="icon" href="favicon.svg">
+<style>
+  :root{--fundo:#14130f;--tinta:#ece5d6;--fraca:#a39b8b;--grade:#37332a;--certo:#62c87c;--duvida:#e0a860;--erro:#e07860}
+  *{box-sizing:border-box} [hidden]{display:none!important} html,body{height:100%}
+  body{margin:0;min-height:560px;background:var(--fundo);color:var(--tinta);font:16px/1.35 ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+  a{color:var(--fraca)} a:hover{color:var(--tinta)}
+  button{font:inherit;color:inherit;background:none;border:1px solid var(--grade);border-radius:8px;cursor:pointer;padding:8px 14px;white-space:nowrap} button:hover{border-color:var(--fraca)} button:focus-visible,a:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+  button[aria-pressed=true]{background:var(--tinta);color:var(--fundo);border-color:var(--tinta)}
+  small{color:var(--fraca);font-size:13px}
+  #topo{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 20px 0;max-width:1180px;width:100%;margin:auto} #topo b{font-weight:600;margin-right:10px} #topo span{color:var(--fraca)}
+  #palco{position:relative;min-height:0;overflow:hidden;max-width:1180px;width:100%;margin:0 auto}
+  canvas{position:absolute;left:16px;top:10px;width:calc(100% - 32px);height:calc(100% - 8px);object-fit:contain;border-radius:10px;touch-action:none;cursor:crosshair}
+  #centro{position:absolute;inset:10px 16px 0;background:#0d0c09;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;pointer-events:none}
+  #centro>*{pointer-events:auto} #liga{background:var(--tinta);color:var(--fundo);border:0;padding:14px 26px;font-size:19px} #centro p{margin:0;max-width:34em;color:var(--fraca)}
+  #msg{position:absolute;left:28px;right:28px;top:22px;z-index:1;text-align:center;font-size:18px;pointer-events:none;text-shadow:0 1px 6px #000,0 0 2px #000} #msg:empty{display:none} #msg.erro{color:var(--erro)}
+  #pe{padding:10px 20px 18px;max-width:1180px;width:100%;margin:auto}
+  #nome{font-size:clamp(40px,8vh,84px);line-height:1.05;font-weight:500;min-height:1.05em} #nome .cifra{color:var(--fraca);font-size:.55em;margin-left:.35em;font-weight:400} #nome.duvida{color:var(--duvida)}
+  #detalhe{color:var(--fraca);font-size:clamp(16px,2.6vh,22px);min-height:1.35em;margin-top:2px} #detalhe b{color:var(--tinta);font-weight:500}
+  #hip{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;min-height:0} #hip:empty{display:none} #hip button{padding:10px 16px;font-size:19px;border-color:var(--duvida);text-align:left} #hip button small{margin-left:8px;color:var(--duvida)} #hip button:hover{background:#2a2418}
+  #aviso{margin-top:8px;color:var(--fraca);font-size:14px;min-height:1.35em}
+  #barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px} #barra .sp{flex:1}
+  .certo{color:var(--certo)}
+  @media (max-width:640px){#topo,#pe{padding-left:14px;padding-right:14px} canvas{left:10px;width:calc(100% - 20px)} #centro{inset:10px 10px 0}}
+</style></head><body>
+<header id="topo"><div><b>mscth</b><span>violão pela câmera</span></div><a href="afinador.html">Afinador de violão</a></header>
+<main id="palco"><canvas id="c" width="1280" height="720" aria-label="Imagem da câmera com o braço do violão marcado"></canvas>
+  <div id="centro"><button id="liga">Ligar a câmera</button><p id="explica">A imagem não sai do seu aparelho. Aponte a câmera para o braço do violão, com a mão esquerda apertando as cordas.</p><button id="mouse">Testar sem câmera, com o mouse</button></div>
+  <div id="msg" role="status" aria-live="polite"></div></main>
+<section id="pe"><div id="nome" aria-live="polite"></div><div id="detalhe"></div><div id="hip"></div><div id="aviso"></div>
+  <div id="barra"><button id="recal" title="tecla C">Recalibrar</button><button id="espelho" aria-pressed="true" title="tecla M">Imagem espelhada</button><button id="lado" title="tecla T">Trocar o lado das cordas</button><button id="limpa" hidden>Tirar os dedos</button><span class="sp"></span><small id="dica"></small></div></section>
+
+<script src="tunel/acorde.js?v=20261227a"></script>
+<script src="violao-camera/nomes.js?v=1"></script>
+<script src="violao-camera/formas.js?v=1"></script>
+<script src="violao-camera/geometria.js?v=1"></script>
+<script src="violao-camera/leitor.js?v=1"></script>
+<script>
+const Geo = VCGeometria, {criaLeitor} = VCLeitor, {FORMAS} = VCFormas, $ = id => document.getElementById(id);
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21', MODELO = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const CHAVE = 'violao-camera:calibracao:v1', cv = $('c'), g = cv.getContext('2d'), video = document.createElement('video'); video.playsInline = true; video.muted = true;
+const PASSOS = [['Clique na pestana', 'no lado da corda mais grossa (a 6ª, Mi grave)'], ['Clique na pestana', 'no lado da corda mais fina (a 1ª, Mi agudo)'], ['Clique no traste da casa 7', 'no lado da corda mais fina'], ['Clique no traste da casa 7', 'no lado da corda mais grossa']];
+const NOMES_CORDA = ['Mi', 'Lá', 'Ré', 'Sol', 'Si', 'Mi'], ord = n => n + 'ª';
+const S = {W: 1280, H: 720, espelho: true, cantos: null, geo: null, modo: 'inicio', marcas: [], stream: null, hl: null, mouse: false, maosVideo: [], injetadas: null, dedosMouse: [], res: null, hover: null, arrasto: null, carregando: false};
+const leitor = criaLeitor();
+const lsGet = () => { try { return JSON.parse(localStorage.getItem(CHAVE)); } catch { return null; } }, lsSet = v => { try { localStorage.setItem(CHAVE, JSON.stringify(v)); } catch {} };
+const fala = (t, erro) => { $('msg').textContent = t || ''; $('msg').className = erro ? 'erro' : ''; };
+
+/* ---------- geometria e calibração ---------- */
+function novaGeometria(){ const G = Geo.criaGeometria(S.cantos); S.geo = G.erro ? null : G; leitor.definirGeometria(S.geo); if(G.erro) fala('Os quatro pontos não formam um braço: ' + G.erro + '. Recalibre.', true); return !G.erro; }
+function salva(){ lsSet({W: S.W, H: S.H, espelho: S.espelho, cantos: S.cantos}); }
+function carregaSalva(){ const s = lsGet(); if(!s || s.W !== S.W || s.H !== S.H || !Geo.validaCantos(s.cantos).ok) return false;
+  S.cantos = s.espelho === S.espelho ? s.cantos : s.cantos.map(p => ({x: S.W - p.x, y: p.y})); return novaGeometria(); }
+function comecaCalibracao(){ S.modo = 'calibra'; S.marcas = []; S.dedosMouse = []; atualizaFala(); }
+function atualizaFala(){
+  if(S.modo === 'calibra'){ const p = PASSOS[S.marcas.length]; fala(`${S.marcas.length + 1} de 4. ${p[0]} ${p[1]}.`); $('dica').textContent = 'A pestana é a peça clara no começo do braço. Esc cancela.'; }
+  else { fala(''); $('dica').textContent = S.mouse ? 'Clique no braço para pôr um dedo. Clique de novo para tirar.' : 'Arraste os pontos ou o braço todo. Setas movem, [ ] giram, − = mudam o tamanho.'; }
+}
+function fimDaCalibracao(){ S.cantos = S.marcas.map(p => ({...p})); if(!novaGeometria()){ comecaCalibracao(); fala('Os quatro pontos não formam um braço. Recomece, na ordem indicada.', true); return; } S.modo = 'ler'; salva(); atualizaFala(); }
+function liga(modo){ S.espelho = modo; $('espelho').setAttribute('aria-pressed', modo); }
+function alternaEspelho(){ liga(!S.espelho); if(S.cantos){ S.cantos = S.cantos.map(p => ({x: S.W - p.x, y: p.y})); novaGeometria(); salva(); } S.marcas = S.marcas.map(p => ({x: S.W - p.x, y: p.y})); S.dedosMouse = S.dedosMouse.map(p => ({...p, x: S.W - p.x})); }
+function trocaLado(){ if(!S.geo) return; const t = S.geo.trocaLado(); if(t.erro) return; S.cantos = t.cantos; novaGeometria(); salva(); }
+function mexe(op){ if(!S.cantos) return; const c = Geo.moveCantos(S.cantos, op); if(Geo.validaCantos(c).ok){ S.cantos = c; novaGeometria(); salva(); } }
+
+/* ---------- câmera e detector de mãos ---------- */
+async function ligaCamera(){
+  $('liga').disabled = true; fala('Pedindo acesso à câmera…');
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ fala('Este navegador não dá acesso à câmera.', true); $('liga').disabled = false; return; }
+  try{ S.stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: 'user', width: {ideal: 1280}, height: {ideal: 720}}}); }
+  catch(e){ fala('Sem acesso à câmera. Libere no cadeado, ao lado do endereço, e tente de novo.', true); $('liga').disabled = false; return; }
+  video.srcObject = S.stream; await video.play().catch(() => {});
+  const w = video.videoWidth || 1280, h = video.videoHeight || 720; S.W = cv.width = w; S.H = cv.height = h; S.mouse = false; $('centro').hidden = true; $('limpa').hidden = true;
+  if(!carregaSalva()) S.cantos = Geo.cantosPadrao(S.W, S.H), comecaCalibracao(); else { S.modo = 'ler'; atualizaFala(); fala('Usei a calibração anterior. Se o violão mexeu, recalibre (C).'); setTimeout(() => S.modo === 'ler' && $('msg').textContent.startsWith('Usei') && fala(''), 5000); }
+  carregaDetector(); agendaDeteccao();
+}
+async function carregaDetector(){
+  if(S.hl || S.carregando) return; S.carregando = true; const antes = $('msg').textContent; $('dica').textContent = 'Carregando o detector de mãos (só na primeira vez)…';
+  try{
+    const V = await import(MP + '/vision_bundle.mjs'), fs = await V.FilesetResolver.forVisionTasks(MP + '/wasm');
+    const cria = d => V.HandLandmarker.createFromOptions(fs, {baseOptions: {modelAssetPath: MODELO, delegate: d}, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5});
+    try{ S.hl = await cria('GPU'); } catch { S.hl = await cria('CPU'); }
+    atualizaFala();
+  }catch(e){ console.warn('detector de mãos', e); $('dica').textContent = 'Não consegui carregar o detector de mãos. Confira a conexão e recarregue.'; }
+  S.carregando = false;
+}
+let ultimoTs = 0;
+function agendaDeteccao(){ if(!S.stream) return; if(video.requestVideoFrameCallback) video.requestVideoFrameCallback(deteccao); else requestAnimationFrame(() => deteccao()); }
+function deteccao(){
+  if(!S.stream) return;
+  if(S.hl && video.readyState >= 2){ let t = performance.now(); if(t <= ultimoTs) t = ultimoTs + 0.01; ultimoTs = t;
+    try{ S.maosVideo = S.hl.detectForVideo(video, t).landmarks || []; }catch(e){ S.maosVideo = []; } }
+  agendaDeteccao();
+}
+// pontos das mãos em pixels da imagem exibida (já espelhada, se for o caso)
+function maosNaTela(){
+  if(S.injetadas) return S.injetadas;
+  return S.maosVideo.map(m => m.map(p => ({x: (S.espelho ? 1 - p.x : p.x) * S.W, y: p.y * S.H})));
+}
+function ligaMouse(){
+  S.mouse = true; S.W = cv.width = 1280; S.H = cv.height = 720; $('centro').hidden = true; $('limpa').hidden = false;
+  S.cantos = Geo.cantosPadrao(S.W, S.H); novaGeometria(); S.modo = 'ler'; atualizaFala();
+}
+
+/* ---------- desenho ---------- */
+const COR = {ok: '#62c87c', incerto: '#e0a860', fixada: '#62c87c'};
+function linha(a, b){ g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+function desenhaBraco(G, res){
+  const P = (s, t) => G.paraTela(s, t), cel = (c, f) => G.tela(c, f), ate = Geo.pos(9.4), L = s => Geo.larg(s) / 2;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  // contorno do braço
+  g.fillStyle = 'rgba(20,19,15,.18)'; g.beginPath(); [[0, -L(0)], [ate, -L(ate)], [ate, L(ate)], [0, L(0)]].forEach(([s, t], i) => { const p = P(s, t); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(236,229,214,.38)'; g.lineWidth = 1.5; g.stroke();
+  // trastes e números das casas
+  g.font = '600 14px -apple-system,"Helvetica Neue",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for(let n = 0; n <= 9; n++){ const s = Geo.pos(n); g.strokeStyle = n ? 'rgba(236,229,214,.42)' : 'rgba(236,229,214,.9)'; g.lineWidth = n ? 1.2 : 4; linha(P(s, -L(s)), P(s, L(s)));
+    if(n){ const m = cel(-0.75, n - 0.5); g.fillStyle = 'rgba(236,229,214,.6)'; g.fillText(n, m.x, m.y); } }
+  // cordas, com o nome na ponta da pestana
+  for(let c = 0; c < 6; c++){ g.strokeStyle = 'rgba(236,229,214,.7)'; g.lineWidth = 1 + (5 - c) * 0.35; linha(P(0, Geo.cordaT(c, 0)), P(ate, Geo.cordaT(c, ate)));
+    const p = P(-30, Geo.cordaT(c, 0)); g.fillStyle = 'rgba(236,229,214,.85)'; g.fillText(`${ord(6 - c)} ${NOMES_CORDA[c]}`, p.x, p.y); }
+  // fantasma da hipótese sob o mouse
+  const h = S.hover && FORMAS.find(f => f.id === S.hover); if(h){ g.setLineDash([5, 4]); g.strokeStyle = '#e0a860'; g.lineWidth = 2.5; for(const x of h.cel) if(!x.cob){ const p = cel(x.c, x.f), q = cel(x.c + 0.5, x.f); g.beginPath(); g.arc(p.x, p.y, 0.8 * Math.hypot(p.x - q.x, p.y - q.y), 0, 7); g.stroke(); } g.setLineDash([]); }
+  if(!res) return;
+  // cordas soltas e abafadas: suposição, desenhada tracejada e cinza para ninguém achar que a câmera viu
+  if(res.supostas){ g.lineWidth = 1.6; g.strokeStyle = 'rgba(163,155,139,.95)'; g.fillStyle = 'rgba(163,155,139,.95)'; g.textAlign = 'center';
+    for(const corda of res.supostas.soltas){ const p = cel(6 - corda, -0.33), q = cel(6 - corda + 0.5, -0.33); g.setLineDash([3, 3]); g.beginPath(); g.arc(p.x, p.y, 0.62 * Math.hypot(p.x - q.x, p.y - q.y), 0, 7); g.stroke(); g.setLineDash([]); }
+    for(const corda of res.supostas.abafadas){ const p = cel(6 - corda, -0.33), r = 0.55 * Math.hypot(p.x - cel(6 - corda + 0.5, -0.33).x, p.y - cel(6 - corda + 0.5, -0.33).y); linha({x: p.x - r, y: p.y - r}, {x: p.x + r, y: p.y + r}); linha({x: p.x - r, y: p.y + r}, {x: p.x + r, y: p.y - r}); } }
+  // dedos como o leitor entendeu: presos à corda e à casa
+  const cor = COR[res.estado] || '#ece5d6';
+  for(const d of res.dedos){ const c = 6 - d.corda, f = d.casa - 0.5, p = cel(c, f), q = cel(c + 0.5, f), r = 0.85 * Math.hypot(p.x - q.x, p.y - q.y);
+    if(d.pestana){ const a = cel(6 - d.pestana.ate, f), b = cel(6 - d.pestana.de, f); g.strokeStyle = cor; g.globalAlpha = 0.55; g.lineWidth = r * 1.7; linha(a, b); g.globalAlpha = 1; }
+    g.globalAlpha = 0.35 + 0.65 * d.confianca; g.fillStyle = cor; g.beginPath(); g.arc(p.x, p.y, r, 0, 7); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = '#14130f'; g.font = `700 ${Math.max(12, r * 1.25 | 0)}px -apple-system,sans-serif`; g.fillText(d.dedo, p.x, p.y + 1); }
+}
+function desenha(){
+  const agora = performance.now() / 1000;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S.W, S.H);
+  if(S.stream && video.readyState >= 2){ g.save(); if(S.espelho){ g.translate(S.W, 0); g.scale(-1, 1); } g.drawImage(video, 0, 0, S.W, S.H); g.restore(); g.fillStyle = 'rgba(20,19,15,.22)'; g.fillRect(0, 0, S.W, S.H); }
+  else { g.fillStyle = '#0d0c09'; g.fillRect(0, 0, S.W, S.H); }
+  if(S.geo && S.modo === 'ler'){ const maos = maosNaTela(); S.res = S.mouse ? leitor.atualizaPontas(S.dedosMouse.map(d => ({dedo: d.dedo, x: d.x, y: d.y})), agora) : leitor.atualiza(maos, agora);
+    desenhaBraco(S.geo, S.res);
+    if(S.debugMaos) for(const m of maos) for(const p of m){ g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(p.x - 2, p.y - 2, 4, 4); } }
+  else S.res = null;
+  if(S.modo === 'calibra'){ const M = S.marcas; g.lineWidth = 2; g.strokeStyle = '#e0a860'; g.fillStyle = '#e0a860'; g.font = '700 16px -apple-system,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.beginPath(); M.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.stroke(); M.forEach((p, i) => { g.beginPath(); g.arc(p.x, p.y, 13, 0, 7); g.fill(); g.fillStyle = '#14130f'; g.fillText(i + 1, p.x, p.y + 1); g.fillStyle = '#e0a860'; }); }
+  else if(S.modo === 'ler' && S.cantos){ g.fillStyle = 'rgba(224,168,96,.95)'; g.strokeStyle = '#14130f'; g.lineWidth = 2; for(const p of S.cantos){ g.beginPath(); g.arc(p.x, p.y, 7, 0, 7); g.fill(); g.stroke(); } }
+  painel(S.res);
+  requestAnimationFrame(desenha);
+}
+
+/* ---------- painel do nome ---------- */
+let chave = '';
+const nomeDe = n => n ? (n.titulo + (n.cifra && n.tipo === 'acorde' ? `<span class="cifra">${n.cifra}</span>` : '')) : '';
+const PT = {C: 'Dó', D: 'Ré', E: 'Mi', F: 'Fá', G: 'Sol', A: 'Lá', B: 'Si'}, pt = n => PT[n[0]] + n.slice(1), lista = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a.at(-1) : a[0];
+function avisoSupostas(res){
+  if(!res || !res.nome || res.nome.tipo === 'nota') return res && res.nome ? 'Cordas soltas e abafadas não aparecem na imagem e não entram na conta.' : '';
+  if(!res.supostas) return 'Só vi as notas apertadas. Cordas soltas e abafadas não aparecem na imagem e não entram no nome.';
+  const s = res.supostas, soltas = s.soltas.map(ord), ab = s.abafadas.map(ord);
+  if(!soltas.length && !ab.length) return 'Todas as cordas estão apertadas nesta forma.';
+  return 'Cordas soltas e abafadas não aparecem na imagem: suponho ' + [soltas.length ? (soltas.length > 1 ? 'as cordas ' : 'a corda ') + lista(soltas) + ' soltas' : '', ab.length ? (ab.length > 1 ? 'as cordas ' : 'a corda ') + lista(ab) + ' abafadas' : ''].filter(Boolean).join(' e ') + ', pelo formato.';
+}
+function detalheDe(res){
+  const n = res.nome; if(!n) return '';
+  if(n.tipo === 'nota') return 'Uma nota só apertada no braço.';
+  if(n.tipo === 'intervalo') return `<b>${n.notas.map(pt).join(' e ')}</b> · ${n.semitons} ${n.semitons === 1 ? 'semitom' : 'semitons'}${n.potencia ? ' · acorde de potência, sem terça' : ''}`;
+  if(n.tipo === 'notas') return 'Não é um acorde da minha lista.';
+  return `<b>${n.notas.map(pt).join(' · ')}</b>${n.inversao || n.inversaoTxt ? ' · ' + (n.inversaoTxt || '') : ''}${n.semQuinta ? ' · sem a quinta' : ''}`;
+}
+function painel(res){
+  let k, nome = '', det = '', hip = '', av = '', cls = '';
+  if(S.modo === 'calibra') k = 'cal';
+  else if(!S.geo) k = 'sem';
+  else if(!res || res.estado === 'vazio'){ k = 'vazio' + S.mouse + (S.hl ? 1 : 0); nome = ''; det = S.mouse ? 'Clique no braço para pôr os dedos.' : S.hl || S.injetadas ? 'Ponha a mão apertando as cordas.' : S.stream ? 'Carregando o detector de mãos…' : ''; }
+  else if(res.estado === 'incerto'){ const h = res.hipoteses.slice(0, 2); k = 'inc' + h.map(x => x.rotulo).join('|'); nome = 'Não tenho certeza'; cls = 'duvida'; det = 'Pode ser um destes. Clique no que você está tocando:'; av = avisoSupostas({nome: {tipo: 'x'}, supostas: h[0].supostas}); }
+  else { k = 'ok' + res.estado + res.nome.titulo + res.nome.cifra + detalheDe(res) + avisoSupostas(res); nome = nomeDe(res.nome); det = detalheDe(res); av = avisoSupostas(res); }
+  if(k !== chave){ chave = k; $('nome').className = cls; $('nome').innerHTML = k === 'cal' ? '' : nome; $('detalhe').innerHTML = k === 'cal' ? '' : det; $('aviso').textContent = k === 'cal' ? '' : av; $('hip').innerHTML = '';
+    if(k.startsWith('inc')) for(const h of res.hipoteses.slice(0, 2)){ const b = document.createElement('button'), t = !h.nome ? h.rotulo : h.nome.tipo === 'notas' ? 'Só as notas ' + h.nome.notas.map(pt).join(', ') : h.nome.titulo + (h.nome.cifra && h.nome.tipo === 'acorde' ? ` (${h.nome.cifra})` : '');
+      b.innerHTML = `${t}<small></small>`; b.dataset.rotulo = h.rotulo; b.onclick = () => leitor.fixar(h.rotulo); b.onmouseenter = b.onfocus = () => S.hover = h.forma; b.onmouseleave = b.onblur = () => S.hover = null; $('hip').append(b); }
+    if(k.startsWith('ok') && res.estado === 'fixada'){ const b = document.createElement('button'); b.textContent = 'Soltar a escolha'; b.onclick = () => leitor.soltar(); $('hip').append(b); $('detalhe').innerHTML += ' · <span class="certo">escolha fixada até a mão soltar o acorde</span>'; } }
+  if(k.startsWith('inc')) for(const b of $('hip').children){ const h = res.hipoteses.find(x => x.rotulo === b.dataset.rotulo); if(h && b.firstElementChild) b.firstElementChild.textContent = Math.round(h.pontuacao * 100) + '%'; }
+}
+
+/* ---------- mouse e teclado ---------- */
+function daTela(e){ const r = cv.getBoundingClientRect(), k = Math.min(r.width / S.W, r.height / S.H), ox = r.left + (r.width - S.W * k) / 2, oy = r.top + (r.height - S.H * k) / 2; return {x: (e.clientX - ox) / k, y: (e.clientY - oy) / k, k}; }
+const dentroDoQuad = p => { const c = S.cantos; let s = 0; for(let i = 0; i < 4; i++){ const a = c[i], b = c[(i + 1) % 4], cr = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); if(cr * (s || cr) < 0) return false; s = s || cr; } return true; };
+cv.addEventListener('pointerdown', e => {
+  const p = daTela(e);
+  if(S.modo === 'calibra'){ S.marcas.push({x: p.x, y: p.y}); if(S.marcas.length === 4) fimDaCalibracao(); else atualizaFala(); return; }
+  if(S.modo !== 'ler' || !S.cantos) return;
+  const i = S.cantos.findIndex(c => Math.hypot(c.x - p.x, c.y - p.y) < 16 / p.k);
+  if(i >= 0){ S.arrasto = {tipo: 'canto', i}; cv.setPointerCapture(e.pointerId); return; }
+  if(S.mouse){ const k = S.geo.celula(p.x, p.y); if(!k.dentro) return; const perto = S.dedosMouse.findIndex(d => { const q = S.geo.celula(d.x, d.y); return Math.abs(q.c - k.c) < 0.5 && Math.abs(q.f - k.f) < 0.5; });
+    if(perto >= 0) S.dedosMouse.splice(perto, 1); else { const livre = [1, 2, 3, 4].find(n => !S.dedosMouse.some(d => d.dedo === n)); if(livre) S.dedosMouse.push({dedo: livre, x: p.x, y: p.y}); } return; }
+  if(dentroDoQuad(p)){ S.arrasto = {tipo: 'todo', x: p.x, y: p.y}; cv.setPointerCapture(e.pointerId); }
+});
+cv.addEventListener('pointermove', e => { if(!S.arrasto) return; const p = daTela(e), a = S.arrasto;
+  if(a.tipo === 'canto'){ const c = S.cantos.map(q => ({...q})); c[a.i] = {x: p.x, y: p.y}; if(Geo.validaCantos(c).ok){ S.cantos = c; novaGeometria(); } }
+  else { mexe({dx: p.x - a.x, dy: p.y - a.y}); a.x = p.x; a.y = p.y; } });
+const solta = () => { if(S.arrasto){ S.arrasto = null; salva(); } }; cv.addEventListener('pointerup', solta); cv.addEventListener('pointercancel', solta);
+addEventListener('keydown', e => {
+  if(e.target.closest && e.target.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
+  const passo = e.shiftKey ? 16 : 4, k = e.key;
+  if(k === 'Escape' && S.modo === 'calibra'){ if(S.cantos){ S.modo = 'ler'; atualizaFala(); } return; }
+  if(k === 'c' || k === 'C') recalibra(); else if(k === 'm' || k === 'M') alternaEspelho(); else if(k === 't' || k === 'T') trocaLado();
+  else if(S.modo === 'ler' && S.cantos){ const op = {ArrowLeft: {dx: -passo}, ArrowRight: {dx: passo}, ArrowUp: {dy: -passo}, ArrowDown: {dy: passo}, '[': {giro: -0.0175}, ']': {giro: 0.0175}, '-': {escala: 0.99}, '=': {escala: 1.01}, '+': {escala: 1.01}}[k]; if(op){ e.preventDefault(); mexe(op); } }
+});
+function recalibra(){ if(!S.stream && !S.mouse) return; if(S.mouse){ S.cantos = Geo.cantosPadrao(S.W, S.H); novaGeometria(); return; } comecaCalibracao(); }
+$('liga').onclick = ligaCamera; $('mouse').onclick = ligaMouse; $('recal').onclick = recalibra; $('espelho').onclick = alternaEspelho; $('lado').onclick = trocaLado; $('limpa').onclick = () => S.dedosMouse = [];
+
+// Gancho para teste automático (a imagem nunca é lida por aqui): mãos em pixels da imagem exibida, ou os pontos dos dedos de cada mão
+window.__violao = {S, leitor, injeta: m => { S.injetadas = m && m[0] && m[0].x !== undefined ? [m] : m; }, calibra: c => { S.cantos = c; const ok = novaGeometria(); S.modo = 'ler'; atualizaFala(); return ok; }, resultado: () => S.res, espelha: v => { if(v !== S.espelho) alternaEspelho(); }};
+atualizaFala(); requestAnimationFrame(desenha);
+</script></body></html>
