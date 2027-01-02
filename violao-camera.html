@@ -29,13 +29,14 @@
   <div id="centro"><button id="liga">Ligar a câmera</button><p id="explica">A imagem não sai do seu aparelho. Aponte a câmera para o braço do violão, com a mão esquerda apertando as cordas.</p><button id="mouse">Testar sem câmera, com o mouse</button></div>
   <div id="msg" role="status" aria-live="polite"></div></main>
 <section id="pe"><div id="nome" aria-live="polite"></div><div id="detalhe"></div><div id="hip"></div><div id="aviso"></div>
-  <div id="barra"><button id="recal" title="tecla C">Recalibrar</button><button id="espelho" aria-pressed="true" title="tecla M">Imagem espelhada</button><button id="lado" title="tecla T">Trocar o lado das cordas</button><button id="teste">Gravar teste</button><button id="limpa" hidden>Tirar os dedos</button><span class="sp"></span><small id="dica"></small></div></section>
+  <div id="barra"><button id="recal" title="tecla C">Recalibrar</button><button id="espelho" aria-pressed="true" title="tecla M">Imagem espelhada</button><button id="lado" title="tecla T">Trocar o lado das cordas</button><button id="teste" title="5 acordes, 50 segundos">Ensinar minha mão</button><button id="limpa" hidden>Tirar os dedos</button><span class="sp"></span><small id="dica"></small></div></section>
 
 <script src="tunel/acorde.js?v=20261227a"></script>
 <script src="violao-camera/nomes.js?v=1"></script>
 <script src="violao-camera/formas.js?v=1"></script>
 <script src="violao-camera/geometria.js?v=1"></script>
 <script src="violao-camera/leitor.js?v=1"></script>
+<script src="violao-camera/mao.js?v=1"></script>
 <script>
 const Geo = VCGeometria, {criaLeitor} = VCLeitor, {FORMAS} = VCFormas, $ = id => document.getElementById(id);
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21', MODELO = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
@@ -43,7 +44,8 @@ const CHAVE = 'violao-camera:calibracao:v1', cv = $('c'), g = cv.getContext('2d'
 const PASSOS = [['Clique na pestana', 'no lado da corda mais grossa (a 6ª, Mi grave)'], ['Clique na pestana', 'no lado da corda mais fina (a 1ª, Mi agudo)'], ['Clique no traste da casa 7', 'no lado da corda mais fina'], ['Clique no traste da casa 7', 'no lado da corda mais grossa']];
 const NOMES_CORDA = ['Mi', 'Lá', 'Ré', 'Sol', 'Si', 'Mi'], ord = n => n + 'ª';
 const S = {W: 1280, H: 720, espelho: true, cantos: null, geo: null, modo: 'inicio', marcas: [], stream: null, hl: null, mouse: false, maosVideo: [], injetadas: null, dedosMouse: [], res: null, hover: null, arrasto: null, carregando: false};
-const leitor = criaLeitor();
+const porClique = criaLeitor(), porMao = VCMao.criaLeitorMao(), CHAVE_MAO = 'violao-camera:mao:v1', leitor = {fixar: x => (S.mouse ? porClique : porMao).fixar(x), soltar: () => (S.mouse ? porClique : porMao).soltar(), definirGeometria: g => { porClique.definirGeometria(g); porMao.definirGeometria(g); }};
+try { const d = JSON.parse(localStorage.getItem(CHAVE_MAO)); if(d && d.c && d.c.length === 4 && d.c.every(isFinite) && isFinite(d.f)) porMao.definirDesvio(d); } catch {}
 const lsGet = () => { try { return JSON.parse(localStorage.getItem(CHAVE)); } catch { return null; } }, lsSet = v => { try { localStorage.setItem(CHAVE, JSON.stringify(v)); } catch {} };
 const fala = (t, erro) => { $('msg').textContent = t || ''; $('msg').className = erro ? 'erro' : ''; };
 
@@ -54,10 +56,10 @@ function carregaSalva(){ const s = lsGet(); if(!s || s.W !== S.W || s.H !== S.H 
   S.cantos = s.espelho === S.espelho ? s.cantos : s.cantos.map(p => ({x: S.W - p.x, y: p.y})); return novaGeometria(); }
 function comecaCalibracao(){ S.modo = 'calibra'; S.marcas = []; S.dedosMouse = []; atualizaFala(); }
 function atualizaFala(){
-  if(S.modo === 'calibra'){ const p = PASSOS[S.marcas.length]; fala(`${S.teste ? 'Última parte: marque o braço de novo, onde ele está agora. ' : ''}${S.marcas.length + 1} de 4. ${p[0]} ${p[1]}.`); $('dica').textContent = 'A pestana é a peça clara no começo do braço. Esc cancela.'; }
+  if(S.modo === 'calibra'){ const p = PASSOS[S.marcas.length]; fala(`${S.marcas.length + 1} de 4. ${p[0]} ${p[1]}.`); $('dica').textContent = 'A pestana é a peça clara no começo do braço. Esc cancela.'; }
   else { fala(''); $('dica').textContent = S.mouse ? 'Clique no braço para pôr um dedo. Clique de novo para tirar.' : 'Arraste os pontos ou o braço todo. Setas movem, [ ] giram, − = mudam o tamanho.'; }
 }
-function fimDaCalibracao(){ S.cantos = S.marcas.map(p => ({...p})); if(!novaGeometria()){ comecaCalibracao(); fala('Os quatro pontos não formam um braço. Recomece, na ordem indicada.', true); return; } S.modo = 'ler'; salva(); atualizaFala(); if(S.teste && S.teste.fim) terminaTeste(); }
+function fimDaCalibracao(){ S.cantos = S.marcas.map(p => ({...p})); if(!novaGeometria()){ comecaCalibracao(); fala('Os quatro pontos não formam um braço. Recomece, na ordem indicada.', true); return; } S.modo = 'ler'; salva(); atualizaFala(); const c = S.cantos, px = Math.hypot(c[0].x - c[1].x, c[0].y - c[1].y) / 5.5 * 1280 / S.W; if(px < 18 && !S.mouse){ fala('O braço está pequeno na imagem. Chegue mais perto da câmera e recalibre (C) para eu acertar mais.'); setTimeout(() => $('msg').textContent.startsWith('O braço está') && fala(''), 9000); } }
 function liga(modo){ S.espelho = modo; $('espelho').setAttribute('aria-pressed', modo); }
 function alternaEspelho(){ liga(!S.espelho); if(S.cantos){ S.cantos = S.cantos.map(p => ({x: S.W - p.x, y: p.y})); novaGeometria(); salva(); } S.marcas = S.marcas.map(p => ({x: S.W - p.x, y: p.y})); S.dedosMouse = S.dedosMouse.map(p => ({...p, x: S.W - p.x})); }
 function trocaLado(){ if(!S.geo) return; const t = S.geo.trocaLado(); if(t.erro) return; S.cantos = t.cantos; novaGeometria(); salva(); }
@@ -102,15 +104,18 @@ function ligaMouse(){
   S.cantos = Geo.cantosPadrao(S.W, S.H); novaGeometria(); S.modo = 'ler'; atualizaFala();
 }
 
-/* ---------- teste guiado: grava só números (pontos das mãos, cantos e a resposta), nunca a imagem ---------- */
+/* ---------- ensinar a mão: 5 acordes a pedido mostram quanto a ponta de cada dedo aparece deslocada. Só números, nunca a imagem. Com #gravar no endereço, salva também um arquivo ---------- */
 const ROTEIRO = [['Am', 'Lá menor'], ['C', 'Dó maior'], ['G', 'Sol maior'], ['Em', 'Mi menor'], ['D', 'Ré maior']], MONTA = 6, GRAVA = 4;
-function comecaTeste(){ if(S.teste){ S.teste = null; S.debugMaos = false; atualizaFala(); return; } if(!S.stream || !S.hl || S.modo !== 'ler' || !S.geo){ fala('Ligue a câmera e faça os 4 cliques antes de gravar.', true); return; } S.teste = {t0: performance.now(), passo: -1, quadros: [], antes: S.cantos.map(p => ({...p})), ult: null}; S.debugMaos = true; }
-function andaTeste(agora){ const T = S.teste; if(!T || T.fim) return; const s = (agora - T.t0) / 1000, i = Math.floor(s / (MONTA + GRAVA)), d = s - i * (MONTA + GRAVA);
-  if(i >= ROTEIRO.length){ T.fim = true; comecaCalibracao(); return; }
+function comecaTeste(){ if(S.teste){ S.teste = null; S.debugMaos = false; atualizaFala(); return; } if(!S.stream || !S.hl || S.modo !== 'ler' || !S.geo){ fala('Ligue a câmera e faça os 4 cliques antes de ensinar.', true); return; } S.teste = {t0: performance.now(), passo: -1, quadros: [], antes: S.cantos.map(p => ({...p})), ult: null}; S.debugMaos = true; }
+function andaTeste(agora){ const T = S.teste; if(!T) return; const s = (agora - T.t0) / 1000, i = Math.floor(s / (MONTA + GRAVA)), d = s - i * (MONTA + GRAVA);
+  if(i >= ROTEIRO.length){ terminaTeste(); return; }
   T.passo = i; T.gravando = d >= MONTA; T.falta = Math.ceil(T.gravando ? MONTA + GRAVA - d : MONTA - d);
   if(S.maosVideo !== T.ult){ T.ult = S.maosVideo; const a = S.res, n = x => +x.toFixed(4); T.quadros.push({t: Math.round(s * 1000), pede: ROTEIRO[i][0], vale: T.gravando, maos: S.maosVideo.map(m => m.map(p => [n(p.x), n(p.y), n(p.z || 0)])), estado: a && a.estado, nome: a && a.nome && (a.nome.cifra || a.nome.titulo), dedos: a && a.dedos, hip: a && a.hipoteses && a.hipoteses.slice(0, 3).map(h => [h.rotulo, n(h.pontuacao)])}); } }
-// os 4 cliques repetidos no fim dizem quanto o violão saiu do lugar
-function terminaTeste(){ const T = S.teste, a = document.createElement('a'); S.teste = null; S.debugMaos = false; a.href = URL.createObjectURL(new Blob([JSON.stringify({v: 1, W: S.W, H: S.H, espelho: S.espelho, antes: T.antes, depois: S.cantos, quadros: T.quadros})], {type: 'application/json'})); a.download = 'violao-teste.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); fala('Pronto. O arquivo violao-teste.json foi para os Downloads.'); }
+function terminaTeste(){ const T = S.teste; S.teste = null; S.debugMaos = false; atualizaFala();
+  const am = T.quadros.filter(q => q.vale).map(q => ({rotulo: q.pede, obs: VCMao.maoDoBraco(q.maos.map(m => m.map(p => ({x: (S.espelho ? 1 - p[0] : p[0]) * S.W, y: p[1] * S.H}))), S.geo)})).filter(a => a.obs), d = VCMao.aprende(am);
+  if(d){ porMao.definirDesvio(d); try { localStorage.setItem(CHAVE_MAO, JSON.stringify(d)); } catch {} fala('Aprendi a sua mão. Pode tocar.'); } else fala('Não vi a mão o bastante para aprender. Confira se o braço e os dedos aparecem inteiros.', true);
+  setTimeout(() => { if(/^(Aprendi|Não vi)/.test($('msg').textContent)) fala(''); }, 7000);
+  if(/gravar/.test(location.hash)){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({v: 2, W: S.W, H: S.H, espelho: S.espelho, antes: T.antes, desvio: d, quadros: T.quadros})], {type: 'application/json'})); a.download = 'violao-teste.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); } }
 
 /* ---------- desenho ---------- */
 const COR = {ok: '#62c87c', incerto: '#e0a860', fixada: '#62c87c'};
@@ -147,7 +152,7 @@ function desenha(){
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S.W, S.H);
   if(S.stream && video.readyState >= 2){ g.save(); if(S.espelho){ g.translate(S.W, 0); g.scale(-1, 1); } g.drawImage(video, 0, 0, S.W, S.H); g.restore(); g.fillStyle = 'rgba(20,19,15,.22)'; g.fillRect(0, 0, S.W, S.H); }
   else { g.fillStyle = '#0d0c09'; g.fillRect(0, 0, S.W, S.H); }
-  if(S.geo && S.modo === 'ler'){ const maos = maosNaTela(); S.res = S.mouse ? leitor.atualizaPontas(S.dedosMouse.map(d => ({dedo: d.dedo, x: d.x, y: d.y})), agora) : leitor.atualiza(maos, agora);
+  if(S.geo && S.modo === 'ler'){ const maos = maosNaTela(); S.res = S.mouse ? porClique.atualizaPontas(S.dedosMouse.map(d => ({dedo: d.dedo, x: d.x, y: d.y})), agora) : porMao.atualiza(maos, agora);
     desenhaBraco(S.geo, S.res);
     if(S.debugMaos) for(const m of maos) for(const p of m){ g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(p.x - 2, p.y - 2, 4, 4); } }
   else S.res = null;
@@ -178,7 +183,7 @@ function detalheDe(res){
 }
 function painel(res){
   let k, nome = '', det = '', hip = '', av = '', cls = '';
-  if(S.teste && !S.teste.fim && S.teste.passo >= 0){ const T = S.teste, [cif, pt] = ROTEIRO[T.passo]; k = 'teste' + T.passo + T.gravando + T.falta; nome = `${pt}<span class="cifra">${cif}</span>`; cls = T.gravando ? '' : 'duvida'; det = T.gravando ? `<b class="certo">Segure: ${T.falta}</b>` : `Monte o acorde: ${T.falta}`; av = `Acorde ${T.passo + 1} de ${ROTEIRO.length}. Os pontos brancos são onde a câmera vê a sua mão. Esc cancela.`; }
+  if(S.teste && S.teste.passo >= 0){ const T = S.teste, [cif, pt] = ROTEIRO[T.passo]; k = 'teste' + T.passo + T.gravando + T.falta; nome = `${pt}<span class="cifra">${cif}</span>`; cls = T.gravando ? '' : 'duvida'; det = T.gravando ? `<b class="certo">Segure: ${T.falta}</b>` : `Monte o acorde: ${T.falta}`; av = `Acorde ${T.passo + 1} de ${ROTEIRO.length}. Os pontos brancos são onde a câmera vê a sua mão. Esc cancela.`; }
   else if(S.modo === 'calibra') k = 'cal';
   else if(!S.geo) k = 'sem';
   else if(!res || res.estado === 'vazio'){ k = 'vazio' + S.mouse + (S.hl ? 1 : 0); nome = ''; det = S.mouse ? 'Clique no braço para pôr os dedos.' : S.hl || S.injetadas ? 'Ponha a mão apertando as cordas.' : S.stream ? 'Carregando o detector de mãos…' : ''; }
