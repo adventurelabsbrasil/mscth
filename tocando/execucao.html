@@ -9,6 +9,8 @@
   #tempo{flex:1;min-width:160px;accent-color:var(--marca)} #relogio{font-variant-numeric:tabular-nums;min-width:96px;text-align:right}
   main{display:grid;grid-template-columns:minmax(330px,36%) 1fr;gap:20px;padding:0 16px 30px} #esq{position:sticky;top:54px;align-self:start;height:calc(100vh - 54px);display:flex;flex-direction:column}
   #palco{flex:1;min-height:0;position:relative;border-radius:8px;overflow:hidden;margin-top:10px} #palco canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none} 
+  #vivas b{position:absolute;z-index:2;transform:translate(-50%,-100%);font-weight:500;font-size:15px;pointer-events:none;background:#12110edd;border-radius:5px;padding:1px 6px}
+  #vivas b:empty{display:none}
   #ponto{position:absolute;z-index:2;width:14px;height:14px;margin:-7px;border-radius:50%;background:#fff;border:3px solid #15130f;pointer-events:none} #liga{position:fixed;inset:0;width:100%;height:100%;z-index:4;pointer-events:none} #liga path{fill:none;stroke:#fff;stroke-width:1.5}
   #conta{padding:14px 0 4px} .topo{display:flex;gap:12px;align-items:center;min-height:34px} #frase{margin:2px 0 8px;min-height:2.8em;max-width:75ch} #resto{margin:10px 0 0;max-width:75ch} .onda{display:grid;grid-template-columns:168px 1fr 76px;gap:12px;align-items:center;min-height:38px;border-top:1px solid var(--grade)} .onda small{display:block;line-height:1.2} .onda svg{width:100%;height:34px;display:block} .onda.forte svg{height:64px} .onda output{text-align:right;font-variant-numeric:tabular-nums}
   h2{font-size:15px;font-weight:500;margin:0 0 2px} small,.fraca{color:var(--fraca);font-size:13px}
@@ -21,7 +23,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head><body>
 <header><button id="tocar">▶ Tocar e construir</button><span id="musicas" style="display:flex;gap:6px"></span><input id="tempo" type="range" min="0" max="1" step="0.05" value="0" aria-label="Tempo da música"><span id="relogio"></span></header>
-<main><div id="esq"><div id="palco"><i id="ponto"></i></div></div>
+<main><div id="esq"><div id="palco"><i id="ponto"></i><span id="vivas"></span></div></div>
 <div id="dir"><div id="conta"><div class="topo"><h2 id="camada"></h2><button id="solta" hidden>voltar ao ponto da frente</button></div><p id="frase"></p><div id="ondas"></div><p id="resto" class="fraca"></p></div>
 <h2 style="margin-top:20px">A música inteira</h2><div id="faixas"></div>
 <section><h2>Lado a lado</h2><table id="compara"></table><div id="porque"><p><b>Ode: a de menor torção.</b> Passa metade do tempo apoiada em Sol e 30% em Ré. É a que encaixa melhor na régua, por isso brilha mais e torce menos.</p><p><b>Bach: o mais esculpido.</b> A música desce: começa aguda, com muitas dobras finas, e vai para o grave, com poucas dobras largas. No meio os acordes ficam tensos e o erro sobe; no fim volta ao Dó e o vaso se acalma. Nenhuma gota: o agudo do arpejo se repete, então não surpreende.</p><p><b>Für Elise: a que mais torce, e a única com gotas.</b> As três gotas são o mesmo Mi bem agudo, que volta com o tema. As faixas de Lá também voltam com ele. O ponto mais largo, perto de 83 s, é a parte mais cheia da música.</p></div></section>
@@ -36,7 +38,7 @@ import * as T from 'three';
 import { FILAS } from './talha.js';
 import { vaso, COLS, TORCE, subida } from './vaso.js';
 import { conta, confere } from './conta.js';
-import { criaPeca, estudio } from './peca3d.js';
+import { criaPeca, corViva, estudio } from './peca3d.js';
 import { musicas } from './musicas.js';
 const $ = id => document.getElementById(id), TAU = Math.PI * 2, CM = 10, NOMES = ['Dó', 'Dó♯', 'Ré', 'Mi♭', 'Mi', 'Fá', 'Fá♯', 'Sol', 'Lá♭', 'Lá', 'Si♭', 'Si'], n1 = (x, d = 1) => x.toLocaleString('pt-BR', {minimumFractionDigits: d, maximumFractionDigits: d}), corDe = pc => pc < 0 ? '#9a958e' : `hsl(${(120 + pc * 30) % 360} 52% 60%)`, rampa = (x, a, b) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 const nota = m => NOMES[m % 12] + (Math.floor(m / 12) - 1);
@@ -112,6 +114,12 @@ const c = estudio(R3), cam = new T.PerspectiveCamera(26, 1, 0.1, 50); let giro =
 function corta(){ const p = atual.peca ??= criaPeca(atual.ns, atual.fim, atual.R); if(peca !== p){ if(peca) c.remove(peca.grupo); c.add(p.grupo); peca = p; } p.ate(t / DUR * FILAS); }
 const el = R3.domElement; let desde = null; el.onpointerdown = e => { arrasta = desde = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); }; el.onpointerup = e => { arrasta = null; if(desde && Math.hypot(e.clientX - desde[0], e.clientY - desde[1]) < 5) escolheponto(e); }; el.onpointermove = e => { if(!arrasta) return; giro += (e.clientX - arrasta[0]) * 0.008; alto = Math.max(0.05, Math.min(1.35, alto + (e.clientY - arrasta[1]) * 0.006)); arrasta = [e.clientX, e.clientY]; };
 
+// enquanto toca, a nota acende as cristas da sua onda, e o nome dela aparece na crista mais perto de quem olha
+const nomesV = Array.from({length: 6}, () => $('vivas').appendChild(document.createElement('b'))), vt = new T.Vector3();
+function acende(){ const i = Math.min(FILAS - 1, Math.floor(t / DUR * FILAS)), R = atual.R, so = new Map(); if(tocando) for(const n of atual.ns){ if(n.t0 > t) break; const f = Math.exp(-(t - n.t0) / 0.9) * (t > n.t1 ? Math.exp(-(t - n.t1) / 0.15) : 1); if(f > 0.06 && f > (so.get(n.midi) || 0)) so.set(n.midi, f); }
+  const Ci = so.size ? conta(R, i) : null, L = Ci ? [...so].map(([midi, forca]) => { const o = Ci.ondas.find(q => q.midi === midi); return o && {midi, forca, k: o.k, fase: o.fase}; }).filter(Boolean).sort((a, b) => b.forca - a.forca).slice(0, 6) : []; peca.acende(0, L, i ? (R.torcao[i] - R.torcao[Math.max(0, i - 12)]) / (12 * 2.1 / FILAS) : 0);
+  const pw = $('palco').clientWidth, ph = $('palco').clientHeight, frente = giro + Math.PI / 2, ps = L.map(l => { const q = Math.round((frente * l.k - l.fase) / TAU), a = (l.fase + q * TAU) / l.k, j = ((Math.round(a / TAU * COLS) % COLS) + COLS) % COLS, r = R.raio[i * COLS + j] + 0.03; vt.set(r * Math.cos(a), (subida(i) - 0.5) * 2.1, r * Math.sin(a)).applyAxisAngle(new T.Vector3(0, 1, 0), giro).project(cam); return {l, x: (vt.x + 1) / 2 * pw, y: (1 - vt.y) / 2 * ph}; }).sort((a, b) => a.x - b.x);
+  ps.forEach((p, n) => { p.y -= 12; if(n && p.x - ps[n - 1].x < 46) p.y = ps[n - 1].y - 25; }); nomesV.forEach((b, n) => { const p = ps[n]; b.textContent = p ? nota(p.l.midi) : ''; if(p) b.style.cssText = `left:${p.x}px;top:${p.y}px;opacity:${Math.min(1, 0.25 + p.l.forca)};color:#${corViva(p.l.midi % 12).getHexString()}`; }); }
 const raio3 = new T.Raycaster();   // clicar no vaso: qual camada e qual ângulo é este pedaço
 function escolheponto(e){ const b = el.getBoundingClientRect(); raio3.setFromCamera(new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam); const topo = subida(t / DUR * FILAS), h = raio3.intersectObject(peca.grupo.children[0]).find(q => Math.floor(q.face.a / (COLS + 1)) / (FILAS - 1) <= topo); if(!h) return; const i = Math.floor(h.face.a / (COLS + 1)), j = h.face.a % (COLS + 1); fixo = {i, g: j / COLS * TAU}; $('solta').hidden = false; }
 
@@ -131,6 +139,6 @@ function escolhe(p){ const ia = tocando; pedido++; if(tocando){ tocando = false;
 function botoes(){ $('musicas').replaceChildren(...P.map(p => { const b = Object.assign(document.createElement('button'), {textContent: p.nome}); b.setAttribute('aria-pressed', p === atual); b.onclick = () => escolhe(p); return b; })); }
 $('tempo').max = DUR; botoes(); desenha(); rotulo(); new ResizeObserver(desenha).observe($('faixas'));
 let antes = 0; function quadro(ms){ const dt = Math.min(50, ms - antes) / 1000; antes = ms; if(tocando){ t = Math.max(0, ac.currentTime - zero); if(t >= DUR){ t = DUR; tocando = false; rotulo(); } } if(document.activeElement !== $('tempo') || tocando) $('tempo').value = t; $('relogio').textContent = `${n1(t)} de ${n1(DUR, 0)} s`; corta(); leitura(); if(!arrasta && !fixo && !/t=/.test(location.hash)) giro += dt * (tocando ? 0.9 : 0.18);
-  const w = $('palco').clientWidth, h = $('palco').clientHeight; R3.setPixelRatio(Math.min(2, devicePixelRatio)); if(el.width !== Math.floor(w * R3.getPixelRatio()) || el.height !== Math.floor(h * R3.getPixelRatio())) R3.setSize(w, h, false); peca.grupo.rotation.y = giro; const r = Math.max(5.9, 4.6 * h / w); cam.aspect = w / h; cam.position.set(0, Math.sin(alto) * r, Math.cos(alto) * r); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); R3.render(c, cam); requestAnimationFrame(quadro); }
+  const w = $('palco').clientWidth, h = $('palco').clientHeight; R3.setPixelRatio(Math.min(2, devicePixelRatio)); if(el.width !== Math.floor(w * R3.getPixelRatio()) || el.height !== Math.floor(h * R3.getPixelRatio())) R3.setSize(w, h, false); peca.grupo.rotation.y = giro; const r = Math.max(5.9, 4.6 * h / w); cam.aspect = w / h; cam.position.set(0, Math.sin(alto) * r, Math.cos(alto) * r); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); acende(); R3.render(c, cam); requestAnimationFrame(quadro); }
 requestAnimationFrame(quadro);
 </script></body></html>

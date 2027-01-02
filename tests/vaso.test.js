@@ -17,3 +17,9 @@ test('conta: refazer a parede só com os números das notas dá o vaso desenhado
     let pior = 0, pontos = 0; for(let i = 0; i < N; i++){ const k = confere(V, i, j => V.raio[i * COLS + j]); pior = Math.max(pior, k.d); pontos += k.n; } assert.ok(pior < 0.001, arq + ' ' + pior); assert.ok(pontos > 0.97 * N * COLS);
     const C = conta(V, 300); for(const o of C.ondas){ assert.ok(Number.isInteger(o.k)); assert.ok(Math.abs(o.em(0) - o.em(Math.PI * 2)) < 1e-9); } }
 });
+test('espectro: a parede sai na frequência que soa; oitavas caem no mesmo lugar só no modo oitava', async () => {
+  const {analisa, vasoEspectro, onde, freq} = await import('../tocando/espectro.js'), {COLS, N} = await import('../tocando/vaso.js'), sr = 22050, tom = fs => Float32Array.from({length: sr * 6}, (_, i) => fs.reduce((s, f) => s + 0.3 * Math.sin(2 * Math.PI * f * i / sr), 0));
+  const A = await analisa(tom([440]), sr), AA = await analisa(tom([440, 880]), sr), pico = V => { let m = 0; for(let j = 0; j < COLS; j++) if(V.niv[300 * COLS + j] > V.niv[300 * COLS + m]) m = j; return m; }, picos = V => { const l = V.niv.subarray(300 * COLS, 301 * COLS); let n = 0; for(let j = 0; j < COLS; j++) if(l[j] > 0.35 && l[j] > l[(j + 1) % COLS] && l[j] >= l[(j + COLS - 1) % COLS]) n++; return n; };
+  const o = vasoEspectro(A, 'oitava'); assert.ok(Math.abs(pico(o) - 9 / 12 * COLS) <= 2); assert.equal(picos(o), 1); assert.equal(picos(vasoEspectro(AA, 'oitava')), 1); assert.equal(picos(vasoEspectro(AA, 'inteiro')), 4);
+  assert.ok(Math.abs(12 * Math.log2(freq(onde('inteiro', pico(vasoEspectro(A, 'inteiro')))[0]) / 440)) < 0.5); for(const r of o.raio) assert.ok(r > 0.05 && r < 1); assert.equal(o.raio.length, N * COLS);
+});
