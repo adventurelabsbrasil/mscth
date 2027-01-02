@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-br"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mscth · todos os vasos</title><link rel="icon" href="../favicon.svg">
+<style>
+  body{margin:0;background:#12110e;color:#ece5d6;font:15px/1.4 ui-sans-serif,-apple-system,"Helvetica Neue",sans-serif}
+  header{padding:16px 20px 4px;display:flex;gap:6px 24px;flex-wrap:wrap;align-items:baseline} header p{margin:0;color:#b3a993;max-width:85ch}
+  #grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:28px 12px;padding:16px 20px 40px}
+  a{color:inherit;text-decoration:none;display:block;border-radius:6px} a:focus-visible{outline:2px solid #e9c46a;outline-offset:4px} a:hover h2{text-decoration:underline;text-underline-offset:3px}
+  .peca{display:grid;grid-template-columns:1fr 30%;aspect-ratio:1/.87;position:relative} .peca canvas{width:100%;height:100%;display:block;min-width:0} .peca .tr{position:absolute;right:0;width:30%}
+  .nomes{position:absolute;right:0;width:30%;display:grid;grid-template-columns:30fr 20fr 28fr 22fr;color:#b3a993;font-size:12px;text-align:center}
+  h2{font-size:17px;font-weight:600;margin:4px 0 2px} a p{margin:0;color:#b3a993;font-size:14px} .espera .peca{background:#191713;border-radius:6px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body><header><p id="fala">Carregando…</p><p>Ao lado de cada vaso, os gráficos da música na mesma altura: <b>v</b>oz, <b>p</b>ercussão, <b>h</b>armonia e <b>b</b>aixo, do começo (embaixo) ao fim. Clique para ouvir e ver nascer.</p><p>Parede pendurada é a que abre para fora mais de 45° enquanto sobe: quanto mais, maior o risco de o barro mole ceder.</p></header><div id="grade"></div>
+<script type="module">
+import * as T from 'three';
+import { N, ALTURA, COLS } from './vaso.js';
+import { criaPeca, estudio, fioDeOuro } from './peca3d.js';
+import { vasoFaixas } from './faixas.js';
+import { desenha, medidas, NOMES } from './trilhas.js';
+const $ = id => document.getElementById(id), SONS = {voz: 'vocals', baixo: 'bass', bateria: 'drums', harmonia: 'other'}, TITULO = {acdc: 'AC/DC', furelise: 'Für Elise', tomou: 'Tomou o Meu Lugar', orquestra: 'Mozart, Sinfonia 40', sandman: 'Enter Sandman', violao: 'Violão', orgao: 'Órgão', percussao: 'Percussão', eletronica: 'Eletrônica', hino: 'Hino Nacional', tiger: 'Eye of the Tiger'}, cm = x => x.toLocaleString('pt-BR', {maximumFractionDigits: 1});
+const html = await fetch('/teste/audio/').then(r => r.ok ? r.text() : '').catch(() => ''), LISTA = [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('a')].map(a => decodeURIComponent(a.getAttribute('href'))).filter(u => /-faixas\/$/.test(u)).map(u => u.replace('-faixas/', ''));
+const W = 520, H = 640, R3 = new T.WebGLRenderer({antialias: true, preserveDrawingBuffer: true}); R3.shadowMap.enabled = true; R3.shadowMap.type = T.PCFSoftShadowMap; R3.toneMapping = T.ACESFilmicToneMapping; R3.setSize(W, H, false);
+const c = estudio(R3), cam = new T.PerspectiveCamera(26, W / H, 0.1, 50); cam.position.set(0, Math.sin(0.2) * 5.3, Math.cos(0.2) * 5.3); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); const tela = y => (1 - new T.Vector3(0, y, 0).project(cam).y) / 2, topo = tela(ALTURA / 2), pe = tela(-ALTURA / 2);
+const cartao = n => { const a = document.createElement('a'); a.className = 'espera'; a.href = 'faixas.html#musica=' + encodeURIComponent(n); a.innerHTML = '<div class="peca"><canvas></canvas><canvas class="tr"></canvas><div class="nomes"><span title="voz">v</span><span title="percussão">p</span><span title="harmonia">h</span><span title="baixo">b</span></div></div><h2></h2><p></p><p></p>'; a.querySelector('h2').textContent = TITULO[n] || n[0].toUpperCase() + n.slice(1); $('grade').append(a); return a; }, cartoes = LISTA.map(cartao); window.fichas = {};
+const oc = new OfflineAudioContext(1, 1, 44100), mono = b => { const x = new Float32Array(b.length); for(let k = 0; k < b.numberOfChannels; k++){ const d = b.getChannelData(k); for(let i = 0; i < x.length; i++) x[i] += d[i] / b.numberOfChannels; } return x; }, respira = () => new Promise(r => setTimeout(r));
+async function le(n, arq){ for(const x of ['.flac', '.wav']){ const r = await fetch(`/teste/audio/${encodeURIComponent(n + '-faixas')}/${arq}${x}`); if(r.ok) return mono(await oc.decodeAudioData(await r.arrayBuffer())); } throw new Error(arq); }
+for(const [k, n] of LISTA.entries()){ const a = cartoes[k], [foto, tr] = a.querySelectorAll('canvas'), [p1, p2] = a.querySelectorAll('p'); $('fala').textContent = `Esculpindo ${k + 1} de ${LISTA.length}…`; try { const sons = {}; for(const s in SONS) sons[s] = await le(n, SONS[s]); const V = await vasoFaixas(sons, 44100, async () => { await respira(); });
+    const peca = criaPeca(null, 0, V), ouro = fioDeOuro(V), g = new T.Group(); g.add(peca.grupo, ouro.m); g.rotation.y = 0.5; c.add(g); peca.ate(N, V.tot); ouro.ate(V.tot); R3.render(c, cam); foto.width = W; foto.height = H; foto.getContext('2d').drawImage(R3.domElement, 0, 0); c.remove(g); g.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+    foto.style.objectFit = 'contain'; tr.width = 260; tr.height = 860; desenha(V, tr.getContext('2d'), 260, 860); const m = medidas(V, COLS, ALTURA); window.fichas[n] = {...m, quem: V.quem, bpm: V.bpm, compassos: V.compassos, voltas: V.tot / V.volta, batidas: V.batidas.length, tonica: NOMES[V.esmalte.tonica], paleta: V.esmalte.paleta.map(p => NOMES[p]).join(' ')};
+    const falta = [['voz', 'voz'], ['bateria', 'percussão'], ['baixo', 'baixo']].filter(z => !V.quem[z[0]]).map(z => z[1]); p1.textContent = `${Math.round(V.bpm)} batidas por minuto · fundo ${NOMES[V.esmalte.tonica]} · cores ${V.esmalte.paleta.map(p => NOMES[p]).join(', ')}${falta.length ? ' · sem ' + falta.join(' nem ') : ''}`; p2.textContent = `Bojo de ${cm(m.bojo)} cm, ${Math.round(m.pendurada * 100)}% de parede pendurada`; a.classList.remove('espera'); ajusta(); } catch(e){ p1.textContent = 'Não consegui esculpir esta.'; console.warn(n, e); } await respira(); }
+function ajusta(){ for(const a of cartoes){ const q = a.querySelector('.peca'), f = q.firstChild, t = a.querySelector('.tr'), w = f.clientWidth, h = f.clientHeight, k = Math.min(w / W, h / H), y0 = (h - H * k) / 2; t.style.height = (pe - topo) * H * k + 'px'; t.style.top = y0 + topo * H * k + 'px'; a.querySelector('.nomes').style.top = y0 + pe * H * k + 3 + 'px'; } }
+addEventListener('resize', ajusta); $('fala').textContent = LISTA.length ? `${LISTA.length} músicas, ${LISTA.length} vasos de 21 cm de altura, todos com o mesmo pé e a mesma boca.` : 'Nenhuma música com os sons separados nesta máquina.'; window.pronto = true;
+</script></body></html>
